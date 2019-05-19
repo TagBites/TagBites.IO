@@ -1,0 +1,1473 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using TagBites.IO.Licensing;
+using TagBites.IO.Operations;
+using TagBites.Utils;
+
+namespace TagBites.IO
+{
+    internal enum FileSystemLinkTransferMode
+    {
+        Copy,
+        Move,
+        Synch,
+        FullSynch
+    }
+
+    public enum FileSystemConflictResolveMode
+    {
+        Skip,
+        Overwrite,
+        MergeDirectories,
+        ChangeSourceName,
+        Error
+    }
+    public delegate FileSystemConflictResolveMode FileSystemConflictResolveDelegate(IFileSystemLink source, IFileSystemLink destination);
+
+    public enum FileSystemExceptionResolveMode
+    {
+        Skip,
+        Retry,
+        Error
+    }
+    public delegate FileSystemExceptionResolveMode FileSystemExceptionResolveDelegate(IFileSystemLink source, IFileSystemLink destination, Exception exception, int attempt);
+
+    public delegate bool? FileLinkContentEqualityComparer(IFileResourceLink item1, IFileResourceLink item2);
+
+    public sealed class FileSystem
+    {
+        public event EventHandler<FileSystemLinkChangeEventArgs> Creating;
+        public event EventHandler<FileSystemLinkChangeEventArgs> Created;
+        public event EventHandler<FileSystemLinkChangeEventArgs> Changing;
+        public event EventHandler<FileSystemLinkChangeEventArgs> Changed;
+        public event EventHandler<FileSystemLinkMoveEventArgs> Moving;
+        public event EventHandler<FileSystemLinkMoveEventArgs> Moved;
+        public event EventHandler<FileSystemLinkChangeEventArgs> Deleting;
+        public event EventHandler<FileSystemLinkChangeEventArgs> Deleted;
+
+        private IFileSystemOperations Operations { get; }
+        private IFileSystemAsyncOperations OperationsAsync { get; }
+        private IFileSystemHistoryOperations HistoryOperations { get; }
+        private IFileSystemHistoryAsyncOperations HistoryOperationsAsync { get; }
+
+        public FileSystem(IFileSystemReadOperations operations)
+        {
+            if (operations == null)
+                throw new ArgumentNullException(nameof(operations));
+
+            Operations = new FileSystemOperationsWrapper(operations);
+            OperationsAsync = operations as IFileSystemAsyncOperations ?? new FileSystemAsyncOperationsWrapper(Operations);
+
+            // ReSharper disable once SuspiciousTypeConversion.Global
+            if (operations is IFileSystemHistoryOperations historyOperations)
+            {
+                HistoryOperations = historyOperations;
+                // ReSharper disable once SuspiciousTypeConversion.Global
+                HistoryOperationsAsync = historyOperations as IFileSystemHistoryAsyncOperations ?? new FileSystemHistoryAsyncOperationsWrapper(historyOperations);
+            }
+
+            StartEvaluation();
+        }
+        public FileSystem(IFileSystemOperations operations)
+        {
+            Operations = operations ?? throw new ArgumentNullException(nameof(operations));
+            OperationsAsync = operations as IFileSystemAsyncOperations ?? new FileSystemAsyncOperationsWrapper(operations);
+
+            // ReSharper disable once SuspiciousTypeConversion.Global
+            if (operations is IFileSystemHistoryOperations historyOperations)
+            {
+                HistoryOperations = historyOperations;
+                // ReSharper disable once SuspiciousTypeConversion.Global
+                HistoryOperationsAsync = historyOperations as IFileSystemHistoryAsyncOperations ?? new FileSystemHistoryAsyncOperationsWrapper(historyOperations);
+            }
+
+            StartEvaluation();
+        }
+
+
+        /// <summary>
+        /// Returns link to existing file or directory.
+        /// </summary>
+        /// <param name="fullName">Full name including directory.</param>
+        public FileSystemStructureLink GetExisting(string fullName)
+        {
+            PathHelper.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
+
+            fullName = CorrectPathInternal(fullName);
+
+            var info = Operations.GetLinkInfo(fullName);
+            if (info == null || !info.Exists || !info.IsDirectory && !(info is IFileLinkInfo))
+                return null;
+
+            if (info.IsDirectory)
+                return new DirectoryLink(this, info);
+
+            return new FileLink(this, (IFileLinkInfo)info);
+        }
+        /// <summary>
+        /// Returns link to file.
+        /// </summary>
+        /// <param name="fullName">Full name including directory.</param>
+        public FileLink GetFile(string fullName)
+        {
+            PathHelper.ArgumentIsValidFullFileName(fullName, nameof(fullName));
+            return new FileLink(this, CorrectPathInternal(fullName));
+        }
+        /// <summary>
+        /// Returns link to directory.
+        /// </summary>
+        /// <param name="fullName">Full name including parent directory.</param>
+        public DirectoryLink GetDirectory(string fullName)
+        {
+            PathHelper.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
+            return new DirectoryLink(this, CorrectPathInternal(fullName));
+        }
+
+        internal DirectoryLink GetParentDirectoryLinkInternal(string fullName)
+        {
+            var p = PathHelper.GetDirectoryName(fullName);
+            if (string.IsNullOrEmpty(p))
+                return null;
+
+            return new DirectoryLink(this, CorrectPathInternal(p));
+        }
+        internal string CorrectPathInternal(string path)
+        {
+            path = path.Replace("\\", "/");
+            var newPath = path.Replace("//", "/");
+
+            while (newPath.Length != path.Length)
+            {
+                path = newPath;
+                newPath = path.Replace("//", "/");
+            }
+
+            if (path.Length > 1 && !path.EndsWith(":/") && path.EndsWith("/"))
+                path = path.Substring(0, path.Length - 1);
+            else if (path.EndsWith(":"))
+                path += "/";
+
+            return Operations.CorrectPath(path);
+        }
+
+        internal IFileLinkInfo GetFileInfoInternal(FileLink fileLink)
+        {
+            var info = Operations.GetLinkInfo(fileLink.FullName);
+            if (info != null)
+            {
+                if (info.IsDirectory || !(info is IFileLinkInfo))
+                    return new ExistsAsDifferentFileSystemLinkInfo(fileLink.FullName, true);
+
+                if (info.Exists)
+                    return (IFileLinkInfo)info;
+            }
+
+            return new NotFoundFileLinkInfo(fileLink.FullName);
+        }
+        internal Stream ReadFileInternal(FileLink fileLink)
+        {
+            fileLink.Refresh();
+            fileLink.DemandReadAccess();
+
+            try
+            {
+                return Operations.ReadFile(fileLink);
+            }
+            catch
+            {
+                fileLink.NeedRefresh();
+                throw;
+            }
+        }
+        internal Task<Stream> ReadFileAsyncInternal(FileLink fileLink)
+        {
+            fileLink.Refresh();
+            fileLink.DemandReadAccess();
+
+            try
+            {
+                return OperationsAsync.ReadFileAsync(fileLink);
+            }
+            catch
+            {
+                fileLink.NeedRefresh();
+                throw;
+            }
+        }
+        internal void WriteFileInternal(FileLink fileLink, Stream stream)
+        {
+            if (!fileLink.Exists)
+            {
+                if (fileLink.ExistsAsDifferentResource)
+                    throw new IOException("Can not save file, because directory with the same name already exists.");
+
+                var parent = fileLink.Parent;
+                if (parent?.Exists == false)
+                    parent.Create();
+
+                parent?.DemandWriteAccess();
+            }
+
+            fileLink.DemandWriteAccess();
+
+            var exists = fileLink.Exists;
+            var e = new FileSystemLinkChangeEventArgs(fileLink, exists ? FileSystemLinkEventType.Change : FileSystemLinkEventType.Create);
+            (exists ? Changing : Creating)?.Invoke(this, e);
+            {
+                // Evaluation
+                if (GetEvaluationFile(out var fileName, out var content))
+                    try
+                    {
+                        var evaluationFile = fileLink.Parent?.GetFile(fileName);
+                        if (evaluationFile?.Exists == false)
+                            evaluationFile.WriteAllText(content);
+                    }
+                    catch
+                    {
+                        // Ignored
+                    }
+
+                // Write
+                try
+                {
+
+                    var info = Operations.WriteFile(fileLink, stream);
+                    fileLink.Update(info);
+                }
+                catch
+                {
+                    fileLink.NeedRefresh();
+                    throw;
+                }
+            }
+            (exists ? Changed : Created)?.Invoke(this, e);
+        }
+        internal async Task WriteFileAsyncInternal(FileLink fileLink, Stream stream)
+        {
+            if (!fileLink.Exists)
+            {
+                if (fileLink.ExistsAsDifferentResource)
+                    throw new IOException("Can not save file, because directory with the same name already exists.");
+
+                var parent = fileLink.Parent;
+                if (parent?.Exists == false)
+                    await parent.CreateAsync().ConfigureAwait(false);
+
+                parent?.DemandWriteAccess();
+            }
+
+            fileLink.DemandWriteAccess();
+
+            var exists = fileLink.Exists;
+            var e = new FileSystemLinkChangeEventArgs(fileLink, exists ? FileSystemLinkEventType.Change : FileSystemLinkEventType.Create);
+            (exists ? Changing : Creating)?.Invoke(this, e);
+            {
+                try
+                {
+                    var info = await OperationsAsync.WriteFileAsync(fileLink, stream).ConfigureAwait(false);
+                    fileLink.Update(info);
+                }
+                catch
+                {
+                    fileLink.NeedRefresh();
+                    throw;
+                }
+            }
+            (exists ? Changed : Created)?.Invoke(this, e);
+        }
+        internal void DeleteFileInternal(FileLink fileLink)
+        {
+            if (!fileLink.Exists)
+                return;
+
+            fileLink.Parent?.DemandWriteAccess();
+
+            var e = new FileSystemLinkChangeEventArgs(fileLink, FileSystemLinkEventType.Delete);
+            Deleting?.Invoke(this, e);
+            {
+                try
+                {
+                    Operations.DeleteFile(fileLink);
+                    fileLink.Update(new NotFoundFileLinkInfo(fileLink.FullName));
+                }
+                catch
+                {
+                    fileLink.NeedRefresh();
+                    throw;
+                }
+            }
+            Deleted?.Invoke(this, e);
+        }
+        internal async Task DeleteFileAsyncInternal(FileLink fileLink)
+        {
+            if (!fileLink.Exists)
+                return;
+
+            fileLink.Parent?.DemandWriteAccess();
+
+            var e = new FileSystemLinkChangeEventArgs(fileLink, FileSystemLinkEventType.Delete);
+            Deleting?.Invoke(this, e);
+            {
+                try
+                {
+                    await OperationsAsync.DeleteFileAsync(fileLink);
+                    fileLink.Update(new NotFoundFileLinkInfo(fileLink.FullName));
+                }
+                catch
+                {
+                    fileLink.NeedRefresh();
+                    throw;
+                }
+            }
+            Deleted?.Invoke(this, e);
+        }
+
+        internal bool TryLockFileInternal(FileLink fileLink, bool lockReadAccess, bool takeOver) => throw new NotSupportedException();
+        internal void UnlockFileInternal() => throw new NotSupportedException();
+
+        internal IFileSystemStructureLinkInfo GetDirectoryInfoInternal(DirectoryLink directoryLink)
+        {
+            var info = Operations.GetLinkInfo(directoryLink.FullName);
+            if (info != null)
+            {
+                if (!info.IsDirectory)
+                    return new ExistsAsDifferentFileSystemLinkInfo(directoryLink.FullName, true);
+
+                if (info.Exists)
+                    return info;
+            }
+
+            return new NotFoundFileLinkInfo(directoryLink.FullName);
+        }
+        internal void CreateDirectoryInternal(DirectoryLink directoryLink)
+        {
+            if (directoryLink.Exists)
+                return;
+
+            if (directoryLink.ExistsAsDifferentResource)
+                throw new IOException("Can not create directory, because file with the same name already exists.");
+
+            var parent = directoryLink.Parent;
+            if (parent?.Exists == false)
+                parent.Create();
+
+            parent?.DemandWriteAccess();
+
+            var e = new FileSystemLinkChangeEventArgs(directoryLink, FileSystemLinkEventType.Create);
+            Creating?.Invoke(this, e);
+            {
+                try
+                {
+                    var info = Operations.CreateDirectory(directoryLink);
+                    directoryLink.Update(info);
+                }
+                catch
+                {
+                    directoryLink.NeedRefresh();
+                    throw;
+                }
+            }
+            Created?.Invoke(this, e);
+        }
+        internal async Task CreateDirectoryAsyncInternal(DirectoryLink directoryLink)
+        {
+            if (directoryLink.Exists)
+                return;
+
+            if (directoryLink.ExistsAsDifferentResource)
+                throw new IOException("Can not create directory, because file with the same name already exists.");
+
+            var parent = directoryLink.Parent;
+            if (parent?.Exists == false)
+                await parent.CreateAsync();
+
+            parent?.DemandWriteAccess();
+
+            var e = new FileSystemLinkChangeEventArgs(directoryLink, FileSystemLinkEventType.Create);
+            Creating?.Invoke(this, e);
+            {
+                try
+                {
+                    var info = await OperationsAsync.CreateDirectoryAsync(directoryLink);
+                    directoryLink.Update(info);
+                }
+                catch
+                {
+                    directoryLink.NeedRefresh();
+                    throw;
+                }
+            }
+            Created?.Invoke(this, e);
+        }
+        internal void DeleteDirectoryInternal(DirectoryLink directoryLink, bool recursive)
+        {
+            if (!directoryLink.Exists)
+                return;
+
+            directoryLink.Parent?.DemandWriteAccess();
+
+            var e = new FileSystemLinkChangeEventArgs(directoryLink, FileSystemLinkEventType.Delete);
+            Deleting?.Invoke(this, e);
+            {
+                try
+                {
+                    Operations.DeleteDirectory(directoryLink, recursive);
+                    directoryLink.Update(new NotFoundFileSystemLinkInfo(directoryLink.FullName));
+                }
+                catch
+                {
+                    directoryLink.NeedRefresh();
+                    throw;
+                }
+            }
+            Deleted?.Invoke(this, e);
+        }
+        internal async Task DeleteDirectoryAsyncInternal(DirectoryLink directoryLink, bool recursive)
+        {
+            if (!directoryLink.Exists)
+                return;
+
+            directoryLink.Parent?.DemandWriteAccess();
+
+            var e = new FileSystemLinkChangeEventArgs(directoryLink, FileSystemLinkEventType.Delete);
+            Deleting?.Invoke(this, e);
+            {
+                try
+                {
+                    await OperationsAsync.DeleteDirectoryAsync(directoryLink, recursive);
+                    directoryLink.Update(new NotFoundFileSystemLinkInfo(directoryLink.FullName));
+                }
+                catch
+                {
+                    directoryLink.NeedRefresh();
+                    throw;
+                }
+            }
+            Deleted?.Invoke(this, e);
+        }
+        internal IList<T> GetLinksInternal<T>(DirectoryLink directoryLink, string searchPattern, bool recursive) where T : FileSystemStructureLink
+        {
+            try
+            {
+                var items = new List<T>();
+                var options = new ListingOptions()
+                {
+                    SearchPattern = searchPattern,
+                    Recursive = recursive,
+                    SearchForDirectories = typeof(T) != typeof(FileLink),
+                    SearchForFiles = typeof(T) != typeof(DirectoryLink)
+                };
+
+                var stack = new Stack<DirectoryLink>();
+                stack.Push(directoryLink);
+
+                while (stack.Count > 0)
+                {
+                    var directory = stack.Pop();
+
+                    // Search
+                    options.SearchPatternHandled = false;
+                    options.RecursiveHandled = false;
+                    var source = Operations.GetLinks(directory, options) ?? new IFileSystemStructureLinkInfo[0];
+                    var links = GetLinksCore<T>(source, directory, options.Recursive);
+
+                    if (links != null)
+                        foreach (var item in links)
+                        {
+                            // Recursive
+                            if (item.Type == FileSystemLinkType.Directory && recursive && !options.RecursiveHandled)
+                                stack.Push((DirectoryLink)(FileSystemStructureLink)item);
+
+                            // Link Type
+                            if (!(options.SearchForFiles && item.Type == FileSystemLinkType.File || options.SearchForDirectories && item.Type == FileSystemLinkType.Directory))
+                                continue;
+
+                            // Search Pattern
+                            if (!options.SearchPatternHandled && options.HasSearchPattern)
+                            {
+                                if (!WildcardHelper.EqualsWildcard(PathHelper.GetFileName(item.FullName), options.SearchPattern, true))
+                                    continue;
+                            }
+
+                            // Add
+                            items.Add(item);
+                        }
+                }
+
+                return items;
+            }
+            catch
+            {
+                directoryLink.NeedRefresh();
+                throw;
+            }
+        }
+        internal async Task<IList<T>> GetLinksAsyncInternal<T>(DirectoryLink directoryLink, string searchPattern, bool recursive) where T : FileSystemStructureLink
+        {
+            try
+            {
+                var items = new List<T>();
+                var options = new ListingOptions()
+                {
+                    SearchPattern = searchPattern,
+                    Recursive = recursive,
+                    SearchForDirectories = typeof(T) != typeof(FileLink),
+                    SearchForFiles = typeof(T) != typeof(DirectoryLink)
+                };
+
+                var stack = new Stack<DirectoryLink>();
+                stack.Push(directoryLink);
+
+                while (stack.Count > 0)
+                {
+                    var directory = stack.Pop();
+
+                    // Search
+                    options.SearchPatternHandled = false;
+                    options.RecursiveHandled = false;
+                    var source = await OperationsAsync.GetLinksAsync(directory, options);
+                    var links = GetLinksCore<T>(source, directory, options.Recursive);
+
+                    if (links != null)
+                        foreach (var item in links)
+                        {
+                            // Recursive
+                            if (item.Type == FileSystemLinkType.Directory && recursive && !options.RecursiveHandled)
+                                stack.Push((DirectoryLink)(FileSystemStructureLink)item);
+
+                            // Link Type
+                            if (!(options.SearchForFiles && item.Type == FileSystemLinkType.File || options.SearchForDirectories && item.Type == FileSystemLinkType.Directory))
+                                continue;
+
+                            // Search Pattern
+                            if (!options.SearchPatternHandled && options.HasSearchPattern)
+                            {
+                                if (!WildcardHelper.EqualsWildcard(PathHelper.GetFileName(item.FullName), options.SearchPattern, true))
+                                    continue;
+                            }
+
+                            // Add
+                            items.Add(item);
+                        }
+                }
+
+                return items;
+            }
+            catch
+            {
+                directoryLink.NeedRefresh();
+                throw;
+            }
+        }
+        private List<TR> GetLinksCore<TR>(IList<IFileSystemStructureLinkInfo> sources, DirectoryLink directoryLink, bool recursive) where TR : FileSystemStructureLink
+        {
+            var items = sources.Select(x => GetLinkCore<TR>(directoryLink, x, recursive)).Cast<TR>().ToList();
+
+            if (!recursive)
+            {
+                Dictionary<string, DirectoryLink> parents = null;
+
+                foreach (var item in items)
+                {
+                    if (item.Parent == null)
+                    {
+                        if (parents == null)
+                        {
+                            parents = items.Where(x => x.Type == FileSystemLinkType.Directory).ToDictionary(x => x.FullName, x => x as DirectoryLink);
+                            parents.Add(directoryLink.FullName, directoryLink);
+                        }
+
+                        var parent = item.ParentFullName;
+                        if (parent != null)
+                            item.Parent = parents.TryGetValue(parent, out var pp) ? pp : null;
+                    }
+                }
+            }
+
+            return items;
+        }
+        private FileSystemStructureLink GetLinkCore<TR>(DirectoryLink directoryLink, IFileSystemStructureLinkInfo info, bool recursive) where TR : FileSystemStructureLink
+        {
+            FileSystemStructureLink item;
+
+            if (info.IsDirectory)
+                item = new DirectoryLink(this, info);
+            else if (!(info is IFileLinkInfo))
+                throw new Exception("IFileSystemStructureLinkInfo.IsDirectory = false and is not type of IFileLinkInfo.");
+            else
+                item = new FileLink(this, (IFileLinkInfo)info);
+
+            if (!(item is TR))
+                throw new Exception($"Invalid type, expected {typeof(TR).Name}.");
+
+            var prefix = !directoryLink.FullName.EndsWith("/") ? directoryLink.FullName + "/" : directoryLink.FullName;
+            if (!item.FullName.StartsWith(prefix))
+                throw new Exception($"Link '{item.FullName}' is not child of '{directoryLink.FullName}'.");
+
+            if (item.ParentFullName == directoryLink.FullName)
+                item.Parent = directoryLink;
+            else if (!recursive)
+                throw new Exception($"Link '{item.FullName}' is not direct child of '{directoryLink.FullName}'.");
+
+            return (TR)item;
+        }
+
+        internal IFileVersionLinkInfo GetFileVersionInfoInternal(FileVersionLink fileVersionLink)
+        {
+            CheckFileHistorySupport();
+
+            return HistoryOperations.GetFileVersionInfo(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime);
+        }
+        internal Stream ReadFileVersionInternal(FileVersionLink fileLink)
+        {
+            CheckFileHistorySupport();
+            fileLink.DemandReadAccess();
+
+            try
+            {
+                return HistoryOperations.ReadFileVersion(fileLink);
+            }
+            catch
+            {
+                fileLink.NeedRefresh();
+                throw;
+            }
+        }
+        internal Task<Stream> ReadFileVersionAsyncInternal(FileVersionLink fileLink)
+        {
+            CheckFileHistorySupport();
+            fileLink.DemandReadAccess();
+
+            try
+            {
+                return HistoryOperationsAsync.ReadFileVersionAsync(fileLink);
+            }
+            catch
+            {
+                fileLink.NeedRefresh();
+                throw;
+            }
+        }
+        internal void CreateFileVersionInternal(FileVersionLink fileVersionLink, Stream stream)
+        {
+            CheckFileHistorySupport();
+
+            if (fileVersionLink.Exists)
+                throw new IOException("File history version already exists.");
+
+            fileVersionLink.DemandWriteAccess();
+
+            var e = new FileSystemLinkChangeEventArgs(fileVersionLink, FileSystemLinkEventType.Create);
+            Creating?.Invoke(this, e);
+            {
+                try
+                {
+                    var info = HistoryOperations.CreateFileVersion(fileVersionLink, stream);
+                    fileVersionLink.Update(info);
+                }
+                catch
+                {
+                    fileVersionLink.NeedRefresh();
+                    throw;
+                }
+            }
+            Created?.Invoke(this, e);
+        }
+        internal async Task CreateFileVersionAsyncInternal(FileVersionLink fileVersionLink, Stream stream)
+        {
+            CheckFileHistorySupport();
+
+            if (fileVersionLink.Exists)
+                throw new IOException("File history version already exists.");
+
+            fileVersionLink.DemandWriteAccess();
+
+            var e = new FileSystemLinkChangeEventArgs(fileVersionLink, FileSystemLinkEventType.Create);
+            Creating?.Invoke(this, e);
+            {
+                try
+                {
+                    var info = await HistoryOperationsAsync.CreateFileVersionAsync(fileVersionLink, stream);
+                    fileVersionLink.Update(info);
+                }
+                catch
+                {
+                    fileVersionLink.NeedRefresh();
+                    throw;
+                }
+            }
+            Created?.Invoke(this, e);
+        }
+        internal void DeleteFileVersionInternal(FileVersionLink fileVersionLink)
+        {
+            CheckFileHistorySupport();
+
+            if (!fileVersionLink.Exists)
+                return;
+
+            fileVersionLink.DemandWriteAccess();
+
+            var e = new FileSystemLinkChangeEventArgs(fileVersionLink, FileSystemLinkEventType.Delete);
+            Deleting?.Invoke(this, e);
+            {
+                try
+                {
+                    HistoryOperations.DeleteFileVersion(fileVersionLink);
+                    fileVersionLink.Update(new NotFoundFileVersionLinkInfo(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime));
+                }
+                catch
+                {
+                    fileVersionLink.NeedRefresh();
+                    throw;
+                }
+            }
+            Deleted?.Invoke(this, e);
+        }
+        internal async Task DeleteFileVersionAsyncInternal(FileVersionLink fileVersionLink)
+        {
+            CheckFileHistorySupport();
+
+            if (!fileVersionLink.Exists)
+                return;
+
+            fileVersionLink.DemandWriteAccess();
+
+            var e = new FileSystemLinkChangeEventArgs(fileVersionLink, FileSystemLinkEventType.Delete);
+            Deleting?.Invoke(this, e);
+            {
+                try
+                {
+                    await HistoryOperationsAsync.DeleteFileVersionAsync(fileVersionLink);
+                    fileVersionLink.Update(new NotFoundFileVersionLinkInfo(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime));
+                }
+                catch
+                {
+                    fileVersionLink.NeedRefresh();
+                    throw;
+                }
+            }
+            Deleted?.Invoke(this, e);
+        }
+        internal void RestoreFileVersionInternal(FileVersionLink fileVersionLink)
+        {
+            CheckFileHistorySupport();
+            fileVersionLink.DemandReadAccess();
+            fileVersionLink.Source.DemandWriteAccess();
+
+            using var dc = fileVersionLink.Read();
+            fileVersionLink.Source.Write(dc);
+        }
+        internal async Task RestoreFileVersionAsyncInternal(FileVersionLink fileVersionLink)
+        {
+            CheckFileHistorySupport();
+            fileVersionLink.DemandReadAccess();
+            fileVersionLink.Source.DemandWriteAccess();
+
+            using var dc = await fileVersionLink.ReadAsync();
+            await fileVersionLink.Source.WriteAsync(dc);
+        }
+        internal IList<FileVersionLink> GetFileVersionsInternal(FileLink fileLink, DateTime? since)
+        {
+            CheckFileHistorySupport();
+
+            try
+            {
+                var source = HistoryOperations.GetFileVersions(fileLink, since);
+                return source.Select(x => new FileVersionLink(fileLink, x)).ToList();
+            }
+            catch
+            {
+                fileLink.NeedRefresh();
+                throw;
+            }
+        }
+        internal async Task<IList<FileVersionLink>> GetFileVersionsAsyncInternal(FileLink fileLink, DateTime? since)
+        {
+            CheckFileHistorySupport();
+
+            try
+            {
+                var source = await HistoryOperationsAsync.GetFileVersionsAsync(fileLink, since);
+                return source.Select(x => new FileVersionLink(fileLink, x)).ToList();
+            }
+            catch
+            {
+                fileLink.NeedRefresh();
+                throw;
+            }
+        }
+        internal void CheckFileHistorySupport()
+        {
+            if (HistoryOperations == null)
+                throw new NotSupportedException("File history is not supported.");
+        }
+
+        internal void UpdateMetadataInternal(FileSystemStructureLink link, IFileSystemLinkMetadata metadata)
+        {
+            link.DemandReadAccess();
+            link.Parent?.DemandWriteAccess();
+
+            try
+            {
+                var info = Operations.UpdateMetadata(link, metadata);
+                link.Update(info);
+            }
+            catch
+            {
+                link.NeedRefresh();
+                throw;
+            }
+        }
+        internal async Task UpdateMetadataAsyncInternal(FileSystemStructureLink link, IFileSystemLinkMetadata metadata)
+        {
+            link.DemandReadAccess();
+            link.Parent?.DemandWriteAccess();
+
+            try
+            {
+                var info = await OperationsAsync.UpdateMetadataAsync(link, metadata);
+                link.Update(info);
+            }
+            catch
+            {
+                link.NeedRefresh();
+                throw;
+            }
+        }
+
+        internal bool HasEqualContentInternal(IFileResourceLink item1, IFileResourceLink item2)
+        {
+            if (item1.Length != item2.Length)
+                return false;
+
+            using var a = item1.Read();
+            using var b = item2.Read();
+            return CompareStreams(a, b);
+        }
+        internal async Task<bool> HasEqualContentAsyncInternal(IFileResourceLink item1, IFileResourceLink item2)
+        {
+            if (item1.Length != item2.Length)
+                return false;
+
+            using var a = await item1.ReadAsync();
+            using var b = await item2.ReadAsync();
+            return CompareStreams(a, b);
+        }
+        internal static bool CompareStreams(Stream a, Stream b)
+        {
+            if (a.Length < b.Length)
+                return false;
+            if (a.Length > b.Length)
+                return false;
+
+            for (var i = 0; i < a.Length; i++)
+            {
+                var aByte = a.ReadByte();
+                var bByte = b.ReadByte();
+
+                if (aByte.CompareTo(bByte) != 0)
+                    return false;
+            }
+
+            return true;
+        }
+
+        internal bool HasReadRightsInternal(FileSystemStructureLink link)
+        {
+            if (!link.Exists)
+                return false;
+
+            return !(Operations is IFileSystemPermissionsOperations p) || p.HasReadAccess(link);
+        }
+        internal void DemandReadRightsInternal(FileSystemStructureLink link)
+        {
+            if (!link.Exists)
+                if (link is FileLink)
+                    throw new FileNotFoundException("File not found.", link.FullName);
+                else
+                    throw new DirectoryNotFoundException($"Directory not found ('{link.FullName}').");
+
+            if (Operations is IFileSystemPermissionsOperations p && !p.HasReadAccess(link))
+                throw new IOException($"No read access ('{link.FullName}').");
+        }
+        internal bool HasWriteRightsInternal(FileSystemStructureLink link)
+        {
+            if (link.ExistsAsDifferentResource)
+                return false;
+
+            if (link.IsReadOnly)
+                return false;
+
+            return !(Operations is IFileSystemPermissionsOperations p) || p.HasWriteAccess(link);
+        }
+        internal void DemandWriteRightsInternal(FileSystemStructureLink link)
+        {
+            if (link.ExistsAsDifferentResource)
+                if (link is FileLink)
+                    throw new IOException($"Directory with the same name already exists ('{link.FullName}').");
+                else
+                    throw new IOException($"File with the same name already exists ('{link.FullName}').");
+
+            if (link.IsReadOnly)
+                throw new IOException($"Is read only ('{link.FullName}').");
+
+            if (Operations is IFileSystemPermissionsOperations p && !p.HasWriteAccess(link))
+                throw new IOException($"No write access ('{link.FullName}').");
+        }
+
+        internal bool HasReadRightsInternal(FileVersionLink link)
+        {
+            if (!link.Exists)
+                return false;
+
+            return HistoryOperations.HasReadAccess(link);
+        }
+        internal void DemandReadRightsInternal(FileVersionLink link)
+        {
+            if (!link.Exists)
+                throw new FileNotFoundException($"History file from {link.ModifyTime} not found.", link.FullName);
+
+            if (!HistoryOperations.HasReadAccess(link))
+                throw new IOException($"No read access to history file from {link.ModifyTime} ('{link.FullName}').");
+        }
+        internal bool HasWriteRightsInternal(FileVersionLink link)
+        {
+            return HistoryOperations.HasWriteAccess(link);
+        }
+        internal void DemandWriteRightsInternal(FileVersionLink link)
+        {
+            if (!HistoryOperations.HasWriteAccess(link))
+                throw new IOException($"No write access to history file from {link.ModifyTime} ('{link.FullName}').");
+        }
+
+        internal static FileSystemStructureLink TransferTo(IFileSystemLink source, DirectoryLink destination, TransferOptions options)
+        {
+            if (source is IFileResourceLink sf)
+            {
+                var newItem = destination.GetFile(source.Name);
+                Transfer(sf, newItem, options);
+                return newItem;
+            }
+            else
+            {
+
+                var newItem = destination.GetDirectory(source.Name);
+                Transfer((DirectoryLink)source, newItem, options);
+                return newItem;
+            }
+        }
+        internal static Task<FileSystemStructureLink> TransferToAsync(IFileSystemLink source, DirectoryLink destination, TransferOptions options)
+        {
+            return Task.Run(() => TransferToAsync(source, destination, options));
+        }
+
+        internal static void Transfer(DirectoryLink source, DirectoryLink destination, TransferOptions options)
+        {
+            var mode = options.Mode;
+            var toMove = new Stack<Tuple<FileSystemStructureLink, FileSystemStructureLink, bool>>();
+            toMove.Push(Tuple.Create((FileSystemStructureLink)source, (FileSystemStructureLink)destination, false));
+
+            while (toMove.Count > 0)
+            {
+                var item = toMove.Pop();
+
+                // Files
+                if (item.Item1 is FileLink sf)
+                {
+                    Transfer(sf, (FileLink)item.Item2, options);
+                    continue;
+                }
+
+                // Directories
+                var sd = (DirectoryLink)item.Item1;
+                var dd = (DirectoryLink)item.Item2;
+                var moved = item.Item3;
+                var overwrite = false;
+
+                if (mode != FileSystemLinkTransferMode.Synch && mode != FileSystemLinkTransferMode.FullSynch && dd.FullNameExists)
+                {
+                    var resolveMode = options.ConflictResolver(sd, dd);
+                    switch (resolveMode)
+                    {
+                        case FileSystemConflictResolveMode.Skip:
+                            continue;
+                        case FileSystemConflictResolveMode.ChangeSourceName:
+                            dd = GetDirectoryWithNextUniqueName(dd);
+                            break;
+                        case FileSystemConflictResolveMode.Overwrite:
+                            if (dd.ExistsAsDifferentResource)
+                                throw new IOException("File with the same name already exists.");
+                            overwrite = true;
+                            break;
+                        case FileSystemConflictResolveMode.Error:
+                            throw new IOException($"Directory already exists ({dd.FullName}).");
+                    }
+                }
+                else if ((mode == FileSystemLinkTransferMode.Synch || mode == FileSystemLinkTransferMode.FullSynch) && dd.ExistsAsDifferentResource)
+                    dd.FileSystem.GetFile(dd.FullName).Delete();
+
+                if (overwrite)
+                    dd.Delete(true);
+
+                if (mode == FileSystemLinkTransferMode.Move && sd.FileSystem == dd.FileSystem && !dd.Exists)
+                {
+                    sd.DemandReadAccess();
+                    dd.DemandWriteAccess();
+                    dd.Parent?.DemandWriteAccess();
+
+                    var e = new FileSystemLinkMoveEventArgs(sd, dd);
+                    sd.FileSystem.Moving?.Invoke(source.FileSystem, e);
+                    try
+                    {
+                        sd.FileSystem.Operations.MoveDirectory(sd, dd);
+                    }
+                    catch
+                    {
+                        sd.NeedRefresh();
+                        dd.NeedRefresh();
+                        throw;
+                    }
+                    sd.FileSystem.Moved?.Invoke(source.FileSystem, e);
+                }
+                else if (mode == FileSystemLinkTransferMode.Move)
+                {
+                    var e = new FileSystemLinkMoveEventArgs(source, destination);
+                    if (!moved)
+                    {
+                        source.FileSystem.Moving?.Invoke(source.FileSystem, e);
+                        if (source.FileSystem != destination.FileSystem)
+                            destination.FileSystem.Moving?.Invoke(source.FileSystem, e);
+
+                        var any = false;
+                        foreach (var child in sd.GetLinks())
+                        {
+                            any = true;
+
+                            var childLink = child is FileLink
+                                ? (FileSystemStructureLink)dd.GetFile(child.Name)
+                                : dd.GetDirectory(child.Name);
+                            toMove.Push(Tuple.Create(child, childLink, false));
+                        }
+
+                        if (any)
+                            toMove.Push(Tuple.Create((FileSystemStructureLink)sd, (FileSystemStructureLink)dd, true));
+                        else
+                            moved = true;
+                    }
+
+                    if (moved)
+                    {
+                        dd.Create();
+                        sd.Delete();
+
+                        source.FileSystem.Moved?.Invoke(source.FileSystem, e);
+                        if (source.FileSystem != destination.FileSystem)
+                            destination.FileSystem.Moved?.Invoke(source.FileSystem, e);
+                    }
+                }
+                else
+                {
+                    dd.Create();
+
+                    var existing = mode == FileSystemLinkTransferMode.FullSynch
+                        ? new HashSet<string>()
+                        : null;
+
+                    foreach (var child in sd.GetLinks())
+                    {
+                        existing?.Add(child.Name);
+
+                        var childLink = child is FileLink
+                            ? (FileSystemStructureLink)dd.GetFile(child.Name)
+                            : dd.GetDirectory(child.Name);
+                        toMove.Push(Tuple.Create(child, childLink, false));
+                    }
+
+                    if (existing != null)
+                    {
+                        foreach (var child in dd.GetLinks())
+                            if (!existing.Contains(child.Name))
+                            {
+                                if (child is DirectoryLink d)
+                                    d.Delete(true);
+                                else
+                                    child.Delete();
+                            }
+                    }
+                }
+            }
+        }
+        internal static void Transfer(IFileResourceLink source, FileLink destination, TransferOptions options)
+        {
+            var mode = options.Mode;
+
+            if (mode == FileSystemLinkTransferMode.FullSynch)
+                mode = FileSystemLinkTransferMode.Synch;
+
+            if (mode != FileSystemLinkTransferMode.Synch && destination.FullNameExists)
+            {
+                var resolveMode = options.ConflictResolver(source, destination);
+                switch (resolveMode)
+                {
+                    case FileSystemConflictResolveMode.Skip:
+                        return;
+                    case FileSystemConflictResolveMode.ChangeSourceName:
+                        destination = GetFileWithNextUniqueName(destination);
+                        break;
+                    case FileSystemConflictResolveMode.Overwrite:
+                        if (destination.ExistsAsDifferentResource)
+                            throw new IOException("Directory with the same name already exists.");
+                        break;
+                    case FileSystemConflictResolveMode.MergeDirectories:
+                    case FileSystemConflictResolveMode.Error:
+                        throw new IOException($"File already exists ({destination.FullName}).");
+                }
+            }
+            else if (mode == FileSystemLinkTransferMode.Synch && destination.ExistsAsDifferentResource)
+                destination.FileSystem.GetDirectory(destination.FullName).Delete(true);
+
+            if (mode == FileSystemLinkTransferMode.Move)
+            {
+                if (source.FileSystem == destination.FileSystem && source is FileLink sf)
+                {
+                    source.DemandReadAccess();
+                    destination.DemandWriteAccess();
+                    destination.Parent?.DemandWriteAccess();
+
+                    var e = new FileSystemLinkMoveEventArgs(sf, destination);
+                    source.FileSystem.Moving?.Invoke(source.FileSystem, e);
+
+                    if (destination.Exists)
+                        destination.Delete();
+
+                    try
+                    {
+                        var info = source.FileSystem.Operations.MoveFile(sf, destination);
+                        sf.Update(new NotFoundFileLinkInfo(source.FullName));
+                        destination.Update(info);
+                    }
+                    catch
+                    {
+                        sf.NeedRefresh();
+                        destination.NeedRefresh();
+                        throw;
+                    }
+                    source.FileSystem.Moved?.Invoke(source.FileSystem, e);
+                }
+                else
+                {
+                    var e = new FileSystemLinkMoveEventArgs(source, destination);
+                    source.FileSystem.Moving?.Invoke(source.FileSystem, e);
+                    if (source.FileSystem != destination.FileSystem)
+                        destination.FileSystem.Moving?.Invoke(source.FileSystem, e);
+
+                    using (var dc = source.Read())
+                        destination.Write(dc);
+
+                    source.Delete();
+
+                    source.FileSystem.Moved?.Invoke(source.FileSystem, e);
+                    if (source.FileSystem != destination.FileSystem)
+                        destination.FileSystem.Moved?.Invoke(source.FileSystem, e);
+                }
+            }
+            else
+            {
+                var overwrite = mode == FileSystemLinkTransferMode.Copy
+                    || source.Length != destination.Length
+                    || options.FileContentComparer(source, destination) != true;
+
+                if (overwrite)
+                {
+                    using var dc = source.Read();
+                    destination.Write(dc);
+
+                    if (mode == FileSystemLinkTransferMode.Synch || mode == FileSystemLinkTransferMode.FullSynch)
+                        destination.UpdateMetadata(new FileSystemLinkMetadata() { LastWriteTime = source.ModifyTime });
+                }
+            }
+        }
+        internal static Task TransferAsync(DirectoryLink source, DirectoryLink destination, TransferOptions options)
+        {
+            return Task.Run(() => Transfer(source, destination, options));
+        }
+        internal static Task TransferAsync(IFileResourceLink source, FileLink destination, TransferOptions options)
+        {
+            return Task.Run(() => Transfer(source, destination, options));
+        }
+
+        public IFileSystemLinkWatcher CreateFileWatcherInternal(FileLink fileLink)
+        {
+            if (!(Operations is IFileSystemWatchOperations w))
+                return new LocalWatcher(fileLink);
+
+            return w.CreateFileWatcher(fileLink, () => new LocalWatcher(fileLink));
+        }
+        public IFileSystemLinkWatcher CreateDirectoryWatcherInternal(DirectoryLink directoryLink, bool recursive)
+        {
+            if (!(Operations is IFileSystemWatchOperations w))
+                return new LocalWatcher(directoryLink, recursive);
+
+            return w.CreateDirectoryWatcher(directoryLink, recursive, () => new LocalWatcher(directoryLink, recursive));
+        }
+
+        private static DirectoryLink GetDirectoryWithNextUniqueName(DirectoryLink file)
+        {
+            var newName = GetNextUniqueName(file);
+            if (file.Parent == null)
+                return file.FileSystem.GetDirectory(newName);
+
+            return file.Parent.GetDirectory(newName);
+        }
+        private static FileLink GetFileWithNextUniqueName(FileLink file)
+        {
+            var newName = GetNextUniqueName(file);
+            if (file.Parent == null)
+                return file.FileSystem.GetFile(newName);
+
+            return file.Parent.GetFile(newName);
+        }
+        private static string GetNextUniqueName(FileSystemStructureLink link)
+        {
+            var parent = link.Parent;
+            var names = parent != null
+                ? new HashSet<string>(parent.GetLinks().Select(x => x.Name))
+                : null;
+
+            var f = link as FileLink;
+            var prefix = f != null ? f.NameWithoutExtension : link.Name;
+            var suffix = f != null ? f.Extension : "";
+            var index = 2;
+            string name;
+
+            do
+            {
+                name = prefix + $" {index++}" + suffix;
+            }
+            while (names?.Contains(name) == true);
+
+            return name;
+        }
+
+        #region Evaluation
+
+        private static long s_startEvaluationTime;
+        private long m_nextEvaluationTime;
+
+
+        private bool GetEvaluationFile(out string fileName, out string content)
+        {
+            if (m_nextEvaluationTime > 0)
+            {
+                var now = DateTime.UtcNow.Ticks;
+                if (m_nextEvaluationTime < now)
+                {
+                    m_nextEvaluationTime = now + TimeSpan.TicksPerSecond * 10;
+                    fileName = "TagBites.IO - README.txt";
+                    content = "This is evaluation version. Please purchase a license. Link: https://www.tagbites.com/io/pricing";
+                    return true;
+                }
+            }
+
+            fileName = null;
+            content = null;
+            return false;
+        }
+        internal void StartEvaluation()
+        {
+            if (LicenseManager.HasLicense)
+                return;
+
+            var now = DateTime.UtcNow.Ticks;
+
+            if (s_startEvaluationTime == 0)
+                s_startEvaluationTime = now + TimeSpan.TicksPerMinute * 5;
+
+            m_nextEvaluationTime = Math.Max(s_startEvaluationTime, now) + TimeSpan.TicksPerSecond * 10;
+        }
+
+        #endregion
+
+        #region Command Classes
+
+        public class ListingOptions
+        {
+            public bool HasSearchPattern => !string.IsNullOrEmpty(SearchPattern) && SearchPattern != ".";
+            public string SearchPattern { get; internal set; }
+            public bool SearchPatternHandled { get; set; }
+
+            public bool Recursive { get; internal set; }
+            public bool RecursiveHandled { get; set; }
+
+            public bool SearchForFiles { get; internal set; }
+            public bool SearchForDirectories { get; internal set; }
+        }
+        public class TransferOptions
+        {
+            private FileSystemConflictResolveDelegate _conflictResolver;
+            private FileSystemExceptionResolveDelegate _exceptionResolver;
+            private FileLinkContentEqualityComparer _fileContentComparer;
+
+            internal FileSystemLinkTransferMode Mode { get; }
+            public FileSystemConflictResolveDelegate ConflictResolver
+            {
+                get => _conflictResolver;
+                internal set => _conflictResolver = value ?? StandardConflictResolver;
+            }
+            public FileSystemExceptionResolveDelegate ExceptionResolver
+            {
+                get => _exceptionResolver;
+                internal set => _exceptionResolver = value ?? StandardExceptionResolver;
+            }
+            public FileLinkContentEqualityComparer FileContentComparer
+            {
+                get => _fileContentComparer;
+                internal set => _fileContentComparer = value ?? StandardFileContentComparer;
+            }
+
+            internal TransferOptions(FileSystemLinkTransferMode mode)
+            {
+                Mode = mode;
+                _conflictResolver = StandardConflictResolver;
+                _exceptionResolver = StandardExceptionResolver;
+                _fileContentComparer = StandardFileContentComparer;
+            }
+
+
+            private static FileSystemConflictResolveMode StandardConflictResolver(IFileSystemLink s, IFileSystemLink d)
+            {
+                return FileSystemConflictResolveMode.Error;
+            }
+            private static FileSystemExceptionResolveMode StandardExceptionResolver(IFileSystemLink source, IFileSystemLink destination, Exception exception, int attempt)
+            {
+                return FileSystemExceptionResolveMode.Error;
+            }
+            private static bool? StandardFileContentComparer(IFileResourceLink item1, IFileResourceLink item2)
+            {
+                if (item1.Length != item2.Length)
+                    return false;
+
+                if (!item1.Hash.IsEmpty && !item2.Hash.IsEmpty)
+                    return item1.Hash != item2.Hash;
+
+                return null;
+            }
+        }
+
+        #endregion
+
+        #region Link Info Classes
+
+        internal class ExistsAsDifferentFileSystemLinkInfo : IFileLinkInfo
+        {
+            public string FullName { get; }
+            public bool IsDirectory { get; }
+            public bool Exists => true;
+            public DateTime? CreationTime => null;
+            public DateTime? LastWriteTime => null;
+            public bool IsHidden => false;
+            public bool IsReadOnly => false;
+            public string ContentPath => null;
+            public FileHash Hash => FileHash.Empty;
+            public long Length => 0;
+
+            public ExistsAsDifferentFileSystemLinkInfo(string fullName, bool isDirectory)
+            {
+                FullName = fullName;
+                IsDirectory = isDirectory;
+            }
+        }
+        internal class NotFoundFileSystemLinkInfo : IFileSystemStructureLinkInfo
+        {
+            public string FullName { get; }
+            public bool IsDirectory => true;
+            public bool Exists => false;
+            public DateTime? CreationTime => null;
+            public DateTime? LastWriteTime => null;
+            public bool IsHidden => false;
+            public bool IsReadOnly => false;
+
+            public NotFoundFileSystemLinkInfo(string fullName)
+            {
+                FullName = fullName;
+            }
+        }
+        internal class NotFoundFileLinkInfo : NotFoundFileSystemLinkInfo, IFileLinkInfo
+        {
+            public string ContentPath => null;
+            public FileHash Hash => FileHash.Empty;
+            public long Length => 0;
+
+            public NotFoundFileLinkInfo(string fullName)
+                : base(fullName)
+            { }
+        }
+        internal class NotFoundFileVersionLinkInfo : IFileVersionLinkInfo
+        {
+            public string FullName { get; }
+            public DateTime ModifyTime { get; }
+            public bool Exists => false;
+            public string ContentPath => null;
+            public FileHash Hash => FileHash.Empty;
+            public long Length => 0;
+
+            public NotFoundFileVersionLinkInfo(string fullName, DateTime modifyTime)
+            {
+                FullName = fullName;
+                ModifyTime = modifyTime;
+            }
+        }
+
+        #endregion
+
+        #region Watchers Classes
+
+        internal class LocalWatcher : FileSystemLinkWatcher
+        {
+            public LocalWatcher(IFileSystemLink link, bool recursive = false)
+                : base(link, recursive)
+            {
+                link.FileSystem.Created += FileSystem_Created;
+                link.FileSystem.Changed += FileSystem_Changed;
+                link.FileSystem.Deleted += FileSystem_Deleted;
+                link.FileSystem.Moved += FileSystem_Moved;
+            }
+
+
+            private void FileSystem_Created(object sender, FileSystemLinkChangeEventArgs e)
+            {
+                OnCreated(e.Link.FullName);
+            }
+            private void FileSystem_Changed(object sender, FileSystemLinkChangeEventArgs e)
+            {
+                OnChanged(e.Link.FullName);
+            }
+            private void FileSystem_Deleted(object sender, FileSystemLinkChangeEventArgs e)
+            {
+                OnDeleted(e.Link.FullName);
+            }
+            private void FileSystem_Moved(object sender, FileSystemLinkMoveEventArgs e)
+            {
+                if (e.Link.FileSystem == e.Destination.FileSystem)
+                    OnMoved(e.Link.FullName, e.Destination.FullName);
+                else if (e.Link.FileSystem == FileSystem)
+                    OnDeleted(e.Link.FullName);
+                else if (e.Destination.FileSystem == FileSystem)
+                    OnCreated(e.Link.FullName);
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                Link.FileSystem.Created -= FileSystem_Created;
+                Link.FileSystem.Changed -= FileSystem_Changed;
+                Link.FileSystem.Deleted -= FileSystem_Deleted;
+                Link.FileSystem.Moved -= FileSystem_Moved;
+            }
+        }
+
+        #endregion
+    }
+}
