@@ -2,7 +2,7 @@
   <PropertyGroup>
     <AssemblyVersion>1.0.0</AssemblyVersion>
     <VersionPrefix>1.0.0</VersionPrefix>
-    <VersionSuffix>beta1</VersionSuffix>
-    <InformationalVersion>1.0.0-beta1 2018-05-16</InformationalVersion>
+    <VersionSuffix>beta2</VersionSuffix>
+    <InformationalVersion>1.0.0-beta2 2018-06-13</InformationalVersion>
   </PropertyGroup>
 </Project>

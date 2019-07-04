@@ -37,7 +37,7 @@ namespace TagBites.IO
 
     public delegate bool? FileLinkContentEqualityComparer(IFileResourceLink item1, IFileResourceLink item2);
 
-    public sealed class FileSystem
+    public sealed class FileSystem : IDisposable
     {
         public event EventHandler<FileSystemLinkChangeEventArgs> Creating;
         public event EventHandler<FileSystemLinkChangeEventArgs> Created;
@@ -942,6 +942,8 @@ namespace TagBites.IO
             if (!HistoryOperations.HasWriteAccess(link))
                 throw new IOException($"No write access to history file from {link.ModifyTime} ('{link.FullName}').");
         }
+
+        public void Dispose() => (Operations as IDisposable)?.Dispose();
 
         internal static FileSystemStructureLink TransferTo(IFileSystemLink source, DirectoryLink destination, TransferOptions options)
         {

@@ -11,7 +11,7 @@ namespace TagBites.IO
 
         public FileSystem FileSystem { get; }
         public abstract FileSystemLinkType Type { get; }
-        public IFileSystemStructureLinkInfo Info => _info ??= GetInfo();
+        public IFileSystemStructureLinkInfo Info => _info ?? (_info =  GetInfo());
         public DirectoryLink Parent
         {
             get
