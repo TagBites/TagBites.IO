@@ -17,35 +17,112 @@ namespace TagBites.IO
         FullSynch
     }
 
+    /// <summary>
+    /// Specifies the file system conflict resolve mode.
+    /// </summary>
     public enum FileSystemConflictResolveMode
     {
+        /// <summary>
+        /// Skip.
+        /// </summary>
         Skip,
+        /// <summary>
+        /// Overwrite.
+        /// </summary>
         Overwrite,
+        /// <summary>
+        /// Merge directories.
+        /// </summary>
         MergeDirectories,
+        /// <summary>
+        /// Change source name.
+        /// </summary>
         ChangeSourceName,
+        /// <summary>
+        /// Error.
+        /// </summary>
         Error
     }
+    /// <summary>
+    /// Represents the method that file system resolves conflict.
+    /// </summary>
+    /// <param name="source">The source link to file/directory/file version</param>
+    /// <param name="destination">The destination link to file/directory/file version.</param>
+    /// <returns>A <see cref="FileSystemConflictResolveMode"/> value represents the file system conflict resolve mode.</returns>
     public delegate FileSystemConflictResolveMode FileSystemConflictResolveDelegate(IFileSystemLink source, IFileSystemLink destination);
 
+    /// <summary>
+    /// Specifies the file system exception resolve mode.
+    /// </summary>
     public enum FileSystemExceptionResolveMode
     {
+        /// <summary>
+        /// Skip
+        /// </summary>
         Skip,
+        /// <summary>
+        /// Retry
+        /// </summary>
         Retry,
+        /// <summary>
+        /// Error
+        /// </summary>
         Error
     }
+    /// <summary>
+    /// Represents the method that file system resolves exceptions.
+    /// </summary>
+    /// <param name="source">The source link to file/directory/file version.</param>
+    /// <param name="destination">The destination link to file/directory/file version.</param>
+    /// <param name="exception">The error that occurs during a file system operations.</param>
+    /// <param name="attempt">The number of attempts to resolve the error</param>
+    /// <returns></returns>
     public delegate FileSystemExceptionResolveMode FileSystemExceptionResolveDelegate(IFileSystemLink source, IFileSystemLink destination, Exception exception, int attempt);
 
+    /// <summary>
+    /// Represents the method that compares two links to files/directories.
+    /// </summary>
+    /// <param name="item1">The first link to file/directory.</param>
+    /// <param name="item2">The second link to file/directory.</param>
+    /// <returns><see langword="true" /> if two links to files/directories are equal; otherwise, <see langword="false" />. If no value is set, returns a null reference.</returns>
     public delegate bool? FileLinkContentEqualityComparer(IFileResourceLink item1, IFileResourceLink item2);
 
+    /// <summary>
+    /// Represents the file system contains the procedures that are used to perform file, directory or file version operations. 
+    /// </summary>
     public sealed class FileSystem : IDisposable
     {
+        /// <summary>
+        /// Occurs when a file/directory is creating.
+        /// </summary>
         public event EventHandler<FileSystemLinkChangeEventArgs> Creating;
+        /// <summary>
+        /// Occurs when a file/directory is created.
+        /// </summary>
         public event EventHandler<FileSystemLinkChangeEventArgs> Created;
+        /// <summary>
+        /// Occurs when a file/directory is changing.
+        /// </summary>
         public event EventHandler<FileSystemLinkChangeEventArgs> Changing;
+        /// <summary>
+        /// Occurs when a file/directory is changed.
+        /// </summary>
         public event EventHandler<FileSystemLinkChangeEventArgs> Changed;
+        /// <summary>
+        /// Occurs when a file/directory is moving.
+        /// </summary>
         public event EventHandler<FileSystemLinkMoveEventArgs> Moving;
+        /// <summary>
+        /// Occurs when a file/directory is moved.
+        /// </summary>
         public event EventHandler<FileSystemLinkMoveEventArgs> Moved;
+        /// <summary>
+        /// Occurs when a file/directory is deleting.
+        /// </summary>
         public event EventHandler<FileSystemLinkChangeEventArgs> Deleting;
+        /// <summary>
+        /// Occurs when a file/directory is deleted.
+        /// </summary>
         public event EventHandler<FileSystemLinkChangeEventArgs> Deleted;
 
         private IFileSystemOperations Operations { get; }
@@ -53,6 +130,10 @@ namespace TagBites.IO
         private IFileSystemHistoryOperations HistoryOperations { get; }
         private IFileSystemHistoryAsyncOperations HistoryOperationsAsync { get; }
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="FileSystem"/> class for a specified file system read operations.
+        /// </summary>
+        /// <param name="operations">The read operations for file system.</param>
         public FileSystem(IFileSystemReadOperations operations)
         {
             if (operations == null)
@@ -71,6 +152,10 @@ namespace TagBites.IO
 
             StartEvaluation();
         }
+        /// <summary>
+        /// Initializes a new instance of the <see cref="FileSystem"/> class for a specified file system operations.
+        /// </summary>
+        /// <param name="operations">The operations for file system.</param>
         public FileSystem(IFileSystemOperations operations)
         {
             Operations = operations ?? throw new ArgumentNullException(nameof(operations));
@@ -89,7 +174,7 @@ namespace TagBites.IO
 
 
         /// <summary>
-        /// Returns link to existing file or directory.
+        /// Returns link to existing file/directory.
         /// </summary>
         /// <param name="fullName">Full name including directory.</param>
         public FileSystemStructureLink GetExisting(string fullName)
@@ -943,6 +1028,7 @@ namespace TagBites.IO
                 throw new IOException($"No write access to history file from {link.ModifyTime} ('{link.FullName}').");
         }
 
+        /// <inheritdoc />
         public void Dispose() => (Operations as IDisposable)?.Dispose();
 
         internal static FileSystemStructureLink TransferTo(IFileSystemLink source, DirectoryLink destination, TransferOptions options)
@@ -1201,14 +1287,14 @@ namespace TagBites.IO
             return Task.Run(() => Transfer(source, destination, options));
         }
 
-        public IFileSystemLinkWatcher CreateFileWatcherInternal(FileLink fileLink)
+        internal IFileSystemLinkWatcher CreateFileWatcherInternal(FileLink fileLink)
         {
             if (!(Operations is IFileSystemWatchOperations w))
                 return new LocalWatcher(fileLink);
 
             return w.CreateFileWatcher(fileLink, () => new LocalWatcher(fileLink));
         }
-        public IFileSystemLinkWatcher CreateDirectoryWatcherInternal(DirectoryLink directoryLink, bool recursive)
+        internal IFileSystemLinkWatcher CreateDirectoryWatcherInternal(DirectoryLink directoryLink, bool recursive)
         {
             if (!(Operations is IFileSystemWatchOperations w))
                 return new LocalWatcher(directoryLink, recursive);
@@ -1295,18 +1381,52 @@ namespace TagBites.IO
 
         #region Command Classes
 
+        /// <summary>
+        /// Represents the options for listing files/directories.
+        /// </summary>
         public class ListingOptions
         {
+            /// <summary>
+            /// Gets a value indicating whether the options has defined search pattern.
+            /// <returns><see langword="true" /> the options has defined search pattern; otherwise, <see langword="false" />.</returns>
+            /// </summary>
             public bool HasSearchPattern => !string.IsNullOrEmpty(SearchPattern) && SearchPattern != ".";
+            /// <summary>
+            /// Gets the search pattern.
+            /// <returns>A <see cref="string"/> containing the search pattern.</returns>
+            /// </summary>
             public string SearchPattern { get; internal set; }
+            /// <summary>
+            /// Gets a value indicating whether the search pattern is handled.
+            /// <returns><see langword="true" />  the search pattern  is handled; otherwise, <see langword="false" />.</returns>
+            /// </summary>
             public bool SearchPatternHandled { get; set; }
 
+            /// <summary>
+            /// Gets a value indicating whether the search is taking into account subdirectories.
+            /// <returns><see langword="true" /> if the search is taking into account subdirectories; otherwise, <see langword="false" />.</returns>
+            /// </summary>
             public bool Recursive { get; internal set; }
+            /// <summary>
+            /// Gets a value indicating whether the recursive search is handled.
+            /// <returns><see langword="true" />  the recursive search is handled; otherwise, <see langword="false" />.</returns>
+            /// </summary>
             public bool RecursiveHandled { get; set; }
 
+            /// <summary>
+            /// Gets a value indicating whether the searching is for files.
+            /// <returns><see langword="true" /> the the searching is for files; otherwise, <see langword="false" />.</returns>
+            /// </summary>
             public bool SearchForFiles { get; internal set; }
+            /// <summary>
+            /// Gets a value indicating whether the searching is for directories.
+            /// <returns><see langword="true" /> the the searching is for directories; otherwise, <see langword="false" />.</returns>
+            /// </summary>
             public bool SearchForDirectories { get; internal set; }
         }
+        /// <summary>
+        /// Represents the options for file system transfer operations.
+        /// </summary>
         public class TransferOptions
         {
             private FileSystemConflictResolveDelegate _conflictResolver;
@@ -1314,16 +1434,25 @@ namespace TagBites.IO
             private FileLinkContentEqualityComparer _fileContentComparer;
 
             internal FileSystemLinkTransferMode Mode { get; }
+            /// <summary>
+            /// Gets the delegate to whom a file system resolves conflicts.
+            /// </summary>
             public FileSystemConflictResolveDelegate ConflictResolver
             {
                 get => _conflictResolver;
                 internal set => _conflictResolver = value ?? StandardConflictResolver;
             }
+            /// <summary>
+            /// Gets the delegate to whom a file system resolves exceptions.
+            /// </summary>
             public FileSystemExceptionResolveDelegate ExceptionResolver
             {
                 get => _exceptionResolver;
                 internal set => _exceptionResolver = value ?? StandardExceptionResolver;
             }
+            /// <summary>
+            /// Gets a comparer for links to files/directories.
+            /// </summary>
             public FileLinkContentEqualityComparer FileContentComparer
             {
                 get => _fileContentComparer;

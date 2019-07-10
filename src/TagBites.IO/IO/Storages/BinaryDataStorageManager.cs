@@ -5,11 +5,19 @@ using System.Linq;
 
 namespace TagBites.IO.Storages
 {
+    /// <summary>
+    /// Provides a manager functionality for <see cref="IBinaryDataStorage"/> objects.
+    /// </summary>
     public class BinaryDataStorageManager
     {
         private readonly List<StorageInfo> m_storages = new List<StorageInfo>();
 
 
+        /// <summary>
+        /// Creates a default storage for specified stream.
+        /// </summary>
+        /// <param name="data">The stream for writing data.</param>
+        /// <returns>A <see cref="string"/> representing a path to storage.</returns>
         public string CreateDefault(Stream data)
         {
             if (m_storages.Count == 0)
@@ -23,6 +31,11 @@ namespace TagBites.IO.Storages
 
             return path;
         }
+        /// <summary>
+        /// Reads a data related to the specific content path in the storage associated with prefix.
+        /// </summary>
+        /// <param name="contentPathWithStoragePrefix">The path to the content with storage prefix.</param>
+        /// <returns>A <see cref="Stream"/> object representing a read-only stream for specified <paramref name="contentPathWithStoragePrefix"/>.</returns>
         public Stream Read(string contentPathWithStoragePrefix)
         {
             var item = GetStorage(contentPathWithStoragePrefix, out var contentPathInStorage);
@@ -31,6 +44,12 @@ namespace TagBites.IO.Storages
 
             return item.Storage.Read(contentPathInStorage);
         }
+        /// <summary>
+        /// Writes a data related to the specific content path in the storage associated with prefix.
+        /// </summary>
+        /// <param name="contentPathWithStoragePrefix">The content path with storage prefix.</param>
+        /// <param name="data">The stream from which the content is written.</param>
+        /// <returns>A <see cref="string"/> representing a written data.</returns>
         public string Write(string contentPathWithStoragePrefix, Stream data)
         {
             var item = GetStorage(contentPathWithStoragePrefix, out var contentPathInStorage);
@@ -43,6 +62,10 @@ namespace TagBites.IO.Storages
 
             return path;
         }
+        /// <summary>
+        /// Deletes a data related to the specific content path in the storage associated with prefix.
+        /// </summary>
+        /// <param name="contentPathWithStoragePrefix">The content path with storage prefix.</param>
         public void Delete(string contentPathWithStoragePrefix)
         {
             var item = GetStorage(contentPathWithStoragePrefix, out var contentPathInStorage);
@@ -52,6 +75,11 @@ namespace TagBites.IO.Storages
             item.Storage.Delete(contentPathInStorage);
         }
 
+        /// <summary>
+        /// Registers the specified binary data storage for defined prefix.
+        /// </summary>
+        /// <param name="prefix">The prefix for the <paramref name="storage"/>.</param>
+        /// <param name="storage">A <see cref="IBinaryDataStorage"/> object providing read, write and delete operations.</param>
         public void RegisterStorage(string prefix, IBinaryDataStorage storage)
         {
             if (string.IsNullOrEmpty(prefix))

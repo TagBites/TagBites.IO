@@ -5,6 +5,9 @@ using System.Threading.Tasks;
 
 namespace TagBites.IO
 {
+    /// <summary>
+    /// Provides synchronization mechanism for file systems.
+    /// </summary>
     public class FileSystemLinkSynchronizer : IDisposable
     {
         private readonly object RootLocker = new object();
@@ -16,6 +19,10 @@ namespace TagBites.IO
         private Task m_synchTask;
         private readonly LinkedList<PendingSynch> m_pendingSynch = new LinkedList<PendingSynch>();
 
+        /// <summary>
+        /// Gets or sets a value indicating whether the synchronizer is enabled.
+        /// <returns><see langword="true" /> if the synchronizer is enabled; otherwise, <see langword="false" />.</returns>
+        /// </summary>
         public bool Enabled
         {
             get => _enabled;
@@ -35,14 +42,27 @@ namespace TagBites.IO
                 }
             }
         }
+        /// <summary>
+        /// Gets nullable boolean a value indicating whether the files and directories are synchronized.
+        /// </summary>
+        /// <returns><see langword="true" /> if the files and directories are synchronized; otherwise, <see langword="false" />. If no value is set, returns a null reference.</returns>
         public bool? Synchronized => Enabled ? m_synchronized : (bool?)null;
 
+        /// <summary>
+        /// 
+        /// </summary>
         ~FileSystemLinkSynchronizer()
         {
             Dispose(false);
         }
 
 
+        /// <summary>
+        /// Adds pair file/directory and directory to synchronization list with specified synchronization mode.
+        /// </summary>
+        /// <param name="source">The link to source the file/directory.</param>
+        /// <param name="destination">The link to the destination directory.</param>
+        /// <param name="mode">The file system synchronization mode.</param>
         public void Add(FileSystemStructureLink source, DirectoryLink destination, FileSystemSynchronizeMode mode)
         {
             Item item;
@@ -66,6 +86,12 @@ namespace TagBites.IO
                 Pending(new[] { synch });
             }
         }
+        /// <summary>
+        /// Removes pair file/directory and directory from synchronization list. 
+        /// </summary>
+        /// <param name="source">The link to source the file/directory.</param>
+        /// <param name="destination">The link to the destination directory</param>
+        /// <returns><see langword="true" /> if the removing was completed correctly; otherwise, <see langword="false" />.</returns>
         public bool Remove(FileSystemStructureLink source, DirectoryLink destination)
         {
             lock (RootLocker)
@@ -236,8 +262,15 @@ namespace TagBites.IO
                 });
             }
         }
-
+        
+        /// <summary>
+        /// Waits for synchronization.
+        /// </summary>
         public void WaitForSync() => WaitForSync(-1);
+        /// <summary>
+        /// Waits for synchronization for specified timeout.
+        /// </summary>
+        /// <param name="timeout">The synchronization timeout.</param>
         public void WaitForSync(TimeSpan timeout)
         {
             var totalMilliseconds = (long)timeout.TotalMilliseconds;
@@ -246,6 +279,10 @@ namespace TagBites.IO
 
             WaitForSync((int)totalMilliseconds);
         }
+        /// <summary>
+        /// Waits for synchronization for specified timeout in milliseconds.
+        /// </summary>
+        /// <param name="timeoutInMilliseconds">The synchronization timeout in milliseconds.</param>
         public void WaitForSync(int timeoutInMilliseconds)
         {
             if (Synchronized == true)
@@ -258,6 +295,10 @@ namespace TagBites.IO
             Task.WaitAll(new[] { task ?? ForceSyncAsync() }, timeoutInMilliseconds);
         }
 
+        /// <summary>
+        /// Asynchronously forces synchronization.
+        /// </summary>
+        /// <returns>The task object representing the asynchronous operation.</returns>
         public Task ForceSyncAsync() => ForceSyncAsyncCore(false);
         private Task ForceSyncAsyncCore(bool onlyWhenEnabled)
         {
@@ -370,11 +411,16 @@ namespace TagBites.IO
             }
         }
 
+        /// <inheritdoc />
         public void Dispose()
         {
             Dispose(true);
             GC.SuppressFinalize(this);
         }
+        /// <summary>
+        /// Releases all resources used by this.
+        /// </summary>
+        /// <param name="disposing"><see langword="true" /> to release both managed and unmanaged resources; <see langword="false" /> to release only unmanaged resources.</param>
         protected void Dispose(bool disposing)
         {
             lock (RootLocker)
