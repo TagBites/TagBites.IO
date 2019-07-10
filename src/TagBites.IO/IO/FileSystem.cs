@@ -93,6 +93,12 @@ namespace TagBites.IO
     public sealed class FileSystem : IDisposable
     {
         /// <summary>
+        /// Gets the local file system.
+        /// </summary>
+        /// <returns>A <see cref="FileSystem"/> object representing the local file system.</returns>
+        public static FileSystem Local { get; } = new FileSystem(new LocalFileSystemOperations());
+
+        /// <summary>
         /// Occurs when a file/directory is creating.
         /// </summary>
         public event EventHandler<FileSystemLinkChangeEventArgs> Creating;
