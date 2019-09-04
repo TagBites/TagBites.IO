@@ -15,6 +15,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution 
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Src", "Src", "{B2F044E7-11B2-4609-BD23-E3A4DB4A9B26}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Tests", "Tests", "{DF9EF6D9-1450-49FB-B315-A5635574991E}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "TagBites.IO.Tests", "tests\TagBites.IO.Tests\TagBites.IO.Tests.csproj", "{5788DA17-3A98-4090-90EB-A8D00112CD98}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -25,12 +29,17 @@ Global
 		{1035955E-2C67-450B-B6A3-90EA111F637B}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1035955E-2C67-450B-B6A3-90EA111F637B}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{1035955E-2C67-450B-B6A3-90EA111F637B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5788DA17-3A98-4090-90EB-A8D00112CD98}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5788DA17-3A98-4090-90EB-A8D00112CD98}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5788DA17-3A98-4090-90EB-A8D00112CD98}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5788DA17-3A98-4090-90EB-A8D00112CD98}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{1035955E-2C67-450B-B6A3-90EA111F637B} = {B2F044E7-11B2-4609-BD23-E3A4DB4A9B26}
+		{5788DA17-3A98-4090-90EB-A8D00112CD98} = {DF9EF6D9-1450-49FB-B315-A5635574991E}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {4C4ED72A-E0F0-44B5-8F52-EBB27C7E235B}

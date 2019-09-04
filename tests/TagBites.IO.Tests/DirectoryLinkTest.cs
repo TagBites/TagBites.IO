@@ -1,0 +1,687 @@
+﻿using System.IO;
+using System.Threading.Tasks;
+using Xunit;
+
+namespace TagBites.IO.Tests
+{
+    [Trait("Category", nameof(DirectoryLink))]
+    public class DirectoryLinkTest : UnitTestBase
+    {
+        #region Type
+
+        [Fact]
+        public void Type_Valid_CorrectResult()
+        {
+            var directory = GetDirectory();
+
+            Assert.Equal(FileSystemLinkType.Directory, directory.Type);
+        }
+
+        #endregion
+
+
+        #region GetExistingLink
+
+        [Fact]
+        public void GetExistingLink_NoRelative_ReturnNull()
+        {
+            var result = GetDirectory().GetExistingLink("test");
+
+            Assert.Null(result);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        public void GetExistingLink_NullOrEmptyRelativeFullName_ReturnNull(string relativeName)
+        {
+            var result = GetDirectory().GetExistingLink(relativeName);
+
+            Assert.Null(result);
+        }
+
+        [Fact]
+        public void GetExistingLink_Directory_CorrectResult()
+        {
+            var file = GetExistedFile();
+            var result = file.Parent.GetExistingLink(file.Name);
+
+            Assert.NotNull(result);
+        }
+
+        #endregion
+
+        #region GetFile
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        public void GetFile_NullOrEmptyRelativeFullName_ReturnNull(string relativeName)
+        {
+            var result = GetDirectory().GetExistingLink(relativeName);
+
+            Assert.Null(result);
+        }
+
+        [Fact]
+        public void GetFile_CorrectResult()
+        {
+            var result = GetDirectory().GetFile("test");
+
+            Assert.NotNull(result);
+        }
+
+        #endregion
+
+        #region GetDirectory
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        public void GetDirectory_NullOrEmptyRelativeFullName_CorrectResult(string relativeName)
+        {
+            var result = GetDirectory().GetDirectory(relativeName);
+
+            Assert.NotNull(result);
+        }
+
+        #endregion
+
+        #region Create
+
+        [Fact]
+        public void Create_NonExistent_PositiveResult()
+        {
+            var directory = GetDirectory();
+            directory.Create();
+
+            Assert.True(directory.Exists);
+        }
+
+        [Fact]
+        public void Create_Existent_PositiveResult()
+        {
+            var directory = GetDirectory();
+            directory.Create();
+
+            Assert.True(directory.Exists);
+        }
+
+        [Fact]
+        public void Create_ContainsFiles_PositiveResult()
+        {
+            var directory = GetDirectory();
+            var file = directory.GetFile("test.txt");
+            directory.Create();
+
+            Assert.True(directory.Exists);
+            Assert.False(file.Exists);
+        }
+
+        [Fact]
+        public void Create_ContainsSubdirectories_PositiveResult()
+        {
+            var directory = GetDirectory();
+            var subDirectory = directory.GetDirectory("test");
+            directory.Create();
+
+            Assert.True(directory.Exists);
+            Assert.False(subDirectory.Exists);
+        }
+
+        #endregion
+
+        #region CreateAsync
+
+        [Fact]
+        public async Task CreateAsync_NonExistent_PositiveResult()
+        {
+            var directory = GetDirectory();
+            await directory.CreateAsync();
+
+            Assert.True(directory.Exists);
+        }
+
+        [Fact]
+        public async Task CreateAsync_Existent_PositiveResult()
+        {
+            var directory = GetDirectory();
+            await directory.CreateAsync();
+
+            Assert.True(directory.Exists);
+        }
+
+        [Fact]
+        public async Task CreateAsync_ContainsFiles_PositiveResult()
+        {
+            var directory = GetDirectory();
+            var file = directory.GetFile("test.txt");
+            await directory.CreateAsync();
+
+            Assert.True(directory.Exists);
+            Assert.False(file.Exists);
+        }
+
+        [Fact]
+        public async Task CreateAsync_ContainsSubdirectories_PositiveResult()
+        {
+            var directory = GetDirectory();
+            var subDirectory = directory.GetDirectory("test");
+            await directory.CreateAsync();
+
+            Assert.True(directory.Exists);
+            Assert.False(subDirectory.Exists);
+        }
+
+        #endregion
+
+        #region Delete
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Delete_ContainsFileInUse_ThrowIOException(bool recursive)
+        {
+            var file = GetExistedFile();
+            var directory = file.Parent;
+
+            using (file.Read())
+                Assert.Throws<IOException>(() => directory.Delete(recursive));
+
+            Assert.True(directory.Exists);
+        }
+
+        // Recursive = false
+
+        [Fact]
+        public void Delete_ContainsFiles_ThrowIOException()
+        {
+            var file = GetExistedFile();
+            var directory = file.Parent;
+
+            Assert.Throws<IOException>(() => directory.Delete());
+            Assert.True(directory.Exists);
+        }
+
+        [Fact]
+        public void Delete_ContainsSubdirectories_ThrowIOException()
+        {
+            var directory = GetExistedDirectory();
+            directory.GetDirectory("test").Create();
+
+            Assert.Throws<IOException>(() => directory.Delete());
+            Assert.True(directory.Exists);
+        }
+
+        [Fact]
+        public void Delete_NonExistent_PositiveResult()
+        {
+            var directory = GetDirectory();
+            directory.Delete();
+
+            Assert.False(directory.Exists);
+        }
+
+        [Fact]
+        public void Delete_Existent_PositiveResult()
+        {
+            var directory = GetExistedDirectory();
+            directory.Delete();
+
+            Assert.False(directory.Exists);
+        }
+
+        // Recursive = true
+
+        [Fact]
+        public void Delete_Recursive_NonExistent_PositiveResult()
+        {
+            var directory = GetDirectory();
+            directory.Delete(true);
+
+            Assert.False(directory.Exists);
+        }
+
+        [Fact]
+        public void Delete_Recursive_Existent_PositiveResult()
+        {
+            var directory = GetExistedDirectory();
+            directory.Delete(true);
+
+            Assert.False(directory.Exists);
+        }
+
+        [Fact]
+        public void Delete_Recursive_ContainsFiles_PositiveResult()
+        {
+            var file = GetExistedFile();
+            var directory = file.Parent;
+            directory.Delete(true);
+
+            Assert.False(directory.Exists);
+        }
+
+        [Fact]
+        public void Delete_Recursive_ContainsSubdirectories_PositiveResult()
+        {
+            var directory = GetExistedDirectory();
+            directory.GetDirectory("test").Create();
+            directory.Delete(true);
+
+            Assert.False(directory.Exists);
+        }
+
+        #endregion
+
+        #region DeleteAsync
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task DeleteAsync_ContainsFileInUse_ThrowIOException(bool recursive)
+        {
+            var file = GetExistedFile();
+            var directory = file.Parent;
+
+            using (file.Read())
+                await Assert.ThrowsAsync<IOException>(() => directory.DeleteAsync(recursive));
+
+            Assert.True(directory.Exists);
+        }
+
+        // Recursive = false
+
+        [Fact]
+        public async Task DeleteAsync_ContainsFiles_ThrowIOException()
+        {
+            var file = GetExistedFile();
+            var directory = file.Parent;
+
+            await Assert.ThrowsAsync<IOException>(() => directory.DeleteAsync());
+            Assert.True(directory.Exists);
+        }
+
+        [Fact]
+        public async Task DeleteAsync_ContainsSubdirectories_ThrowIOException()
+        {
+            var directory = GetExistedDirectory();
+            directory.GetDirectory("test").Create();
+
+            await Assert.ThrowsAsync<IOException>(() => directory.DeleteAsync());
+            Assert.True(directory.Exists);
+        }
+
+        [Fact]
+        public async Task DeleteAsync_NonExistent_PositiveResult()
+        {
+            var directory = GetDirectory();
+            await directory.DeleteAsync();
+
+            Assert.False(directory.Exists);
+        }
+
+        [Fact]
+        public async Task DeleteAsync_Existent_PositiveResult()
+        {
+            var directory = GetExistedDirectory();
+            await directory.DeleteAsync();
+
+            Assert.False(directory.Exists);
+        }
+
+        // Recursive = true
+
+        [Fact]
+        public async Task DeleteAsync_Recursive_NonExistent_PositiveResult()
+        {
+            var directory = GetDirectory();
+            await directory.DeleteAsync(true);
+
+            Assert.False(directory.Exists);
+        }
+
+        [Fact]
+        public async Task DeleteAsync_Recursive_Existent_PositiveResult()
+        {
+            var directory = GetExistedDirectory();
+            await directory.DeleteAsync(true);
+
+            Assert.False(directory.Exists);
+        }
+
+        [Fact]
+        public async Task DeleteAsync_Recursive_ContainsFiles_PositiveResult()
+        {
+            var file = GetExistedFile();
+            var directory = file.Parent;
+            await directory.DeleteAsync(true);
+
+            Assert.False(directory.Exists);
+        }
+
+        [Fact]
+        public async Task DeleteAsync_Recursive_ContainsSubdirectories_PositiveResult()
+        {
+            var directory = GetExistedDirectory();
+            directory.GetDirectory("test").Create();
+            await directory.DeleteAsync(true);
+
+            Assert.False(directory.Exists);
+        }
+
+        #endregion
+
+        #region GetFiles
+
+        [Theory]
+        [InlineData(null, false)]
+        [InlineData("*", false)]
+        [InlineData("*b*", false)]
+        [InlineData(null, true)]
+        [InlineData("*", true)]
+        [InlineData("*c", true)]
+        public void GetFiles_Empty_CorrectResult(string searchPattern, bool recursive)
+        {
+            // TODO MT: throws incorrect cast exception if it is not existed.
+            var directory = GetExistedDirectory();
+            var files = directory.GetFiles(searchPattern, recursive);
+
+            Assert.Equal(0, files.Count);
+        }
+
+        [Theory]
+        [InlineData(null, false, 3)]
+        [InlineData("*b*", false, 2)]
+        [InlineData(null, true, 6)]
+        [InlineData("*c", true, 2)]
+        public void GetFiles_CorrectResult(string searchPattern, bool recursive, int expectedDirectoriesCount)
+        {
+            var directory = GetDirectory();
+            // Level 0
+            directory.GetFile("a").WriteAllText("test");
+            directory.GetFile("ab").WriteAllText("test");
+            directory.GetFile("abc").WriteAllText("test");
+            // Level 1
+            var directory1 = directory.GetDirectory("1");
+            directory1.Create();
+            directory1.GetFile("a").WriteAllText("test");
+            directory1.GetFile("ab").WriteAllText("test");
+            var directory2 = directory.GetDirectory("2");
+            directory2.Create();
+            // Level 2
+            var directory11 = directory1.GetDirectory("11");
+            directory11.Create();
+            directory11.GetFile("abc").WriteAllText("test");
+
+            var files = directory.GetFiles(searchPattern, recursive);
+
+            Assert.Equal(expectedDirectoriesCount, files.Count);
+        }
+
+        #endregion
+
+        #region GetFilesAsync
+
+        [Theory]
+        [InlineData(null, false)]
+        [InlineData("*", false)]
+        [InlineData("*b*", false)]
+        [InlineData(null, true)]
+        [InlineData("*", true)]
+        [InlineData("*c", true)]
+        public async Task GetFilesAsync_Empty_CorrectResult(string searchPattern, bool recursive)
+        {
+            // TODO MT: throws incorrect cast exception if it is not existed.
+            var directory = GetExistedDirectory();
+            var files = await directory.GetFilesAsync(searchPattern, recursive);
+
+            Assert.Equal(0, files.Count);
+        }
+
+        [Theory]
+        [InlineData(null, false, 3)]
+        [InlineData("*b*", false, 2)]
+        [InlineData(null, true, 6)]
+        [InlineData("*c", true, 2)]
+        public async Task GetFilesAsync_CorrectResult(string searchPattern, bool recursive, int expectedFilesCount)
+        {
+            var directory = GetExistedDirectory();
+            // Level 0
+            directory.GetFile("a").WriteAllText("test");
+            directory.GetFile("ab").WriteAllText("test");
+            directory.GetFile("abc").WriteAllText("test");
+            // Level 1
+            var directory1 = directory.GetDirectory("1");
+            directory1.Create();
+            directory1.GetFile("a").WriteAllText("test");
+            directory1.GetFile("ab").WriteAllText("test");
+            var directory2 = directory.GetDirectory("2");
+            directory2.Create();
+            // Level 2
+            var directory11 = directory1.GetDirectory("11");
+            directory11.Create();
+            directory11.GetFile("abc").WriteAllText("test");
+
+            var files = await directory.GetFilesAsync(searchPattern, recursive);
+
+            Assert.Equal(expectedFilesCount, files.Count);
+        }
+
+        #endregion
+
+        #region GetDirectories
+
+        [Theory]
+        [InlineData(null, false)]
+        [InlineData("*", false)]
+        [InlineData("*test", false)]
+        [InlineData(null, true)]
+        [InlineData("*", true)]
+        [InlineData("*test", true)]
+        public void GetDirectories_Empty_CorrectResult(string searchPattern, bool recursive)
+        {
+            // TODO MT: throws incorrect cast exception if it is not existed.
+            var directory = GetExistedDirectory();
+            var files = directory.GetDirectories(searchPattern, recursive);
+
+            Assert.Equal(0, files.Count);
+        }
+
+        [Theory]
+        [InlineData(null, false, 2)]
+        [InlineData("*1*", false, 1)]
+        [InlineData(null, true, 4)]
+        [InlineData("1*", true, 3)]
+        public void GetDirectories_CorrectResult(string searchPattern, bool recursive, int expectedFilesCount)
+        {
+            var directory = GetDirectory();
+            // Level 0
+            directory.GetFile("a").WriteAllText("test");
+            // Level 1
+            var directory1 = directory.GetDirectory("1");
+            directory1.Create();
+            directory1.GetFile("a").WriteAllText("test");
+            directory1.GetFile("ab").WriteAllText("test");
+            var directory2 = directory.GetDirectory("2");
+            directory2.Create();
+            var directory3 = directory.GetDirectory("3");
+            var directory4 = directory.GetDirectory("4");
+            // Level 2
+            var directory11 = directory1.GetDirectory("11");
+            directory11.Create();
+            directory11.GetFile("abc").WriteAllText("test");
+            var directory12 = directory1.GetDirectory("12");
+            directory12.Create();
+
+            var directories = directory.GetDirectories(searchPattern, recursive);
+
+            Assert.Equal(expectedFilesCount, directories.Count);
+        }
+
+        #endregion
+
+        #region GetDirectoriesAsync
+
+        [Theory]
+        [InlineData(null, false)]
+        [InlineData("*", false)]
+        [InlineData("*test", false)]
+        [InlineData(null, true)]
+        [InlineData("*", true)]
+        [InlineData("*test", true)]
+        public async Task GetDirectoriesAsync_Empty_CorrectResult(string searchPattern, bool recursive)
+        {
+            // TODO MT: throws incorrect cast exception if it is not existed.
+            var directory = GetExistedDirectory();
+            var files = await directory.GetDirectoriesAsync(searchPattern, recursive);
+
+            Assert.Equal(0, files.Count);
+        }
+
+        [Theory]
+        [InlineData(null, false, 2)]
+        [InlineData("*1*", false, 1)]
+        [InlineData(null, true, 4)]
+        [InlineData("1*", true, 3)]
+        public async Task GetDirectoriesAsync_CorrectResult(string searchPattern, bool recursive, int expectedDirectoriesCount)
+        {
+            var directory = GetDirectory();
+            // Level 0
+            directory.GetFile("a").WriteAllText("test");
+            // Level 1
+            var directory1 = directory.GetDirectory("1");
+            directory1.Create();
+            directory1.GetFile("a").WriteAllText("test");
+            directory1.GetFile("ab").WriteAllText("test");
+            var directory2 = directory.GetDirectory("2");
+            directory2.Create();
+            var directory3 = directory.GetDirectory("3");
+            var directory4 = directory.GetDirectory("4");
+            // Level 2
+            var directory11 = directory1.GetDirectory("11");
+            directory11.Create();
+            directory11.GetFile("abc").WriteAllText("test");
+            var directory12 = directory1.GetDirectory("12");
+            directory12.Create();
+
+            var directories = await directory.GetDirectoriesAsync(searchPattern, recursive);
+
+            Assert.Equal(expectedDirectoriesCount, directories.Count);
+        }
+
+        #endregion
+
+        #region GetLinks
+
+        [Theory]
+        [InlineData(null, false)]
+        [InlineData("*", false)]
+        [InlineData("*b*", false)]
+        [InlineData(null, true)]
+        [InlineData("*", true)]
+        [InlineData("*c", true)]
+        public void GetLinks_Empty_CorrectResult(string searchPattern, bool recursive)
+        {
+            // TODO MT: throws incorrect cast exception if it is not existed.
+            var directory = GetExistedDirectory();
+            var files = directory.GetLinks(searchPattern, recursive);
+
+            Assert.Equal(0, files.Count);
+        }
+
+        [Theory]
+        [InlineData(null, false, 5)]
+        [InlineData("*1*", false, 2)]
+        [InlineData(null, true, 9)]
+        [InlineData("*2", true, 3)]
+        public void GetLinks_CorrectResult(string searchPattern, bool recursive, int expectedDirectoriesCount)
+        {
+            var directory = GetDirectory();
+            // Level 0
+            directory.GetFile("a1").WriteAllText("test");
+            directory.GetFile("ab").WriteAllText("test");
+            directory.GetFile("abc").WriteAllText("test");
+            // Level 1
+            var directory1 = directory.GetDirectory("1");
+            directory1.Create();
+            directory1.GetFile("a2").WriteAllText("test");
+            directory1.GetFile("ab1").WriteAllText("test");
+            var directory2 = directory.GetDirectory("2");
+            directory2.Create();
+            // Level 2
+            var directory11 = directory1.GetDirectory("11");
+            directory11.Create();
+            directory11.GetFile("abc2").WriteAllText("test");
+
+            var files = directory.GetLinks(searchPattern, recursive);
+
+            Assert.Equal(expectedDirectoriesCount, files.Count);
+        }
+
+        #endregion
+
+        #region GetLinksAsync
+
+        [Theory]
+        [InlineData(null, false)]
+        [InlineData("*", false)]
+        [InlineData("*b*", false)]
+        [InlineData(null, true)]
+        [InlineData("*", true)]
+        [InlineData("*c", true)]
+        public async Task GetLinksAsync_Empty_CorrectResult(string searchPattern, bool recursive)
+        {
+            // TODO MT: throws incorrect cast exception if it is not existed.
+            var directory = GetExistedDirectory();
+            var files = await directory.GetLinksAsync(searchPattern, recursive);
+
+            Assert.Equal(0, files.Count);
+        }
+
+        [Theory]
+        [InlineData(null, false, 5)]
+        [InlineData("*1*", false, 2)]
+        [InlineData(null, true, 9)]
+        [InlineData("*2", true, 3)]
+        public async Task GetLinksAsync_CorrectResult(string searchPattern, bool recursive, int expectedDirectoriesCount)
+        {
+            var directory = GetDirectory();
+            // Level 0
+            directory.GetFile("a1").WriteAllText("test");
+            directory.GetFile("ab").WriteAllText("test");
+            directory.GetFile("abc").WriteAllText("test");
+            // Level 1
+            var directory1 = directory.GetDirectory("1");
+            directory1.Create();
+            directory1.GetFile("a2").WriteAllText("test");
+            directory1.GetFile("ab1").WriteAllText("test");
+            var directory2 = directory.GetDirectory("2");
+            directory2.Create();
+            // Level 2
+            var directory11 = directory1.GetDirectory("11");
+            directory11.Create();
+            directory11.GetFile("abc2").WriteAllText("test");
+
+            var files = await directory.GetLinksAsync(searchPattern, recursive);
+
+            Assert.Equal(expectedDirectoriesCount, files.Count);
+        }
+
+        #endregion
+
+        #region CreateWatcher
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void CreateWatcher_CorrectResult(bool recursive)
+        {
+            var directory = GetExistedDirectory();
+            var watcher = directory.CreateWatcher(recursive);
+
+            Assert.NotNull(watcher);
+        }
+
+        #endregion
+    }
+}

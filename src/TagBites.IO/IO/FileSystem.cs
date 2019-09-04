@@ -136,6 +136,9 @@ namespace TagBites.IO
         private IFileSystemHistoryOperations HistoryOperations { get; }
         private IFileSystemHistoryAsyncOperations HistoryOperationsAsync { get; }
 
+        public bool SupportsFileSystemPermissions => Operations is IFileSystemPermissionsOperations;
+        public bool SupportsFileSystemWatch => Operations is IFileSystemWatchOperations;
+
         /// <summary>
         /// Initializes a new instance of the <see cref="FileSystem"/> class for a specified file system read operations.
         /// </summary>
@@ -655,7 +658,7 @@ namespace TagBites.IO
         }
         private List<TR> GetLinksCore<TR>(IList<IFileSystemStructureLinkInfo> sources, DirectoryLink directoryLink, bool recursive) where TR : FileSystemStructureLink
         {
-            var items = sources.Select(x => GetLinkCore<TR>(directoryLink, x, recursive)).Cast<TR>().ToList();
+            var items = sources.Select(x => GetLinkCore<TR>(directoryLink, x, recursive)).Where(x => x != null).Cast<TR>().ToList();
 
             if (!recursive)
             {
@@ -692,7 +695,7 @@ namespace TagBites.IO
                 item = new FileLink(this, (IFileLinkInfo)info);
 
             if (!(item is TR))
-                throw new Exception($"Invalid type, expected {typeof(TR).Name}.");
+                return null; // throw new Exception($"Invalid type, expected {typeof(TR).Name}.");
 
             var prefix = !directoryLink.FullName.EndsWith("/") ? directoryLink.FullName + "/" : directoryLink.FullName;
             if (!item.FullName.StartsWith(prefix))
@@ -1037,6 +1040,10 @@ namespace TagBites.IO
         /// <inheritdoc />
         public void Dispose() => (Operations as IDisposable)?.Dispose();
 
+        internal static Task<FileSystemStructureLink> TransferToAsync(IFileSystemLink source, DirectoryLink destination, TransferOptions options)
+        {
+            return Task.Run(() => TransferTo(source, destination, options));
+        }
         internal static FileSystemStructureLink TransferTo(IFileSystemLink source, DirectoryLink destination, TransferOptions options)
         {
             if (source is IFileResourceLink sf)
@@ -1052,10 +1059,6 @@ namespace TagBites.IO
                 Transfer((DirectoryLink)source, newItem, options);
                 return newItem;
             }
-        }
-        internal static Task<FileSystemStructureLink> TransferToAsync(IFileSystemLink source, DirectoryLink destination, TransferOptions options)
-        {
-            return Task.Run(() => TransferToAsync(source, destination, options));
         }
 
         internal static void Transfer(DirectoryLink source, DirectoryLink destination, TransferOptions options)
