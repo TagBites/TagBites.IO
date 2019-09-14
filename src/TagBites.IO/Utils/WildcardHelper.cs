@@ -1,4 +1,5 @@
-﻿using System.Text.RegularExpressions;
+﻿using System;
+using System.Text.RegularExpressions;
 
 namespace TagBites.Utils
 {
@@ -6,6 +7,9 @@ namespace TagBites.Utils
     {
         public static bool EqualsWildcard(string text, string wildcardString, bool ignoreCase)
         {
+#if NETCOREAPP3_0
+            return System.IO.Enumeration.FileSystemName.MatchesWin32Expression(wildcardString, text, ignoreCase);
+#else
             if (ignoreCase)
             {
                 text = text.ToLower();
@@ -14,6 +18,7 @@ namespace TagBites.Utils
 
             var expression = "^" + Regex.Escape(wildcardString).Replace("\\*", ".*") + "$";
             return Regex.IsMatch(text, expression);
+#endif
         }
     }
 }

@@ -7,7 +7,7 @@
     <Title>TagBites.IO</Title>
 
     <Description></Description>
-    <PackageTags>file system;io;files;file;c#;.net</PackageTags>
+    <PackageTags>file;files;file system;filesystem;file sync;.net;C#</PackageTags>
 
     <PackageProjectUrl>https://www.tagbites.com/io</PackageProjectUrl>
     <PackageIconUrl>https://www.tagbites.com/io/icon.png</PackageIconUrl>
@@ -21,7 +21,7 @@
 
   <!-- Targets -->
   <PropertyGroup>
-    <TargetFramework>netstandard2.0</TargetFramework>
+    <TargetFrameworks>netstandard2.0;netcoreapp3.0</TargetFrameworks>
   </PropertyGroup>
 
   <!-- Build -->
@@ -34,5 +34,10 @@
     <RootNamespace>TagBites</RootNamespace>
     <LangVersion>8</LangVersion>
   </PropertyGroup>
+
+  <!-- Explorer -->
+  <ItemGroup>
+    <Compile Remove="IO\FileExplorer\**" />
+  </ItemGroup>
 
 </Project>
