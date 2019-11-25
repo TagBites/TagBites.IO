@@ -1,0 +1,60 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Package info -->
+  <PropertyGroup>
+    <AssemblyVersion>1.0.0</AssemblyVersion>
+    <VersionPrefix>1.0.0</VersionPrefix>
+    <VersionSuffix>preview1</VersionSuffix>
+    <InformationalVersion>1.0.0-preview1 2019-11-18</InformationalVersion>
+    
+    <PackageId>TagBites.IO.UI</PackageId>
+    <Product>TagBites.IO.UI</Product>
+    <Title>TagBites.IO.UI</Title>
+
+    <Description></Description>
+    <PackageTags>file;files;file system;filesystem;file sync;.net;C#</PackageTags>
+
+    <PackageProjectUrl>https://www.tagbites.com/io</PackageProjectUrl>
+    <PackageIconUrl>https://www.tagbites.com/io/icon.png</PackageIconUrl>
+
+    <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
+    <PackageLicenseUrl>https://www.tagbites.com/io/license.txt</PackageLicenseUrl>
+
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/TagBites/TagBites.IO-Docs.git</RepositoryUrl>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net462</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+  </PropertyGroup>
+  
+  <PropertyGroup>
+    <RootNamespace>TagBites</RootNamespace>
+    <LangVersion>8</LangVersion>
+  </PropertyGroup>
+  
+  <ItemGroup>
+    <PackageReference Include="TagBites.IO" Version="1.0.0-beta2" />
+    <PackageReference Include="TagBites.UI" Version="1.0.0-preview1" Private="false" />
+    <PackageReference Include="TagBites.UI.WinForms" Version="1.0.0-preview1" Private="false" />
+    <PackageReference Include="TagBites.UI.DevForms" Version="1.0.0-preview1" Private="false" />
+  </ItemGroup>
+        
+  <ItemGroup>
+    <Compile Update="IO\UI\Resources\Names.Designer.cs">
+      <DesignTime>True</DesignTime>
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Names.resx</DependentUpon>
+    </Compile>
+  </ItemGroup>
+    
+  <ItemGroup>
+    <EmbeddedResource Update="IO\UI\Resources\Names.resx">
+      <Generator>PublicResXFileCodeGenerator</Generator>
+      <LastGenOutput>Names.Designer.cs</LastGenOutput>
+    </EmbeddedResource>
+  </ItemGroup>
+
+</Project>
