@@ -37,9 +37,9 @@
   
   <ItemGroup>
     <PackageReference Include="TagBites.IO" Version="1.0.0-beta2" />
-    <PackageReference Include="TagBites.UI" Version="1.0.0-preview1" Private="false" />
-    <PackageReference Include="TagBites.UI.WinForms" Version="1.0.0-preview1" Private="false" />
-    <PackageReference Include="TagBites.UI.DevForms" Version="1.0.0-preview1" Private="false" />
+    <PackageReference Include="TagBites.UI" Version="1.0.0-preview6" Private="false" />
+    <PackageReference Include="TagBites.UI.WinForms" Version="1.0.0-preview6" Private="false" />
+    <PackageReference Include="TagBites.UI.DevForms" Version="1.0.0-preview6" Private="false" />
   </ItemGroup>
         
   <ItemGroup>

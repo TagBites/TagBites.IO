@@ -82,7 +82,7 @@ namespace TagBites.IO.UI
         {
             // Tree
             {
-                m_tree = (DvTreeControl)UIPlatform.Current.DefaultControlFactory.CreateTreeListControl();
+                m_tree = (DvTreeControl)UIPlatform.Current.ControlFactory.CreateTreeListControl();
                 ((ITreeListControl)m_tree).Columns.Add(new ListColumn() { FieldName = nameof(TreeNodeModel.Type) });
                 ((ITreeListControl)m_tree).Columns.Add(new ListColumn() { FieldName = nameof(TreeNodeModel.Priority) });
                 ((ITreeListControl)m_tree).Columns.Add(new ListColumn() { FieldName = nameof(TreeNodeModel.DisplayName), VisibleIndex = 1 });
