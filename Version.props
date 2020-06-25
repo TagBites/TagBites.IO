@@ -1,8 +1,13 @@
 ﻿<Project>
   <PropertyGroup>
-    <AssemblyVersion>1.0.0</AssemblyVersion>
-    <VersionPrefix>1.0.0</VersionPrefix>
+    <VersionPrefix>1.0.1</VersionPrefix>
     <VersionSuffix></VersionSuffix>
-    <InformationalVersion>1.0.0 2019-09-14</InformationalVersion>
+    <VersionDate>2020-06-25</VersionDate>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <InformationalVersion Condition=" '$(VersionSuffix)' == '' ">$(VersionPrefix) $(VersionDate)</InformationalVersion>
+    <InformationalVersion Condition=" '$(VersionSuffix)' != '' ">$(VersionPrefix)-$(VersionSuffix) $(VersionDate)</InformationalVersion>
+    <AssemblyVersion>$(VersionPrefix)</AssemblyVersion>
   </PropertyGroup>
 </Project>
