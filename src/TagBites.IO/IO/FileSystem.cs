@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using TagBites.IO.Licensing;
 using TagBites.IO.Operations;
 using TagBites.Utils;
 
@@ -1069,19 +1068,21 @@ namespace TagBites.IO
 
             while (toMove.Count > 0)
             {
-                var item = toMove.Pop();
+                var (item1, item2, item3) = toMove.Pop();
+                if (options.IgnoredPaths?.Contains(item1.FullName) == true)
+                    continue;
 
                 // Files
-                if (item.Item1 is FileLink sf)
+                if (item1 is FileLink sf)
                 {
-                    Transfer(sf, (FileLink)item.Item2, options);
+                    Transfer(sf, (FileLink)item2, options);
                     continue;
                 }
 
                 // Directories
-                var sd = (DirectoryLink)item.Item1;
-                var dd = (DirectoryLink)item.Item2;
-                var moved = item.Item3;
+                var sd = (DirectoryLink)item1;
+                var dd = (DirectoryLink)item2;
+                var moved = item3;
                 var overwrite = false;
 
                 if (mode != FileSystemLinkTransferMode.Synch && mode != FileSystemLinkTransferMode.FullSynch && dd.FullNameExists)
@@ -1186,7 +1187,7 @@ namespace TagBites.IO
                     if (existing != null)
                     {
                         foreach (var child in dd.GetLinks())
-                            if (!existing.Contains(child.Name))
+                            if (!existing.Contains(child.Name) && options.IgnoredPaths?.Contains(child.FullName) != true)
                             {
                                 if (child is DirectoryLink d)
                                     d.Delete(true);
@@ -1375,15 +1376,18 @@ namespace TagBites.IO
         }
         internal void StartEvaluation()
         {
-            if (LicenseManager.HasLicense)
-                return;
+            // Ignore license check for now
+            return;
 
-            var now = DateTime.UtcNow.Ticks;
+            //if (LicenseManager.HasLicense)
+            //    return;
 
-            if (s_startEvaluationTime == 0)
-                s_startEvaluationTime = now + TimeSpan.TicksPerMinute * 5;
+            //var now = DateTime.UtcNow.Ticks;
 
-            m_nextEvaluationTime = Math.Max(s_startEvaluationTime, now) + TimeSpan.TicksPerSecond * 10;
+            //if (s_startEvaluationTime == 0)
+            //    s_startEvaluationTime = now + TimeSpan.TicksPerMinute * 5;
+
+            //m_nextEvaluationTime = Math.Max(s_startEvaluationTime, now) + TimeSpan.TicksPerSecond * 10;
         }
 
         #endregion
@@ -1467,6 +1471,10 @@ namespace TagBites.IO
                 get => _fileContentComparer;
                 internal set => _fileContentComparer = value ?? StandardFileContentComparer;
             }
+            /// <summary>
+            /// Gets a list of ignore files/directories.
+            /// </summary>
+            public ICollection<string> IgnoredPaths { get; internal set; }
 
             internal TransferOptions(FileSystemLinkTransferMode mode)
             {

@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using TagBites.Utils;
@@ -693,6 +695,27 @@ namespace TagBites.IO
             FileSystem.Transfer(source, destination, options);
         }
         /// <summary>
+        /// Synchronize source directory with destination directory.
+        /// </summary>
+        /// <param name="source">The link to the directory to synchronize.</param>
+        /// <param name="destination">The link to the destination directory.</param>
+        /// <param name="mode">The synchronization mode.</param>
+        /// <param name="ignoredPaths">List of ignored files/directories.</param>
+        /// <param name="comparer">The delegate to compare two links to files/directories.</param>
+        /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
+        public static void SyncWith(this DirectoryLink source, DirectoryLink destination, FileSystemSynchronizeMode mode, IEnumerable<string> ignoredPaths, FileLinkContentEqualityComparer comparer = null, FileSystemExceptionResolveDelegate exceptionResolver = null)
+        {
+            var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSynch : FileSystemLinkTransferMode.Synch;
+            var options = new FileSystem.TransferOptions(mode2)
+            {
+                FileContentComparer = comparer,
+                ExceptionResolver = exceptionResolver,
+                IgnoredPaths = ignoredPaths != null ? new HashSet<string>(ignoredPaths.Select(source.FileSystem.CorrectPathInternal)) : null
+            };
+
+            FileSystem.Transfer(source, destination, options);
+        }
+        /// <summary>
         /// Synchronize source file/file version with destination file.
         /// </summary>
         /// <param name="source">The link to the file/file version to synchronize.</param>
@@ -702,7 +725,8 @@ namespace TagBites.IO
         /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
         public static void SyncWith(this IFileResourceLink source, FileLink destination, FileSystemSynchronizeMode mode, FileLinkContentEqualityComparer comparer = null, FileSystemExceptionResolveDelegate exceptionResolver = null)
         {
-            var options = new FileSystem.TransferOptions(FileSystemLinkTransferMode.Synch)
+            var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSynch : FileSystemLinkTransferMode.Synch;
+            var options = new FileSystem.TransferOptions(mode2)
             {
                 FileContentComparer = comparer,
                 ExceptionResolver = exceptionResolver
@@ -729,6 +753,27 @@ namespace TagBites.IO
             return FileSystem.TransferAsync(source, destination, options);
         }
         /// <summary>
+        /// Asynchronously synchronize source directory with destination directory.
+        /// </summary>
+        /// <param name="source">The link to the directory to synchronize.</param>
+        /// <param name="destination">The link to the destination directory.</param>
+        /// <param name="mode">The synchronization mode.</param>
+        /// <param name="ignoredPaths">List of ignored files/directories.</param>
+        /// <param name="comparer">The delegate to compare two links to files/directories.</param>
+        /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
+        /// <returns>The task object representing the asynchronous operation.</returns>
+        public static Task SyncWithAsync(this DirectoryLink source, DirectoryLink destination, FileSystemSynchronizeMode mode, IEnumerable<string> ignoredPaths, FileLinkContentEqualityComparer comparer = null, FileSystemExceptionResolveDelegate exceptionResolver = null)
+        {
+            var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSynch : FileSystemLinkTransferMode.Synch;
+            var options = new FileSystem.TransferOptions(mode2)
+            {
+                FileContentComparer = comparer,
+                ExceptionResolver = exceptionResolver,
+                IgnoredPaths = ignoredPaths != null ? new HashSet<string>(ignoredPaths.Select(source.FileSystem.CorrectPathInternal)) : null
+            };
+            return FileSystem.TransferAsync(source, destination, options);
+        }
+        /// <summary>
         /// Asynchronously synchronize source file/file version with destination file.
         /// </summary>
         /// <param name="source">The link to the file/file version to synchronize.</param>
@@ -739,7 +784,8 @@ namespace TagBites.IO
         /// <returns>The task object representing the asynchronous operation.</returns>
         public static Task SyncWithAsync(this IFileResourceLink source, FileLink destination, FileSystemSynchronizeMode mode, FileLinkContentEqualityComparer comparer = null, FileSystemExceptionResolveDelegate exceptionResolver = null)
         {
-            var options = new FileSystem.TransferOptions(FileSystemLinkTransferMode.Synch)
+            var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSynch : FileSystemLinkTransferMode.Synch;
+            var options = new FileSystem.TransferOptions(mode2)
             {
                 FileContentComparer = comparer,
                 ExceptionResolver = exceptionResolver
