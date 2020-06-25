@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using TagBites.Collections.ObjectModel;
 using TagBites.Utils;
 
 namespace TagBites.IO

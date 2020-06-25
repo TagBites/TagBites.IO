@@ -6,6 +6,25 @@ namespace TagBites.Utils
 {
     internal static class PathHelper
     {
+        public static string Combine(string path1, string path2, string path3)
+        {
+            return Combine(Combine(path1, path2), path3);
+        }
+        public static string Combine(string path1, string path2)
+        {
+            if (string.IsNullOrEmpty(path2))
+                return path1;
+
+            if (string.IsNullOrEmpty(path1))
+                return path2;
+
+            var ch = path1[path1.Length - 1];
+
+            if (ch != Path.DirectorySeparatorChar && ch != Path.AltDirectorySeparatorChar && ch != Path.VolumeSeparatorChar)
+                return path1 + "/" + path2;
+
+            return path1 + path2;
+        }
         public static string GetDirectoryName(string path)
         {
             if (path == null)
@@ -28,6 +47,28 @@ namespace TagBites.Utils
             return index == -1
                 ? path
                 : path.Substring(index + 1);
+        }
+        public static string GetFileNameWithoutExtension(string path)
+        {
+            if (path == null)
+                return null;
+
+            path = GetFileName(path);
+            var index = path.LastIndexOf('.');
+            return index == -1
+                ? path
+                : path.Substring(0, index);
+        }
+        public static string GetExtension(string path)
+        {
+            if (path == null)
+                return null;
+
+            path = GetFileName(path);
+            var index = path.LastIndexOf('.');
+            return index == -1
+                ? String.Empty
+                : path.Substring(index);
         }
         public static string[] SplitPath(string path)
         {
