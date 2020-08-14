@@ -1,8 +1,8 @@
 ﻿<Project>
   <PropertyGroup>
-    <VersionPrefix>1.0.1</VersionPrefix>
+    <VersionPrefix>1.0.2</VersionPrefix>
     <VersionSuffix></VersionSuffix>
-    <VersionDate>2020-06-25</VersionDate>
+    <VersionDate>2020-08-13</VersionDate>
   </PropertyGroup>
 
   <PropertyGroup>
