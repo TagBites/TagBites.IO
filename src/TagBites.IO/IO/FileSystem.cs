@@ -135,7 +135,13 @@ namespace TagBites.IO
         private IFileSystemHistoryOperations HistoryOperations { get; }
         private IFileSystemHistoryAsyncOperations HistoryOperationsAsync { get; }
 
+        /// <summary>
+        /// Gets whether file system supports permissions. 
+        /// </summary>
         public bool SupportsFileSystemPermissions => Operations is IFileSystemPermissionsOperations;
+        /// <summary>
+        /// Gets whether file system supports watch operations.
+        /// </summary>
         public bool SupportsFileSystemWatch => Operations is IFileSystemWatchOperations;
 
         /// <summary>
@@ -1531,10 +1537,12 @@ namespace TagBites.IO
         internal class NotFoundFileSystemLinkInfo : IFileSystemStructureLinkInfo
         {
             public string FullName { get; }
-            public bool IsDirectory => true;
             public bool Exists => false;
+            public virtual bool IsDirectory => true;
+
             public DateTime? CreationTime => null;
             public DateTime? LastWriteTime => null;
+
             public bool IsHidden => false;
             public bool IsReadOnly => false;
 
@@ -1545,6 +1553,8 @@ namespace TagBites.IO
         }
         internal class NotFoundFileLinkInfo : NotFoundFileSystemLinkInfo, IFileLinkInfo
         {
+            public override bool IsDirectory => false;
+
             public string ContentPath => null;
             public FileHash Hash => FileHash.Empty;
             public long Length => 0;
@@ -1556,8 +1566,10 @@ namespace TagBites.IO
         internal class NotFoundFileVersionLinkInfo : IFileVersionLinkInfo
         {
             public string FullName { get; }
-            public DateTime ModifyTime { get; }
             public bool Exists => false;
+
+            public DateTime ModifyTime { get; }
+
             public string ContentPath => null;
             public FileHash Hash => FileHash.Empty;
             public long Length => 0;

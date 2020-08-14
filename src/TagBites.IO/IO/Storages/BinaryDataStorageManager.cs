@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
+// ReSharper disable MemberCanBeProtected.Global
+// ReSharper disable MemberCanBePrivate.Global
+
 namespace TagBites.IO.Storages
 {
     /// <summary>
@@ -10,69 +13,87 @@ namespace TagBites.IO.Storages
     /// </summary>
     public class BinaryDataStorageManager
     {
-        private readonly List<StorageInfo> m_storages = new List<StorageInfo>();
+        /// <summary>
+        /// Gets list of registered storages.
+        /// </summary>
+        public IList<BinaryDataStorageInfo> Storages { get; private set; } = Array.Empty<BinaryDataStorageInfo>();
 
 
         /// <summary>
-        /// Creates a default storage for specified stream.
+        /// Reads the data from storage related to resource content path.
         /// </summary>
-        /// <param name="data">The stream for writing data.</param>
-        /// <returns>A <see cref="string"/> representing a path to storage.</returns>
-        public string CreateDefault(Stream data)
+        /// <param name="resource">The resource.</param>
+        /// <returns>A <see cref="Stream"/> object representing a read-only stream for specified <paramref name="resource"/> or <code>null</code>.</returns>
+        public Stream Read(IFileResourceLink resource)
         {
-            if (m_storages.Count == 0)
-                throw new Exception("No storage defined.");
+            var contentPath = resource.ContentPath;
 
-            var item = m_storages[0];
-            var path = item.Storage.Write(null, data);
-
-            if (!path.StartsWith(item.Prefix))
-                path = item.Prefix + path;
-
-            return path;
-        }
-        /// <summary>
-        /// Reads a data related to the specific content path in the storage associated with prefix.
-        /// </summary>
-        /// <param name="contentPathWithStoragePrefix">The path to the content with storage prefix.</param>
-        /// <returns>A <see cref="Stream"/> object representing a read-only stream for specified <paramref name="contentPathWithStoragePrefix"/>.</returns>
-        public Stream Read(string contentPathWithStoragePrefix)
-        {
-            var item = GetStorage(contentPathWithStoragePrefix, out var contentPathInStorage);
+            var item = GetStorage(contentPath, out var contentPathInStorage);
             if (item.Storage == null)
-                return null;
+                throw CreateStorageNotFoundException(contentPath);
 
             return item.Storage.Read(contentPathInStorage);
         }
         /// <summary>
-        /// Writes a data related to the specific content path in the storage associated with prefix.
+        /// Reads the data from storage related to resource content path.
         /// </summary>
-        /// <param name="contentPathWithStoragePrefix">The content path with storage prefix.</param>
-        /// <param name="data">The stream from which the content is written.</param>
-        /// <returns>A <see cref="string"/> representing a written data.</returns>
-        public string Write(string contentPathWithStoragePrefix, Stream data)
+        /// <param name="contentPath">The content path.</param>
+        /// <returns>A <see cref="Stream"/> object representing a read-only stream for specified <paramref name="contentPath"/> or <code>null</code>.</returns>
+        public Stream Read(string contentPath)
         {
-            var item = GetStorage(contentPathWithStoragePrefix, out var contentPathInStorage);
+            var item = GetStorage(contentPath, out var contentPathInStorage);
             if (item.Storage == null)
-                throw new Exception($"Storage not found for path: '{contentPathWithStoragePrefix}'.");
+                throw CreateStorageNotFoundException(contentPath);
 
-            var path = item.Storage.Write(contentPathInStorage, data);
-            if (!path.StartsWith(item.Prefix))
-                path = item.Prefix + path;
+            return item.Storage.Read(contentPathInStorage);
+        }
+
+        /// <summary>
+        /// Writes the data to preferred storage.
+        /// </summary>
+        /// <param name="resource">The resource.</param>
+        /// <param name="data">The stream from which the content is written.</param>
+        /// <returns>A <see cref="string"/> representing a content path to written data.</returns>
+        public string Write(IFileResourceLink resource, Stream data)
+        {
+            var extension = resource.Extension;
+
+            var storage = GetPreferredStorage(resource);
+            if (storage.Storage == null)
+                throw CreatePreferredStorageNotFoundException(resource);
+
+            var path = storage.Storage.Write(extension, data);
+            if (!path.StartsWith(storage.Prefix))
+                path = storage.Prefix + path;
 
             return path;
         }
-        /// <summary>
-        /// Deletes a data related to the specific content path in the storage associated with prefix.
-        /// </summary>
-        /// <param name="contentPathWithStoragePrefix">The content path with storage prefix.</param>
-        public void Delete(string contentPathWithStoragePrefix)
-        {
-            var item = GetStorage(contentPathWithStoragePrefix, out var contentPathInStorage);
-            if (item.Storage == null)
-                throw new Exception($"Storage not found for path: '{contentPathWithStoragePrefix}'.");
 
-            item.Storage.Delete(contentPathInStorage);
+        /// <summary>
+        /// Deletes the data from storage related to resource content path.
+        /// </summary>
+        /// <param name="resource">The resource.</param>
+        public bool Delete(IFileResourceLink resource)
+        {
+            var contentPath = resource.ContentPath;
+
+            var item = GetStorage(contentPath, out var contentPathInStorage);
+            if (item.Storage == null)
+                throw CreateStorageNotFoundException(contentPath);
+
+            return item.Storage.Delete(contentPathInStorage);
+        }
+        /// <summary>
+        /// Deletes the data from storage related to content path.
+        /// </summary>
+        /// <param name="contentPath">The content path.</param>
+        public bool Delete(string contentPath)
+        {
+            var item = GetStorage(contentPath, out var contentPathInStorage);
+            if (item.Storage == null)
+                throw CreateStorageNotFoundException(contentPath);
+
+            return item.Storage.Delete(contentPathInStorage);
         }
 
         /// <summary>
@@ -86,38 +107,95 @@ namespace TagBites.IO.Storages
                 throw new ArgumentException("Value cannot be null or empty.", nameof(prefix));
             if (storage == null)
                 throw new ArgumentNullException(nameof(storage));
-            if (m_storages.Any(x => string.Equals(x.Prefix, prefix, StringComparison.OrdinalIgnoreCase)))
+            if (Storages.Any(x => string.Equals(x.Prefix, prefix, StringComparison.OrdinalIgnoreCase)))
                 throw new ArgumentException($"Storage with prefix '{prefix}' is already registered.", nameof(prefix));
 
-            m_storages.Add(new StorageInfo(prefix, storage));
-        }
-        private StorageInfo GetStorage(string contentPathWithStoragePrefix, out string contentPathInStorage)
-        {
-            contentPathInStorage = null;
+            var storages = Storages.ToList();
+            storages.Add(new BinaryDataStorageInfo(prefix, storage));
 
-            if (!string.IsNullOrEmpty(contentPathWithStoragePrefix))
-                for (var i = 0; i < m_storages.Count; i++)
-                {
-                    if (contentPathWithStoragePrefix.StartsWith(m_storages[i].Prefix))
-                    {
-                        contentPathInStorage = contentPathWithStoragePrefix.Substring(m_storages[i].Prefix.Length);
-                        return m_storages[i];
-                    }
-                }
+            Storages = storages.AsReadOnly();
+        }
+
+        /// <summary>
+        /// Gets a current storage for specified resource.
+        /// </summary>
+        /// <param name="resource">The resource.</param>
+        /// <returns>A <see cref="BinaryDataStorageInfo"/> representing an preferred storage info.</returns>
+        public BinaryDataStorageInfo GetCurrentStorage(IFileResourceLink resource)
+        {
+            return GetCurrentStorage(resource, true);
+        }
+        private BinaryDataStorageInfo GetCurrentStorage(IFileResourceLink resource, bool throwException)
+        {
+            var contentPath = resource.ContentPath;
+
+            if (!string.IsNullOrEmpty(contentPath))
+            {
+                var storage = GetStorage(contentPath);
+                if (storage == null && throwException)
+                    throw CreateStorageNotFoundException(contentPath);
+
+                return storage;
+            }
 
             return null;
         }
 
-        private class StorageInfo
+        /// <summary>
+        /// Gets a preferred storage for specified resource.
+        /// </summary>
+        /// <param name="resource">The resource.</param>
+        /// <returns>A <see cref="BinaryDataStorageInfo"/> representing an preferred storage info.</returns>
+        public virtual BinaryDataStorageInfo GetPreferredStorage(IFileResourceLink resource)
         {
-            public string Prefix { get; }
-            public IBinaryDataStorage Storage { get; }
+            var current = GetCurrentStorage(resource, false);
+            if (current != null)
+                return current;
 
-            public StorageInfo(string prefix, IBinaryDataStorage storage)
+            var storages = Storages;
+            return storages.Count != 0 ? storages[0] : null;
+        }
+
+        private BinaryDataStorageInfo GetStorage(string contentPathWithStoragePrefix)
+        {
+            if (!string.IsNullOrEmpty(contentPathWithStoragePrefix))
             {
-                Prefix = prefix;
-                Storage = storage;
+                // ReSharper disable once ForCanBeConvertedToForeach
+                // ReSharper disable once LoopCanBeConvertedToQuery
+                for (var i = 0; i < Storages.Count; i++)
+                    if (contentPathWithStoragePrefix.StartsWith(Storages[i].Prefix))
+                        return Storages[i];
             }
+
+            return null;
+        }
+        private BinaryDataStorageInfo GetStorage(string contentPathWithStoragePrefix, out string contentPathInStorage)
+        {
+            contentPathInStorage = null;
+
+            if (!string.IsNullOrEmpty(contentPathWithStoragePrefix))
+            {
+                // ReSharper disable once ForCanBeConvertedToForeach
+                for (var i = 0; i < Storages.Count; i++)
+                {
+                    if (contentPathWithStoragePrefix.StartsWith(Storages[i].Prefix))
+                    {
+                        contentPathInStorage = contentPathWithStoragePrefix.Substring(Storages[i].Prefix.Length);
+                        return Storages[i];
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static BinaryDataStorageNotFoundException CreateStorageNotFoundException(string contentPath)
+        {
+            return new BinaryDataStorageNotFoundException($"Storage not found for path \"{contentPath}\".");
+        }
+        private static BinaryDataStorageNotFoundException CreatePreferredStorageNotFoundException(IFileResourceLink resource)
+        {
+            return new BinaryDataStorageNotFoundException($"Preferred storage not found for {resource.FullName}.");
         }
     }
 }

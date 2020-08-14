@@ -78,13 +78,13 @@ namespace TagBites.IO.UI.ViewModels
         [Browsable(false)]
         public Item ItemsFocusedRow
         {
-            get => _itemsFocusedRow ?? (_itemsFocusedRow = Items.FirstOrDefault());
+            get => _itemsFocusedRow ??= Items.FirstOrDefault();
             set => _itemsFocusedRow = value;
         }
         [Browsable(false)]
         public IList<object> ItemsSelectedRowsReal
         {
-            get => _itemsSelectedRows ?? (_itemsSelectedRows = new object[] { Items.FirstOrDefault() });
+            get => _itemsSelectedRows ??= new object[] { Items.FirstOrDefault() };
             set => _itemsSelectedRows = value;
         }
         [Browsable(false)]
@@ -119,7 +119,7 @@ namespace TagBites.IO.UI.ViewModels
             return SelectFileMode || ItemsSelectedRows.Any(x => x.Node.Type == FileSystemLinkType.Directory);
         }
 
-        private void OnPropertyChanged([CallerMemberName]string name = null)
+        private void OnPropertyChanged([CallerMemberName] string name = null)
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }

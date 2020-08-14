@@ -12,6 +12,7 @@ namespace TagBites.IO
     public sealed class FileVersionLink : IFileResourceLink
     {
         private IFileVersionLinkInfo _info;
+        private FileSystemLinkBag _bag;
 
         /// <inheritdoc />
         public FileSystem FileSystem => Source.FileSystem;
@@ -81,6 +82,9 @@ namespace TagBites.IO
         /// </summary>
         /// <returns><see langword="true" /> if the file version can be written; otherwise, <see langword="false" />.</returns>
         public bool CanWrite => FileSystem.HasWriteRightsInternal(this);
+
+        /// <inheritdoc />
+        public FileSystemLinkBag Bag => _bag ??= new FileSystemLinkBag();
 
         /// <summary>
         /// Gets the hash value for the file version.

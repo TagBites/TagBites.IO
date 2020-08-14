@@ -63,6 +63,11 @@ namespace TagBites.IO
         /// <returns><see langword="true" /> if the file/directory/file version can be written; otherwise, <see langword="false" />.</returns>
         bool CanWrite { get; }
 
+        /// <summary>
+        /// Gets a container to store user's metadata.
+        /// </summary>
+        FileSystemLinkBag Bag { get; }
+
 
         /// <summary>
         /// Deletes the file/directory/file version.

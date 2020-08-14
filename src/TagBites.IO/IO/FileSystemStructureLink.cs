@@ -11,6 +11,7 @@ namespace TagBites.IO
     {
         private DirectoryLink _parent;
         private IFileSystemStructureLinkInfo _info;
+        private FileSystemLinkBag _bag;
 
         /// <inheritdoc />
         public FileSystem FileSystem { get; }
@@ -20,7 +21,7 @@ namespace TagBites.IO
         /// Gets information about file/directory.
         /// <returns>A <see cref="IFileSystemStructureLinkInfo"/> object representing information about a file/directory.</returns>
         /// </summary>
-        public IFileSystemStructureLinkInfo Info => _info ?? (_info =  GetInfo());
+        public IFileSystemStructureLinkInfo Info => _info ??= GetInfo();
         /// <summary>
         /// Gets a link to a directory being parent of file/directory associated with current link.
         /// <returns>A <see cref="DirectoryLink"/> object representing a directory being parent of file/directory associated with current link.</returns>
@@ -114,6 +115,9 @@ namespace TagBites.IO
         /// </summary>
         /// <returns><see langword="true" /> if the file/directory can be written; otherwise, <see langword="false" />.</returns>
         public bool CanWrite => FileSystem.HasWriteRightsInternal(this);
+
+        /// <inheritdoc />
+        public FileSystemLinkBag Bag => _bag ??= new FileSystemLinkBag();
 
         /// <summary>
         /// Initializes a new instance of the <see cref="FileSystemStructureLink"/> class for a specified file system and full name.
