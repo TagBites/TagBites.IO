@@ -52,11 +52,11 @@ namespace TagBites.IO.UI
 
         private TreeNodeModel SelectedTreeNode
         {
-            get => m_tree.FocusedRow as TreeNodeModel;
+            get => m_tree.FocusedItem as TreeNodeModel;
             set
             {
                 if (value != null)
-                    m_tree.FocusedRow = value;
+                    m_tree.FocusedItem = value;
             }
         }
         public VirtualFileExplorerNode SelectedNode
@@ -85,7 +85,7 @@ namespace TagBites.IO.UI
                 m_tree = (DvTreeControl)UIPlatform.Current.ControlFactory.CreateTreeListControl();
                 ((ITreeListControl)m_tree).Columns.Add(new ListColumn() { FieldName = nameof(TreeNodeModel.Type) });
                 ((ITreeListControl)m_tree).Columns.Add(new ListColumn() { FieldName = nameof(TreeNodeModel.Priority) });
-                ((ITreeListControl)m_tree).Columns.Add(new ListColumn() { FieldName = nameof(TreeNodeModel.DisplayName), VisibleIndex = 1 });
+                ((ITreeListControl)m_tree).Columns.Add(new ListColumn() { FieldName = nameof(TreeNodeModel.DisplayName), VisibleIndex = 1, AutoSize = true });
                 m_tree.Columns[0].Visible = false;
                 m_tree.Columns[1].Visible = false;
                 m_tree.Columns[0].SortIndex = 0;
@@ -97,8 +97,8 @@ namespace TagBites.IO.UI
                 ((ITreeListControl)m_tree).ChildNodesFieldName = nameof(TreeNodeModel.Children);
 
                 // Edit
-                m_tree.HiddenEditor += (s, e) => m_tree.Editable = false;
-                m_tree.Editable = false;
+                m_tree.HiddenEditor += (s, e) => m_tree.AllowEditItems = false;
+                m_tree.AllowEditCollection = false;
 
                 // View 
                 var fontName = "sans-serif";
@@ -111,7 +111,8 @@ namespace TagBites.IO.UI
                     element.Properties[GridSkins.OptFindPanelBorder] = System.Drawing.Color.Empty;
 
                 m_tree.ShowBorder = false;
-                m_tree.ShowColumns = false;
+                m_tree.ColumnHeadersVisible = false;
+                m_tree.OptionsView.ShowColumns = false;
                 m_tree.OptionsView.ShowIndicator = false;
                 m_tree.OptionsView.ShowHorzLines = false;
                 m_tree.OptionsView.ShowVertLines = false;
@@ -121,7 +122,7 @@ namespace TagBites.IO.UI
                 m_tree.OptionsFind.FindNullPrompt = Names.Find + " ...";
                 m_tree.TreeLineStyle = LineStyle.None;
 
-                m_tree.FocusedRowChanged += Tree_FocusedRowChanged;
+                m_tree.FocusedItemChanged += Tree_FocusedRowChanged;
                 m_tree.MouseDoubleClick += Tree_MouseDoubleClick;
                 m_tree.MouseDown += Tree_MouseDown;
                 m_tree.KeyDown += Tree_KeyDown;
@@ -288,7 +289,7 @@ namespace TagBites.IO.UI
         }
         private void OnFocusChanged(TreeNodeModel source = null)
         {
-            var item = m_tree.FocusedRow as TreeNodeModel;
+            var item = m_tree.FocusedItem as TreeNodeModel;
             if (item != null)
                 SelectedLinkChanged?.Invoke(this, new VirtualFileExplorerNodeEventArgs(item.Node));
         }
@@ -449,14 +450,14 @@ namespace TagBites.IO.UI
                 }
             }
 
-            m_tree.Editable = true;
+            m_tree.AllowEditItems = true;
             m_tree.FocusedNode = node;
             m_tree.FocusedColumn = m_tree.Columns[nameof(TreeNodeModel.DisplayName)];
 
             if (m_tree.CanShowEditor)
                 m_tree.ShowEditor();
             else
-                m_tree.Editable = false;
+                m_tree.AllowEditItems = false;
         }
         private bool OnMove(TreeNodeModel arrangingItem, TreeNodeModel destination)
         {

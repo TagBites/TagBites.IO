@@ -2,11 +2,6 @@
 
   <!-- Package info -->
   <PropertyGroup>
-    <AssemblyVersion>1.0.0</AssemblyVersion>
-    <VersionPrefix>1.0.0</VersionPrefix>
-    <VersionSuffix>preview1</VersionSuffix>
-    <InformationalVersion>1.0.0-preview1 2019-11-18</InformationalVersion>
-    
     <PackageId>TagBites.IO.UI</PackageId>
     <Product>TagBites.IO.UI</Product>
     <Title>TagBites.IO.UI</Title>
@@ -37,9 +32,11 @@
   
   <ItemGroup>
     <PackageReference Include="TagBites.IO" Version="1.0.1" />
-    <PackageReference Include="TagBites.UI" Version="1.0.5-preview3" Private="false" />
-    <PackageReference Include="TagBites.UI.WinForms" Version="1.0.5-preview3" Private="false" />
-    <PackageReference Include="TagBites.UI.DevForms" Version="1.0.5-preview3" Private="false" />
+    <PackageReference Include="TagBites.UI" Version="1.0.8-preview7" Private="false" />
+    <PackageReference Include="TagBites.UI.WinForms" Version="1.0.8-preview7" Private="false" />
+    <PackageReference Include="TagBites.UI.DevForms" Version="1.0.8-preview7" Private="false" />
+    
+    <PackageReference Include="DevExpress.Win" Version="19.2.5" PrivateAssets="all" />
   </ItemGroup>
         
   <ItemGroup>
