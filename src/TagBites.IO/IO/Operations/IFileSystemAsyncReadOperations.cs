@@ -30,5 +30,12 @@ namespace TagBites.IO.Operations
         /// <param name="options">The options for matching  against the names of directories and files.</param>
         /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a collection of information about the files or directories.</returns>
         Task<IList<IFileSystemStructureLinkInfo>> GetLinksAsync(DirectoryLink directory, FileSystem.ListingOptions options);
+
+        /// <summary>
+        /// Gets a correct path for specified path.
+        /// </summary>
+        /// <param name="path">The path to correct.</param>
+        /// <returns>A <see cref="string"/> representing the correct path.</returns>
+        string CorrectPath(string path);
     }
 }

@@ -153,7 +153,7 @@ namespace TagBites.IO
             if (operations == null)
                 throw new ArgumentNullException(nameof(operations));
 
-            Operations = new FileSystemOperationsWrapper(operations);
+            Operations = new FileSystemReadOperationsWrapper(operations);
             OperationsAsync = operations as IFileSystemAsyncOperations ?? new FileSystemAsyncOperationsWrapper(Operations);
 
             // ReSharper disable once SuspiciousTypeConversion.Global
@@ -170,10 +170,13 @@ namespace TagBites.IO
         /// Initializes a new instance of the <see cref="FileSystem"/> class for a specified file system operations.
         /// </summary>
         /// <param name="operations">The operations for file system.</param>
-        public FileSystem(IFileSystemOperations operations)
+        public FileSystem(IFileSystemAsyncReadOperations operations)
         {
-            Operations = operations ?? throw new ArgumentNullException(nameof(operations));
-            OperationsAsync = operations as IFileSystemAsyncOperations ?? new FileSystemAsyncOperationsWrapper(operations);
+            if (operations == null)
+                throw new ArgumentNullException(nameof(operations));
+
+            Operations = new FileSystemAsyncReadOperationsWrapper(operations);
+            OperationsAsync = operations as IFileSystemAsyncOperations ?? new FileSystemAsyncOperationsWrapper(Operations);
 
             // ReSharper disable once SuspiciousTypeConversion.Global
             if (operations is IFileSystemHistoryOperations historyOperations)
@@ -955,20 +958,38 @@ namespace TagBites.IO
             using var b = await item2.ReadAsync();
             return CompareStreams(a, b);
         }
-        internal static bool CompareStreams(Stream a, Stream b)
+        internal static bool CompareStreams(Stream first, Stream second)
         {
-            if (a.Length < b.Length)
-                return false;
-            if (a.Length > b.Length)
-                return false;
-
-            for (var i = 0; i < a.Length; i++)
+            if (first.CanSeek && second.CanSeek)
             {
-                var aByte = a.ReadByte();
-                var bByte = b.ReadByte();
+                var firstLength = first.Length;
+                var secondLength = second.Length;
 
-                if (aByte.CompareTo(bByte) != 0)
+                if (firstLength < secondLength)
                     return false;
+                if (firstLength > secondLength)
+                    return false;
+
+                for (var i = 0; i < firstLength; i++)
+                {
+                    var aByte = first.ReadByte();
+                    var bByte = second.ReadByte();
+
+                    if (aByte.CompareTo(bByte) != 0)
+                        return false;
+                }
+            }
+            else
+            {
+                int aByte, bByte;
+                do
+                {
+                    aByte = first.ReadByte();
+                    bByte = second.ReadByte();
+                    if (aByte.CompareTo(bByte) != 0)
+                        return false;
+
+                } while (aByte != -1 && bByte != -1);
             }
 
             return true;

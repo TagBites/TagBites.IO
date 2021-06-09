@@ -15,6 +15,7 @@ namespace TagBites.IO.Operations
         }
 
 
+        public string CorrectPath(string path) => Proxy.CorrectPath(path);
         public IFileSystemStructureLinkInfo GetLinkInfo(string fullName) => Proxy.GetLinkInfo(fullName);
 
         public Task<Stream> ReadFileAsync(FileLink file) => Task.Run(() => Proxy.ReadFile(file));

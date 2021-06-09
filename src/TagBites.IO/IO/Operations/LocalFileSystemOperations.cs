@@ -7,7 +7,7 @@ using TagBites.Utils;
 
 namespace TagBites.IO.Operations
 {
-    internal class LocalFileSystemOperations : IFileSystemOperations, IFileSystemAsyncOperations, IFileSystemWatchOperations, IFileSystemPermissionsOperations
+    internal class LocalFileSystemOperations : IFileSystemOperations, IFileSystemWatchOperations, IFileSystemPermissionsOperations
     {
         public IFileSystemStructureLinkInfo GetLinkInfo(string fullName)
         {
@@ -27,10 +27,6 @@ namespace TagBites.IO.Operations
         {
             return File.OpenRead(fileLink.FullName);
         }
-        public Task<Stream> ReadFileAsync(FileLink file)
-        {
-            return Task.FromResult(ReadFile(file));
-        }
         public IFileLinkInfo WriteFile(FileLink fileLink, Stream stream)
         {
             using (var file = File.Create(fileLink.FullName))
@@ -38,44 +34,24 @@ namespace TagBites.IO.Operations
 
             return (IFileLinkInfo)GetLinkInfo(fileLink.FullName);
         }
-        public Task<IFileLinkInfo> WriteFileAsync(FileLink file, Stream stream)
-        {
-            return Task.Run(() => WriteFile(file, stream));
-        }
         public IFileLinkInfo MoveFile(FileLink source, FileLink destination)
         {
             File.Move(source.FullName, destination.FullName);
             return new LocalFileInfo(new FileInfo(destination.FullName));
         }
-        public Task<IFileLinkInfo> MoveFileAsync(FileLink source, FileLink destination)
-        {
-            return Task.Run(() => MoveFile(source, destination));
-        }
         public void DeleteFile(FileLink file)
         {
             File.Delete(file.FullName);
-        }
-        public Task DeleteFileAsync(FileLink file)
-        {
-            return Task.Run(() => DeleteFile(file));
         }
 
         public IFileSystemStructureLinkInfo CreateDirectory(DirectoryLink directory)
         {
             return new LocalDirectoryInfo(Directory.CreateDirectory(directory.FullName));
         }
-        public Task<IFileSystemStructureLinkInfo> CreateDirectoryAsync(DirectoryLink directory)
-        {
-            return Task.FromResult(CreateDirectory(directory));
-        }
         public IFileSystemStructureLinkInfo MoveDirectory(DirectoryLink source, DirectoryLink destination)
         {
             Directory.Move(source.FullName, destination.FullName);
             return new LocalDirectoryInfo(new DirectoryInfo(destination.FullName));
-        }
-        public Task<IFileSystemStructureLinkInfo> MoveDirectoryAsync(DirectoryLink source, DirectoryLink destination)
-        {
-            return Task.Run(() => MoveDirectory(source, destination));
         }
         public void DeleteDirectory(DirectoryLink directory, bool recursive)
         {
@@ -96,10 +72,6 @@ namespace TagBites.IO.Operations
                 .GetFileSystemInfos(searchPattern, options.Recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly)
                 .Select(x => x is FileInfo fs ? (IFileSystemStructureLinkInfo)new LocalFileInfo(fs) : new LocalDirectoryInfo((DirectoryInfo)x))
                 .ToList();
-        }
-        public Task<IList<IFileSystemStructureLinkInfo>> GetLinksAsync(DirectoryLink directory, FileSystem.ListingOptions options)
-        {
-            return Task.Run(() => GetLinks(directory, options));
         }
 
         public IFileSystemStructureLinkInfo UpdateMetadata(FileSystemStructureLink link, IFileSystemLinkMetadata metadata)
@@ -130,10 +102,6 @@ namespace TagBites.IO.Operations
             }
 
             return link.Info;
-        }
-        public Task<IFileSystemStructureLinkInfo> UpdateMetadataAsync(FileSystemStructureLink link, IFileSystemLinkMetadata metadata)
-        {
-            return Task.FromResult(UpdateMetadata(link, metadata));
         }
 
         public bool HasReadAccess(FileSystemStructureLink link) => true;
