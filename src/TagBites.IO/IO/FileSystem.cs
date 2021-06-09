@@ -145,6 +145,19 @@ namespace TagBites.IO
         public bool SupportsFileSystemWatch => Operations is IFileSystemWatchOperations;
 
         /// <summary>
+        /// Gets whether file system supports hidden metadata. 
+        /// </summary>
+        public bool SupportsHiddenMetadata { get; } = true;
+        /// <summary>
+        /// Gets whether file system supports readonly metadata. 
+        /// </summary>
+        public bool SupportsIsReadOnlyMetadata { get; } = true;
+        /// <summary>
+        /// Gets whether file system supports last write time metadata. 
+        /// </summary>
+        public bool SupportsLastWriteTimeMetadata { get; } = true;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="FileSystem"/> class for a specified file system read operations.
         /// </summary>
         /// <param name="operations">The read operations for file system.</param>
@@ -162,6 +175,13 @@ namespace TagBites.IO
                 HistoryOperations = historyOperations;
                 // ReSharper disable once SuspiciousTypeConversion.Global
                 HistoryOperationsAsync = historyOperations as IFileSystemHistoryAsyncOperations ?? new FileSystemHistoryAsyncOperationsWrapper(historyOperations);
+            }
+            // Metadata
+            if (operations is IFileSystemOperationsMetadataSupport metadataOperations)
+            {
+                SupportsHiddenMetadata = metadataOperations.IsHiddenSupport;
+                SupportsIsReadOnlyMetadata = metadataOperations.IsReadOnly;
+                SupportsLastWriteTimeMetadata = metadataOperations.LastWriteTime;
             }
 
             StartEvaluation();
@@ -184,6 +204,14 @@ namespace TagBites.IO
                 HistoryOperations = historyOperations;
                 // ReSharper disable once SuspiciousTypeConversion.Global
                 HistoryOperationsAsync = historyOperations as IFileSystemHistoryAsyncOperations ?? new FileSystemHistoryAsyncOperationsWrapper(historyOperations);
+            }
+
+            // Metadata
+            if (operations is IFileSystemOperationsMetadataSupport metadataOperations)
+            {
+                SupportsHiddenMetadata = metadataOperations.IsHiddenSupport;
+                SupportsIsReadOnlyMetadata = metadataOperations.IsReadOnly;
+                SupportsLastWriteTimeMetadata = metadataOperations.LastWriteTime;
             }
 
             StartEvaluation();
@@ -909,6 +937,15 @@ namespace TagBites.IO
 
         internal void UpdateMetadataInternal(FileSystemStructureLink link, IFileSystemLinkMetadata metadata)
         {
+            if (metadata.IsReadOnly.HasValue && !SupportsIsReadOnlyMetadata)
+                throw new NotSupportedException($"Updating field {nameof(metadata.IsReadOnly)} is not supported");
+
+            if (metadata.IsHidden.HasValue && !SupportsHiddenMetadata)
+                throw new NotSupportedException($"Updating field {nameof(metadata.IsHidden)} is not supported");
+
+            if (metadata.LastWriteTime.HasValue && !SupportsLastWriteTimeMetadata)
+                throw new NotSupportedException($"Updating field {nameof(metadata.LastWriteTime)} is not supported");
+
             link.DemandReadAccess();
             link.Parent?.DemandWriteAccess();
 
@@ -925,6 +962,15 @@ namespace TagBites.IO
         }
         internal async Task UpdateMetadataAsyncInternal(FileSystemStructureLink link, IFileSystemLinkMetadata metadata)
         {
+            if (metadata.IsReadOnly.HasValue && !SupportsIsReadOnlyMetadata)
+                throw new NotSupportedException($"Updating field {nameof(metadata.IsReadOnly)} is not supported");
+
+            if (metadata.IsHidden.HasValue && !SupportsHiddenMetadata)
+                throw new NotSupportedException($"Updating field {nameof(metadata.IsHidden)} is not supported");
+
+            if (metadata.LastWriteTime.HasValue && !SupportsLastWriteTimeMetadata)
+                throw new NotSupportedException($"Updating field {nameof(metadata.LastWriteTime)} is not supported");
+
             link.DemandReadAccess();
             link.Parent?.DemandWriteAccess();
 
