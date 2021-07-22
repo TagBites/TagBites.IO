@@ -9,14 +9,15 @@
 
   <!-- Bin/Obj directories -->
   <PropertyGroup>
-    <BaseOutputPath>$(SolutionDir)bin\</BaseOutputPath>
+    <BaseOutputPath>$(SolutionDir)bin\$(MSBuildProjectName)\</BaseOutputPath>
+    <PackageOutputPath>$(SolutionDir)bin\</PackageOutputPath>
     <BaseIntermediateOutputPath>$(SolutionDir)bin\obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
   </PropertyGroup>
 
   <!-- Compilation settings -->
   <PropertyGroup>
-    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <LangVersion>latest</LangVersion>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
 
@@ -33,5 +34,6 @@
   <!-- Includes -->
   <Import Condition="exists('Version.props')" Project="Version.props" />
   <Import Condition="exists('Licensing.props')" Project="Licensing.props" /> 
+  <Import Condition="exists('Package.props')" Project="Package.props" /> 
 
 </Project>

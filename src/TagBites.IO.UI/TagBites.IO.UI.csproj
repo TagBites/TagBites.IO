@@ -1,42 +1,28 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Package info -->
   <PropertyGroup>
-    <PackageId>TagBites.IO.UI</PackageId>
-    <Product>TagBites.IO.UI</Product>
-    <Title>TagBites.IO.UI</Title>
-
-    <Description></Description>
-    <PackageTags>file;files;file system;filesystem;file sync;.net;C#</PackageTags>
-
-    <PackageProjectUrl>https://www.tagbites.com/io</PackageProjectUrl>
-    <PackageIconUrl>https://www.tagbites.com/io/icon.png</PackageIconUrl>
-
-    <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
-    <PackageLicenseUrl>https://www.tagbites.com/io/license.txt</PackageLicenseUrl>
-
-    <RepositoryType>git</RepositoryType>
-    <RepositoryUrl>https://github.com/TagBites/TagBites.IO-Docs.git</RepositoryUrl>
-  </PropertyGroup>
-
-  <PropertyGroup>
-    <TargetFramework>net462</TargetFramework>
+    <TargetFrameworks>net462;net5.0-windows</TargetFrameworks>
     <UseWindowsForms>true</UseWindowsForms>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
   </PropertyGroup>
   
   <PropertyGroup>
     <RootNamespace>TagBites</RootNamespace>
-    <LangVersion>8</LangVersion>
+    <LangVersion>9</LangVersion>
   </PropertyGroup>
   
   <ItemGroup>
-    <PackageReference Include="TagBites.IO" Version="1.0.1" />
-    <PackageReference Include="TagBites.UI" Version="1.0.8-preview7" Private="false" />
-    <PackageReference Include="TagBites.UI.WinForms" Version="1.0.8-preview7" Private="false" />
-    <PackageReference Include="TagBites.UI.DevForms" Version="1.0.8-preview7" Private="false" />
+    <ProjectReference Include="..\TagBites.IO\TagBites.IO.csproj" />
     
+    <PackageReference Include="TagBites.UI" Version="1.0.11-preview.1" Private="false" />    
+    <PackageReference Include="TagBites.UI.WinForms" Version="1.0.11-preview.1" Private="false" />
+    <PackageReference Include="TagBites.UI.DevForms" Version="1.0.11-preview.1" Private="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' != 'net5.0-windows'">
     <PackageReference Include="DevExpress.Win" Version="19.2.5" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net5.0-windows'">
+    <PackageReference Include="DevExpress.Win" Version="21.1.4" PrivateAssets="all" />
   </ItemGroup>
         
   <ItemGroup>

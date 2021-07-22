@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup>
+    <Description></Description>
+    <PackageTags>file;files;file system;filesystem;file sync;.net;C#</PackageTags>
+
+    <PackageProjectUrl>https://www.tagbites.com/io</PackageProjectUrl>
+    <PackageIconUrl>https://www.tagbites.com/io/icon.png</PackageIconUrl>
+
+    <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
+    <PackageLicenseUrl>https://www.tagbites.com/io/license.txt</PackageLicenseUrl>
+
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/TagBites/TagBites.IO-Docs.git</RepositoryUrl>
+  </PropertyGroup>
+</Project>
