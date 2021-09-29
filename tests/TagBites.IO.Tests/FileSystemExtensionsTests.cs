@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
@@ -191,7 +190,7 @@ namespace TagBites.IO.Tests
 
         [Fact]
         [Trait("Category", nameof(FileSystemExtensions.Move))]
-        public void Move_File_Succeds()
+        public void Move_File_Succeeds()
         {
             var source = GetExistedFile();
             var destination = GetExistedDirectory().GetFile("test");

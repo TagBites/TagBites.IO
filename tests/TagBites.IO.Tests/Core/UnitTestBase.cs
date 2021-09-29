@@ -9,31 +9,28 @@ namespace TagBites.IO.Tests
 {
     public class UnitTestBase : IDisposable
     {
-        private string _fallbackGuid = Guid.NewGuid().ToString("N").Substring(0, 10);
+        protected FileSystem Local => FileSystem.Local;
 
-        protected FileSystem DefaultFileSystem => FileSystem.Local;
+        protected FileSystem DefaultFileSystem => Local;
         protected string TestDirectory { get; }
 
         public UnitTestBase()
         {
             string failure = string.Empty;
-            for (int i = 0; i <= 2; i++)
+            TestDirectory = Path.Combine(Directory.GetCurrentDirectory(), GetType().Name + "_" + Path.GetRandomFileName());
+            try
             {
-                TestDirectory =  Path.Combine(Directory.GetCurrentDirectory() /*Path.GetTempPath()*/, GetType().Name + "_" + Path.GetRandomFileName());
-                try
-                {
-                    Directory.CreateDirectory(TestDirectory);
-                    break;
-                }
-                catch (Exception ex)
-                {
-                    failure += ex.ToString() + Environment.NewLine;
-                    Thread.Sleep(10);
-                }
+                Directory.CreateDirectory(TestDirectory);
+            }
+            catch (Exception ex)
+            {
+                failure += ex.ToString() + Environment.NewLine;
+                Thread.Sleep(10);
             }
 
             Assert.True(Directory.Exists(TestDirectory), $"UnitTestBase failed to create {TestDirectory}. {failure}");
         }
+
         ~UnitTestBase()
         {
             Dispose(true);
@@ -43,7 +40,7 @@ namespace TagBites.IO.Tests
         protected DirectoryLink GetDirectory(int? index = null, [CallerMemberName] string memberName = null, [CallerLineNumber] int lineNumber = 0)
         {
             var path = GetTestDirectoryName(index, memberName, lineNumber);
-            return  DefaultFileSystem.GetDirectory(path);
+            return DefaultFileSystem.GetDirectory(path);
         }
         protected DirectoryLink GetExistedDirectory(int? index = null, [CallerMemberName] string memberName = null, [CallerLineNumber] int lineNumber = 0)
         {
@@ -81,6 +78,7 @@ namespace TagBites.IO.Tests
         protected string GetTestDirectoryName(int? index = null, [CallerMemberName] string memberName = null, [CallerLineNumber] int lineNumber = 0)
         {
             return Path.Combine(TestDirectory, GetName(index, memberName, lineNumber));
+            // return GetName(index, memberName, lineNumber);
         }
         protected string GetName(int? index = null, [CallerMemberName] string memberName = null, [CallerLineNumber] int lineNumber = 0)
         {
@@ -102,7 +100,7 @@ namespace TagBites.IO.Tests
                 }
                 else
                 {
-                    return _fallbackGuid;
+                    return Guid.NewGuid().ToString("N").Substring(0, 10);
                 }
             }
 
@@ -124,7 +122,11 @@ namespace TagBites.IO.Tests
 
         protected virtual void Dispose(bool disposing)
         {
-            try { Directory.Delete(TestDirectory, recursive: true); }
+            try
+            {
+                DefaultFileSystem.Dispose();
+                Directory.Delete(TestDirectory, recursive: true);
+            }
             catch { }
         }
         public void Dispose()

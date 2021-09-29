@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using Xunit;
+﻿using Xunit;
 
 namespace TagBites.IO.Tests
 {
@@ -14,9 +11,9 @@ namespace TagBites.IO.Tests
         public void Type_Valid_CorrectResult()
         {
             var file = GetFile();
-           // file.
+            // file.
 
-           // Assert.Equal(FileSystemLinkType.Directory, directory.Type);
+            // Assert.Equal(FileSystemLinkType.Directory, directory.Type);
         }
 
         #endregion

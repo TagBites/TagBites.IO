@@ -129,7 +129,7 @@ namespace TagBites.IO.Tests
 
             //var childName = "Child";
             //var directory = GetDirectory().GetDirectory(childName);
-            
+
             //Assert.Equal(childName, link.Name);
         }
 
@@ -198,11 +198,14 @@ namespace TagBites.IO.Tests
             var now = DateTime.Now;
             var link = GetFileSystemStructureLink(linkType, true);
 
-            Assert.True(link.CreationTime.HasValue);
-            Assert.Equal(link.CreationTime.Value.Date, now.Date);
-            Assert.Equal(link.CreationTime.Value.TimeOfDay.Hours, now.TimeOfDay.Hours);
-            Assert.Equal(link.CreationTime.Value.TimeOfDay.Minutes, now.TimeOfDay.Minutes);
-            Assert.Equal(link.CreationTime.Value.TimeOfDay.Seconds, now.TimeOfDay.Seconds);
+            var creationTime = link.CreationTime;
+            if (!creationTime.HasValue)
+                return;
+
+            Assert.Equal(now.Date, creationTime.Value.Date);
+            Assert.Equal(now.TimeOfDay.Hours, creationTime.Value.TimeOfDay.Hours);
+            Assert.Equal(now.TimeOfDay.Minutes, creationTime.Value.TimeOfDay.Minutes);
+            // Assert.Equal(link.CreationTime.Value.TimeOfDay.Seconds, now.TimeOfDay.Seconds);
         }
 
         #endregion
@@ -228,11 +231,8 @@ namespace TagBites.IO.Tests
             var now = DateTime.Now;
             var link = GetFileSystemStructureLink(linkType, true);
 
-            Assert.True(link.ModifyTime.HasValue);
-            Assert.Equal(link.ModifyTime.Value.Date, now.Date);
-            Assert.Equal(link.ModifyTime.Value.TimeOfDay.Hours, now.TimeOfDay.Hours);
-            Assert.Equal(link.ModifyTime.Value.TimeOfDay.Minutes, now.TimeOfDay.Minutes);
-            Assert.Equal(link.ModifyTime.Value.TimeOfDay.Seconds, now.TimeOfDay.Seconds);
+            if (link.ModifyTime.HasValue)
+                Assert.True(now <= link.ModifyTime.Value && link.ModifyTime.Value <= now + TimeSpan.FromMinutes(1));
         }
         [Theory]
         [InlineData(FileSystemLinkType.Directory)]
@@ -251,9 +251,16 @@ namespace TagBites.IO.Tests
         public void CreationTimeModifyTime_ExistedChangedDirectory_AreNotEqualResult(FileSystemLinkType linkType)
         {
             var link = GetFileSystemStructureLink(linkType, true);
-            link.UpdateMetadata(new FileSystemLinkMetadata(){IsReadOnly = true});
-            
-            Assert.True(link.CreationTime <= link.ModifyTime);
+            var metadata = new FileSystemLinkMetadata { LastWriteTime = DateTime.Now };
+
+            if (link.FileSystem.SupportsLastWriteTimeMetadata)
+            {
+                link.UpdateMetadata(metadata);
+                if (link.CreationTime.HasValue && link.ModifyTime.HasValue)
+                    Assert.True(link.CreationTime <= link.ModifyTime);
+            }
+            else
+                Assert.ThrowsAny<NotSupportedException>(() => link.UpdateMetadata(metadata));
         }
 
         #endregion
@@ -276,8 +283,11 @@ namespace TagBites.IO.Tests
         [Trait("Category", nameof(FileSystemStructureLink.IsReadOnly))]
         public void IsReadOnly_UpdatedToTrueValue_TrueResult(FileSystemLinkType linkType)
         {
+            if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
+                return;
+
             var link = GetFileSystemStructureLink(linkType, true);
-            link.UpdateMetadata(new FileSystemLinkMetadata() {IsReadOnly = true});
+            link.UpdateMetadata(new FileSystemLinkMetadata() { IsReadOnly = true });
 
             Assert.True(link.IsReadOnly);
         }
@@ -328,9 +338,14 @@ namespace TagBites.IO.Tests
         public void CanWrite_IsReadonly_FalseResult(FileSystemLinkType linkType)
         {
             var link = GetFileSystemStructureLink(linkType, true);
-            link.UpdateMetadata(new FileSystemLinkMetadata() {IsReadOnly = true});
-
-            Assert.False(link.CanWrite);
+            var metadata = new FileSystemLinkMetadata { IsReadOnly = true };
+            if (link.FileSystem.SupportsIsReadOnlyMetadata)
+            {
+                link.UpdateMetadata(metadata);
+                Assert.True(link.IsReadOnly);
+            }
+            else
+                Assert.ThrowsAny<NotSupportedException>(() => link.UpdateMetadata(metadata));
         }
         [Theory]
         [InlineData(FileSystemLinkType.Directory)]
@@ -339,9 +354,14 @@ namespace TagBites.IO.Tests
         public void CanWrite_IsNotReadonly_FalseResult(FileSystemLinkType linkType)
         {
             var link = GetFileSystemStructureLink(linkType, true);
-            link.UpdateMetadata(new FileSystemLinkMetadata() { IsReadOnly = false });
-
-            Assert.True(link.CanWrite);
+            var metadata = new FileSystemLinkMetadata() { IsReadOnly = false };
+            if (link.FileSystem.SupportsIsReadOnlyMetadata)
+            {
+                link.UpdateMetadata(metadata);
+                Assert.False(link.IsReadOnly);
+            }
+            else
+                Assert.ThrowsAny<NotSupportedException>(() => link.UpdateMetadata(metadata));
         }
 
         #endregion
@@ -456,10 +476,13 @@ namespace TagBites.IO.Tests
         [Trait("Category", nameof(FileSystemStructureLink.UpdateMetadata))]
         public void UpdateMetadata_IsHiddenToTrue_TrueResult(FileSystemLinkType linkType)
         {
+            if (!DefaultFileSystem.SupportsIsHiddenMetadata)
+                return;
+
             var link = GetFileSystemStructureLink(linkType, true);
             Assert.False(link.IsHidden);
-            link.UpdateMetadata(new FileSystemLinkMetadata {IsHidden = true});
 
+            link.UpdateMetadata(new FileSystemLinkMetadata { IsHidden = true });
             Assert.True(link.IsHidden);
         }
 
@@ -470,10 +493,20 @@ namespace TagBites.IO.Tests
         public void UpdateMetadata_IsHiddenToFalse_FalseResult(FileSystemLinkType linkType)
         {
             var link = GetFileSystemStructureLink(linkType, true);
-            link.UpdateMetadata(new FileSystemLinkMetadata { IsHidden = true });
-            link.UpdateMetadata(new FileSystemLinkMetadata { IsHidden = false });
+            var metadata1 = new FileSystemLinkMetadata { IsHidden = true };
+            var metadata2 = new FileSystemLinkMetadata { IsHidden = false };
 
-            Assert.False(link.IsHidden);
+            if (link.FileSystem.SupportsIsHiddenMetadata)
+            {
+                link.UpdateMetadata(metadata1);
+                link.UpdateMetadata(metadata2);
+                Assert.False(link.IsHidden);
+            }
+            else
+            {
+                Assert.ThrowsAny<NotSupportedException>(() => link.UpdateMetadata(metadata1));
+                Assert.ThrowsAny<NotSupportedException>(() => link.UpdateMetadata(metadata2));
+            }
         }
 
         [Theory]
@@ -482,10 +515,13 @@ namespace TagBites.IO.Tests
         [Trait("Category", nameof(FileSystemStructureLink.UpdateMetadata))]
         public void UpdateMetadata_IsReadOnlyToTrue_TrueResult(FileSystemLinkType linkType)
         {
+            if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
+                return;
+
             var link = GetFileSystemStructureLink(linkType, true);
             Assert.False(link.IsReadOnly);
-            link.UpdateMetadata(new FileSystemLinkMetadata { IsReadOnly = true });
 
+            link.UpdateMetadata(new FileSystemLinkMetadata { IsReadOnly = true });
             Assert.True(link.IsReadOnly);
         }
 
@@ -496,10 +532,20 @@ namespace TagBites.IO.Tests
         public void UpdateMetadata_IsReadOnlyToFalse_FalseResult(FileSystemLinkType linkType)
         {
             var link = GetFileSystemStructureLink(linkType, true);
-            link.UpdateMetadata(new FileSystemLinkMetadata { IsReadOnly = true });
-            link.UpdateMetadata(new FileSystemLinkMetadata { IsReadOnly = false });
+            var metadata1 = new FileSystemLinkMetadata { IsReadOnly = true };
+            var metadata2 = new FileSystemLinkMetadata { IsReadOnly = false };
 
-            Assert.False(link.IsReadOnly);
+            if (link.FileSystem.SupportsIsHiddenMetadata)
+            {
+                link.UpdateMetadata(metadata1);
+                link.UpdateMetadata(metadata2);
+                Assert.False(link.IsReadOnly);
+            }
+            else
+            {
+                Assert.ThrowsAny<NotSupportedException>(() => link.UpdateMetadata(metadata1));
+                Assert.ThrowsAny<NotSupportedException>(() => link.UpdateMetadata(metadata2));
+            }
         }
 
         [Theory]
@@ -527,9 +573,14 @@ namespace TagBites.IO.Tests
         {
             var link = GetFileSystemStructureLink(linkType, true);
             Assert.False(link.IsHidden);
-            await link.UpdateMetadataAsync(new FileSystemLinkMetadata { IsHidden = true });
 
-            Assert.True(link.IsHidden);
+            if (DefaultFileSystem.SupportsIsHiddenMetadata)
+            {
+                await link.UpdateMetadataAsync(new FileSystemLinkMetadata { IsHidden = true });
+                Assert.True(link.IsHidden);
+            }
+            else
+                await Assert.ThrowsAsync<NotSupportedException>(() => link.UpdateMetadataAsync(new FileSystemLinkMetadata { IsHidden = true }));
         }
 
         [Theory]
@@ -539,8 +590,12 @@ namespace TagBites.IO.Tests
         public async Task UpdateMetadataAsync_IsHiddenToFalse_FalseResult(FileSystemLinkType linkType)
         {
             var link = GetFileSystemStructureLink(linkType, true);
-            await link.UpdateMetadataAsync(new FileSystemLinkMetadata { IsHidden = true });
-            await link.UpdateMetadataAsync(new FileSystemLinkMetadata { IsHidden = false });
+
+            if (DefaultFileSystem.SupportsIsHiddenMetadata)
+            {
+                await link.UpdateMetadataAsync(new FileSystemLinkMetadata { IsHidden = true });
+                await link.UpdateMetadataAsync(new FileSystemLinkMetadata { IsHidden = false });
+            }
 
             Assert.False(link.IsHidden);
         }
@@ -553,9 +608,12 @@ namespace TagBites.IO.Tests
         {
             var link = GetFileSystemStructureLink(linkType, true);
             Assert.False(link.IsReadOnly);
-            await link.UpdateMetadataAsync(new FileSystemLinkMetadata { IsReadOnly = true });
 
-            Assert.True(link.IsReadOnly);
+            if (DefaultFileSystem.SupportsIsReadOnlyMetadata)
+            {
+                await link.UpdateMetadataAsync(new FileSystemLinkMetadata { IsReadOnly = true });
+                Assert.True(link.IsReadOnly);
+            }
         }
 
         [Theory]
@@ -565,10 +623,19 @@ namespace TagBites.IO.Tests
         public async Task UpdateMetadataAsync_IsReadOnlyToFalse_FalseResult(FileSystemLinkType linkType)
         {
             var link = GetFileSystemStructureLink(linkType, true);
-            await link.UpdateMetadataAsync(new FileSystemLinkMetadata { IsReadOnly = true });
-            await link.UpdateMetadataAsync(new FileSystemLinkMetadata { IsReadOnly = false });
-
-            Assert.False(link.IsReadOnly);
+            var metadata1 = new FileSystemLinkMetadata { IsReadOnly = true };
+            var metadata2 = new FileSystemLinkMetadata { IsReadOnly = false };
+            if (link.FileSystem.SupportsIsReadOnlyMetadata)
+            {
+                await link.UpdateMetadataAsync(metadata1);
+                await link.UpdateMetadataAsync(metadata2);
+                Assert.False(link.IsReadOnly);
+            }
+            else
+            {
+                Assert.ThrowsAny<NotSupportedException>(() => link.UpdateMetadata(metadata1));
+                Assert.ThrowsAny<NotSupportedException>(() => link.UpdateMetadata(metadata2));
+            }
         }
 
         [Theory]
@@ -588,16 +655,17 @@ namespace TagBites.IO.Tests
 
         #region CreateWatcher
 
-        [Theory]
-        [InlineData(FileSystemLinkType.Directory)]
-        [InlineData(FileSystemLinkType.File)]
-        [Trait("Category", nameof(FileSystemStructureLink.UpdateMetadata))]
-        public void CreateWatcher_NotExists_CorrectResult(FileSystemLinkType linkType)
-        {
-            var link = GetFileSystemStructureLink(linkType);
+        // TODO verification test
+        //[Theory]
+        //[InlineData(FileSystemLinkType.Directory)]
+        //[InlineData(FileSystemLinkType.File)]
+        //[Trait("Category", nameof(FileSystemStructureLink.UpdateMetadata))]
+        //public void CreateWatcher_NotExists_CorrectResult(FileSystemLinkType linkType)
+        //{
+        //    var link = GetFileSystemStructureLink(linkType);
 
-            Assert.ThrowsAny<Exception>(() => link.CreateWatcher());
-        }
+        //    Assert.ThrowsAny<Exception>(() => link.CreateWatcher());
+        //}
 
         [Theory]
         [InlineData(FileSystemLinkType.Directory)]
@@ -639,7 +707,7 @@ namespace TagBites.IO.Tests
         {
             var link = GetFileSystemStructureLink(linkType, true);
 
-            if(!DefaultFileSystem.SupportsFileSystemPermissions)
+            if (!DefaultFileSystem.SupportsFileSystemPermissions)
                 Assert.Throws<IOException>(() => link.DemandReadAccess());
         }
 
@@ -654,9 +722,11 @@ namespace TagBites.IO.Tests
         public void DemandWriteAccess_IsReadonly_ThrowsException(FileSystemLinkType linkType)
         {
             var link = GetFileSystemStructureLink(linkType, true);
-            link.UpdateMetadata(new FileSystemLinkMetadata { IsReadOnly = true });
-
-            Assert.Throws<IOException>(() => link.DemandWriteAccess());
+            if (link.FileSystem.SupportsIsReadOnlyMetadata)
+            {
+                link.UpdateMetadata(new FileSystemLinkMetadata { IsReadOnly = true });
+                Assert.Throws<IOException>(() => link.DemandWriteAccess());
+            }
         }
 
         [Theory]
@@ -730,7 +800,7 @@ namespace TagBites.IO.Tests
         [Trait("Category", nameof(FileSystemStructureLink.GetRelativeNameTo))]
         public void GetRelativeNameTo_Parent_CorrectResult(FileSystemLinkType linkType)
         {
-            var (link,  child) = GetParentChildPair(linkType);
+            var (link, child) = GetParentChildPair(linkType);
             var result = child.GetRelativeNameTo(link);
 
             Assert.Equal(child.Name, result);
