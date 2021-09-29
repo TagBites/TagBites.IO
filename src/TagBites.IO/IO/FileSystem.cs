@@ -147,7 +147,7 @@ namespace TagBites.IO
         /// <summary>
         /// Gets whether file system supports hidden metadata. 
         /// </summary>
-        public bool SupportsHiddenMetadata { get; } = true;
+        public bool SupportsIsHiddenMetadata { get; } = true;
         /// <summary>
         /// Gets whether file system supports readonly metadata. 
         /// </summary>
@@ -179,9 +179,9 @@ namespace TagBites.IO
             // Metadata
             if (operations is IFileSystemOperationsMetadataSupport metadataOperations)
             {
-                SupportsHiddenMetadata = metadataOperations.IsHiddenSupport;
-                SupportsIsReadOnlyMetadata = metadataOperations.IsReadOnly;
-                SupportsLastWriteTimeMetadata = metadataOperations.LastWriteTime;
+                SupportsIsHiddenMetadata = metadataOperations.SupportsIsHiddenMetadata;
+                SupportsIsReadOnlyMetadata = metadataOperations.SupportsIsReadOnlyMetadata;
+                SupportsLastWriteTimeMetadata = metadataOperations.SupportsLastWriteTimeMetadata;
             }
 
             StartEvaluation();
@@ -209,9 +209,9 @@ namespace TagBites.IO
             // Metadata
             if (operations is IFileSystemOperationsMetadataSupport metadataOperations)
             {
-                SupportsHiddenMetadata = metadataOperations.IsHiddenSupport;
-                SupportsIsReadOnlyMetadata = metadataOperations.IsReadOnly;
-                SupportsLastWriteTimeMetadata = metadataOperations.LastWriteTime;
+                SupportsIsHiddenMetadata = metadataOperations.SupportsIsHiddenMetadata;
+                SupportsIsReadOnlyMetadata = metadataOperations.SupportsIsReadOnlyMetadata;
+                SupportsLastWriteTimeMetadata = metadataOperations.SupportsLastWriteTimeMetadata;
             }
 
             StartEvaluation();
@@ -329,6 +329,9 @@ namespace TagBites.IO
         }
         internal void WriteFileInternal(FileLink fileLink, Stream stream)
         {
+            if (stream == null)
+                throw new ArgumentNullException(nameof(stream));
+
             if (!fileLink.Exists)
             {
                 if (fileLink.ExistsAsDifferentResource)
@@ -377,6 +380,9 @@ namespace TagBites.IO
         }
         internal async Task WriteFileAsyncInternal(FileLink fileLink, Stream stream)
         {
+            if (stream == null)
+                throw new ArgumentNullException(nameof(stream));
+
             if (!fileLink.Exists)
             {
                 if (fileLink.ExistsAsDifferentResource)
@@ -940,7 +946,7 @@ namespace TagBites.IO
             if (metadata.IsReadOnly.HasValue && !SupportsIsReadOnlyMetadata)
                 throw new NotSupportedException($"Updating field {nameof(metadata.IsReadOnly)} is not supported");
 
-            if (metadata.IsHidden.HasValue && !SupportsHiddenMetadata)
+            if (metadata.IsHidden.HasValue && !SupportsIsHiddenMetadata)
                 throw new NotSupportedException($"Updating field {nameof(metadata.IsHidden)} is not supported");
 
             if (metadata.LastWriteTime.HasValue && !SupportsLastWriteTimeMetadata)
@@ -965,7 +971,7 @@ namespace TagBites.IO
             if (metadata.IsReadOnly.HasValue && !SupportsIsReadOnlyMetadata)
                 throw new NotSupportedException($"Updating field {nameof(metadata.IsReadOnly)} is not supported");
 
-            if (metadata.IsHidden.HasValue && !SupportsHiddenMetadata)
+            if (metadata.IsHidden.HasValue && !SupportsIsHiddenMetadata)
                 throw new NotSupportedException($"Updating field {nameof(metadata.IsHidden)} is not supported");
 
             if (metadata.LastWriteTime.HasValue && !SupportsLastWriteTimeMetadata)
