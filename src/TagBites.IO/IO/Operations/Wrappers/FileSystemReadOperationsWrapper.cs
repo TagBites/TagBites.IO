@@ -4,7 +4,7 @@ using System.IO;
 
 namespace TagBites.IO.Operations
 {
-    internal class FileSystemReadOperationsWrapper : IFileSystemOperations, IFileSystemPermissionsOperations, IDisposable
+    internal class FileSystemReadOperationsWrapper : IFileSystemOperations
     {
         private IFileSystemReadOperations Proxy { get; }
 
@@ -68,10 +68,5 @@ namespace TagBites.IO.Operations
 
             throw new NotSupportedException();
         }
-
-        public bool HasReadAccess(FileSystemStructureLink link) => (Proxy as IFileSystemPermissionsOperations)?.HasReadAccess(link) ?? true;
-        public bool HasWriteAccess(FileSystemStructureLink link) => (Proxy as IFileSystemPermissionsOperations)?.HasWriteAccess(link) ?? true;
-
-        public void Dispose() => (Proxy as IDisposable)?.Dispose();
     }
 }

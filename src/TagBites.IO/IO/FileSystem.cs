@@ -130,19 +130,22 @@ namespace TagBites.IO
         /// </summary>
         public event EventHandler<FileSystemLinkChangeEventArgs> Deleted;
 
+        private object RealOperations { get; }
         private IFileSystemOperations Operations { get; }
         private IFileSystemAsyncOperations OperationsAsync { get; }
         private IFileSystemHistoryOperations HistoryOperations { get; }
         private IFileSystemHistoryAsyncOperations HistoryOperationsAsync { get; }
+        private IFileSystemWatchOperations WatchOperations { get; }
+        private IFileSystemPermissionsOperations PermissionsOperations { get; }
 
         /// <summary>
         /// Gets whether file system supports permissions. 
         /// </summary>
-        public bool SupportsFileSystemPermissions => Operations is IFileSystemPermissionsOperations;
+        public bool SupportsFileSystemPermissions => PermissionsOperations != null;
         /// <summary>
         /// Gets whether file system supports watch operations.
         /// </summary>
-        public bool SupportsFileSystemWatch => Operations is IFileSystemWatchOperations;
+        public bool SupportsFileSystemWatch => WatchOperations != null;
 
         /// <summary>
         /// Gets whether file system supports hidden metadata. 
@@ -163,20 +166,20 @@ namespace TagBites.IO
         /// <param name="operations">The read operations for file system.</param>
         public FileSystem(IFileSystemReadOperations operations)
         {
-            if (operations == null)
-                throw new ArgumentNullException(nameof(operations));
-
+            RealOperations = operations ?? throw new ArgumentNullException(nameof(operations));
             Operations = new FileSystemReadOperationsWrapper(operations);
+            // ReSharper disable once SuspiciousTypeConversion.Global
             OperationsAsync = operations as IFileSystemAsyncOperations ?? new FileSystemAsyncOperationsWrapper(Operations);
+            WatchOperations = operations as IFileSystemWatchOperations;
+            PermissionsOperations = operations as IFileSystemPermissionsOperations;
 
             // ReSharper disable once SuspiciousTypeConversion.Global
-            if (operations is IFileSystemHistoryOperations historyOperations)
-            {
-                HistoryOperations = historyOperations;
-                // ReSharper disable once SuspiciousTypeConversion.Global
-                HistoryOperationsAsync = historyOperations as IFileSystemHistoryAsyncOperations ?? new FileSystemHistoryAsyncOperationsWrapper(historyOperations);
-            }
+            HistoryOperations = operations as IFileSystemHistoryOperations;
+            // ReSharper disable once SuspiciousTypeConversion.Global
+            HistoryOperationsAsync = operations as IFileSystemHistoryAsyncOperations ?? (HistoryOperations != null ? new FileSystemHistoryAsyncOperationsWrapper(HistoryOperations) : null);
+
             // Metadata
+            // ReSharper disable once SuspiciousTypeConversion.Global
             if (operations is IFileSystemOperationsMetadataSupport metadataOperations)
             {
                 SupportsIsHiddenMetadata = metadataOperations.SupportsIsHiddenMetadata;
@@ -192,21 +195,21 @@ namespace TagBites.IO
         /// <param name="operations">The operations for file system.</param>
         public FileSystem(IFileSystemAsyncReadOperations operations)
         {
-            if (operations == null)
-                throw new ArgumentNullException(nameof(operations));
-
+            RealOperations = operations ?? throw new ArgumentNullException(nameof(operations));
             Operations = new FileSystemAsyncReadOperationsWrapper(operations);
             OperationsAsync = operations as IFileSystemAsyncOperations ?? new FileSystemAsyncOperationsWrapper(Operations);
+            // ReSharper disable once SuspiciousTypeConversion.Global
+            WatchOperations = operations as IFileSystemWatchOperations;
+            // ReSharper disable once SuspiciousTypeConversion.Global
+            PermissionsOperations = operations as IFileSystemPermissionsOperations;
 
             // ReSharper disable once SuspiciousTypeConversion.Global
-            if (operations is IFileSystemHistoryOperations historyOperations)
-            {
-                HistoryOperations = historyOperations;
-                // ReSharper disable once SuspiciousTypeConversion.Global
-                HistoryOperationsAsync = historyOperations as IFileSystemHistoryAsyncOperations ?? new FileSystemHistoryAsyncOperationsWrapper(historyOperations);
-            }
+            HistoryOperations = operations as IFileSystemHistoryOperations;
+            // ReSharper disable once SuspiciousTypeConversion.Global
+            HistoryOperationsAsync = operations as IFileSystemHistoryAsyncOperations ?? (HistoryOperations != null ? new FileSystemHistoryAsyncOperationsWrapper(HistoryOperations) : null);
 
             // Metadata
+            // ReSharper disable once SuspiciousTypeConversion.Global
             if (operations is IFileSystemOperationsMetadataSupport metadataOperations)
             {
                 SupportsIsHiddenMetadata = metadataOperations.SupportsIsHiddenMetadata;
@@ -351,17 +354,17 @@ namespace TagBites.IO
             (exists ? Changing : Creating)?.Invoke(this, e);
             {
                 // Evaluation
-                if (GetEvaluationFile(out var fileName, out var content))
-                    try
-                    {
-                        var evaluationFile = fileLink.Parent?.GetFile(fileName);
-                        if (evaluationFile?.Exists == false)
-                            evaluationFile.WriteAllText(content);
-                    }
-                    catch
-                    {
-                        // Ignored
-                    }
+                //if (GetEvaluationFile(out var fileName, out var content))
+                //    try
+                //    {
+                //        var evaluationFile = fileLink.Parent?.GetFile(fileName);
+                //        if (evaluationFile?.Exists == false)
+                //            evaluationFile.WriteAllText(content);
+                //    }
+                //    catch
+                //    {
+                //        // Ignored
+                //    }
 
                 // Write
                 try
@@ -1052,7 +1055,7 @@ namespace TagBites.IO
             if (!link.Exists)
                 return false;
 
-            return !(Operations is IFileSystemPermissionsOperations p) || p.HasReadAccess(link);
+            return !(PermissionsOperations is { } p) || p.HasReadAccess(link);
         }
         internal void DemandReadRightsInternal(FileSystemStructureLink link)
         {
@@ -1062,7 +1065,7 @@ namespace TagBites.IO
                 else
                     throw new DirectoryNotFoundException($"Directory not found ('{link.FullName}').");
 
-            if (Operations is IFileSystemPermissionsOperations p && !p.HasReadAccess(link))
+            if (PermissionsOperations is { } p && !p.HasReadAccess(link))
                 throw new IOException($"No read access ('{link.FullName}').");
         }
         internal bool HasWriteRightsInternal(FileSystemStructureLink link)
@@ -1073,7 +1076,7 @@ namespace TagBites.IO
             if (link.IsReadOnly)
                 return false;
 
-            return !(Operations is IFileSystemPermissionsOperations p) || p.HasWriteAccess(link);
+            return !(PermissionsOperations is { } p) || p.HasWriteAccess(link);
         }
         internal void DemandWriteRightsInternal(FileSystemStructureLink link)
         {
@@ -1086,7 +1089,7 @@ namespace TagBites.IO
             if (link.IsReadOnly)
                 throw new IOException($"Is read only ('{link.FullName}').");
 
-            if (Operations is IFileSystemPermissionsOperations p && !p.HasWriteAccess(link))
+            if (PermissionsOperations is { } p && !p.HasWriteAccess(link))
                 throw new IOException($"No write access ('{link.FullName}').");
         }
 
@@ -1116,7 +1119,7 @@ namespace TagBites.IO
         }
 
         /// <inheritdoc />
-        public void Dispose() => (Operations as IDisposable)?.Dispose();
+        public void Dispose() => (RealOperations as IDisposable)?.Dispose();
 
         internal static Task<FileSystemStructureLink> TransferToAsync(IFileSystemLink source, DirectoryLink destination, TransferOptions options)
         {
@@ -1378,17 +1381,15 @@ namespace TagBites.IO
 
         internal IFileSystemLinkWatcher CreateFileWatcherInternal(FileLink fileLink)
         {
-            if (!(Operations is IFileSystemWatchOperations w))
-                return new LocalWatcher(fileLink);
-
-            return w.CreateFileWatcher(fileLink, () => new LocalWatcher(fileLink));
+            return WatchOperations != null
+                ? WatchOperations.CreateFileWatcher(fileLink, () => new LocalWatcher(fileLink))
+                : new LocalWatcher(fileLink);
         }
         internal IFileSystemLinkWatcher CreateDirectoryWatcherInternal(DirectoryLink directoryLink, bool recursive)
         {
-            if (!(Operations is IFileSystemWatchOperations w))
-                return new LocalWatcher(directoryLink, recursive);
-
-            return w.CreateDirectoryWatcher(directoryLink, recursive, () => new LocalWatcher(directoryLink, recursive));
+            return WatchOperations != null
+                ? WatchOperations.CreateDirectoryWatcher(directoryLink, recursive, () => new LocalWatcher(directoryLink, recursive))
+                : new LocalWatcher(directoryLink, recursive);
         }
 
         private static DirectoryLink GetDirectoryWithNextUniqueName(DirectoryLink file)
@@ -1431,28 +1432,28 @@ namespace TagBites.IO
 
         #region Evaluation
 
-        private static long s_startEvaluationTime;
-        private long m_nextEvaluationTime;
+        //private static long s_startEvaluationTime;
+        //private long m_nextEvaluationTime;
 
 
-        private bool GetEvaluationFile(out string fileName, out string content)
-        {
-            if (m_nextEvaluationTime > 0)
-            {
-                var now = DateTime.UtcNow.Ticks;
-                if (m_nextEvaluationTime < now)
-                {
-                    m_nextEvaluationTime = now + TimeSpan.TicksPerSecond * 10;
-                    fileName = "TagBites.IO - README.txt";
-                    content = "This is evaluation version. Please purchase a license. Link: https://www.tagbites.com/io/pricing";
-                    return true;
-                }
-            }
+        //private bool GetEvaluationFile(out string fileName, out string content)
+        //{
+        //    if (m_nextEvaluationTime > 0)
+        //    {
+        //        var now = DateTime.UtcNow.Ticks;
+        //        if (m_nextEvaluationTime < now)
+        //        {
+        //            m_nextEvaluationTime = now + TimeSpan.TicksPerSecond * 10;
+        //            fileName = "TagBites.IO - README.txt";
+        //            content = "This is evaluation version. Please purchase a license. Link: https://www.tagbites.com/io/pricing";
+        //            return true;
+        //        }
+        //    }
 
-            fileName = null;
-            content = null;
-            return false;
-        }
+        //    fileName = null;
+        //    content = null;
+        //    return false;
+        //}
         internal void StartEvaluation()
         {
             // Ignore license check for now
