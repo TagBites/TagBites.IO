@@ -14,6 +14,72 @@ namespace TagBites.IO
     public static class FileSystemExtensions
     {
         /// <summary>
+        /// Opens a file, reads all bytes in the file into a byte[], and then closes the file.
+        /// </summary>
+        /// <param name="source">The link to the file/file version.</param>
+        /// <returns>A <see cref="string"/> containing all bytes in the file.</returns>
+        public static byte[] ReadAllBytes(this IFileResourceLink source)
+        {
+            if (source == null)
+                throw new ArgumentNullException(nameof(source));
+
+            if (source.Length == 0)
+                return Array.Empty<byte>();
+
+            using var stream = source.Read();
+
+            var length = stream.Length;
+            if (length > int.MaxValue)
+                throw new IOException("To large file.");
+
+            var offset = 0;
+            var count = (int)length;
+            var buffer = new byte[count];
+
+            for (int num; count > 0; count -= num)
+            {
+                num = stream.Read(buffer, offset, count);
+                if (num == 0)
+                    throw new IOException("End of file.");
+                offset += num;
+            }
+
+            return buffer;
+        }
+        /// <summary>
+        /// Asynchronously opens a file, reads all bytes in the file into a byte[], and then closes the file.
+        /// </summary>
+        /// <param name="source">The link to the file/file version.</param>
+        /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains s <see cref="byte[]"/> containing all bytes in the file.</returns>
+        public static async Task<byte[]> ReadAllBytesAsync(this IFileResourceLink source)
+        {
+            if (source == null)
+                throw new ArgumentNullException(nameof(source));
+
+            if (source.Length == 0)
+                return Array.Empty<byte>();
+
+            using var stream = await source.ReadAsync().ConfigureAwait(false);
+            var length = stream.Length;
+            if (length > int.MaxValue)
+                throw new IOException("To large file.");
+
+            var offset = 0;
+            var count = (int)length;
+            var buffer = new byte[count];
+
+            for (int num; count > 0; count -= num)
+            {
+                num = await stream.ReadAsync(buffer, offset, count).ConfigureAwait(false);
+                if (num == 0)
+                    throw new IOException("End of file.");
+                offset += num;
+            }
+
+            return buffer;
+        }
+
+        /// <summary>
         /// Opens a text file, reads all the text in the file into a string, and then closes the file.
         /// </summary>
         /// <param name="source">The link to the file/file version.</param>
