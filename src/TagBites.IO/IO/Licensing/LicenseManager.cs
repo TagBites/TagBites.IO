@@ -8,7 +8,7 @@ namespace TagBites.IO.Licensing
     static class LicenseManager
     {
         private static bool? s_hasLicense;
-        private static readonly object s_synchRoot = new object();
+        private static readonly object s_synchRoot = new();
 
         public static bool HasLicense
         {
@@ -28,7 +28,7 @@ namespace TagBites.IO.Licensing
         {
             var assembly = Assembly.GetExecutingAssembly();
             var directory = Path.GetDirectoryName(assembly.Location);
-            var licenseFile = Path.Combine(directory, assembly.GetName().Name + "-License.xml");
+            var licenseFile = Path.Combine(directory!, assembly.GetName().Name + "-License.xml");
 
             if (!File.Exists(licenseFile))
                 return false;

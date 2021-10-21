@@ -10,7 +10,7 @@ namespace TagBites.IO
         /// <summary>
         /// Represents the empty file hash. This field is read-only.
         /// </summary>
-        public static readonly FileHash Empty = new FileHash();
+        public static readonly FileHash Empty = new();
 
         /// <summary>
         /// Determines whether the current file hash is empty.

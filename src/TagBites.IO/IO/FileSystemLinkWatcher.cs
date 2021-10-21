@@ -170,7 +170,7 @@ namespace TagBites.IO
             {
                 var isDirectory = correctPath.EndsWith("/") || string.IsNullOrEmpty(PathHelper.GetExtension(correctPath));
                 link = isDirectory
-                    ? (FileSystemStructureLink)FileSystem.GetDirectory(correctPath)
+                    ? FileSystem.GetDirectory(correctPath)
                     : FileSystem.GetFile(correctPath);
             }
 

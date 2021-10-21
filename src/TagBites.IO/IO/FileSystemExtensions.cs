@@ -163,12 +163,12 @@ namespace TagBites.IO
             if (parent != null)
             {
                 return source.Type == FileSystemLinkType.File
-                    ? (FileSystemStructureLink)parent.GetFile(newName)
+                    ? parent.GetFile(newName)
                     : parent.GetDirectory(newName);
             }
 
             return source.Type == FileSystemLinkType.File
-                ? (FileSystemStructureLink)source.FileSystem.GetFile(newName)
+                ? source.FileSystem.GetFile(newName)
                 : source.FileSystem.GetDirectory(newName);
         }
 

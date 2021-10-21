@@ -120,7 +120,7 @@ namespace TagBites.IO.Operations
         private static FileSystemInfo ToLocalInfo(FileSystemStructureLink link)
         {
             return link is FileLink f
-                ? (FileSystemInfo)ToLocalInfo(f)
+                ? ToLocalInfo(f)
                 : ToLocalInfo((DirectoryLink)link);
         }
         private static FileInfo ToLocalInfo(FileLink link) => (link.Info as LocalFileInfo)?.Info;
@@ -136,8 +136,8 @@ namespace TagBites.IO.Operations
             public bool Exists => Info.Exists;
             public bool IsDirectory => false;
 
-            public DateTime? CreationTime => Info.Exists ? (DateTime?)Info.CreationTime : null;
-            public DateTime? LastWriteTime => Info.Exists ? (DateTime?)Info.LastWriteTime : null;
+            public DateTime? CreationTime => Info.Exists ? Info.CreationTime : null;
+            public DateTime? LastWriteTime => Info.Exists ? Info.LastWriteTime : null;
             public bool IsHidden => (Info.Attributes & FileAttributes.Hidden) != 0;
             public bool IsReadOnly => (Info.Attributes & FileAttributes.ReadOnly) != 0;
 
@@ -175,8 +175,8 @@ namespace TagBites.IO.Operations
             public bool Exists => Info.Exists;
             public bool IsDirectory => true;
 
-            public DateTime? CreationTime => Info.Exists ? (DateTime?)Info.CreationTime : null;
-            public DateTime? LastWriteTime => Info.Exists ? (DateTime?)Info.LastWriteTime : null;
+            public DateTime? CreationTime => Info.Exists ? Info.CreationTime : null;
+            public DateTime? LastWriteTime => Info.Exists ? Info.LastWriteTime : null;
             public bool IsHidden => (Info.Attributes & FileAttributes.Hidden) != 0;
             public bool IsReadOnly => (Info.Attributes & FileAttributes.ReadOnly) != 0;
 
@@ -189,7 +189,7 @@ namespace TagBites.IO.Operations
         private class LocalWatcher : FileSystemLinkWatcher
         {
             private FileSystemWatcher Watcher { get; set; }
-            private readonly HashSet<string> m_pending = new HashSet<string>();
+            private readonly HashSet<string> m_pending = new();
 
             public LocalWatcher(IFileSystemLink link, bool recursive = false)
                 : base(link, recursive)

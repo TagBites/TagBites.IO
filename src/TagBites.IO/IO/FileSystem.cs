@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using TagBites.IO.Licensing;
 using TagBites.IO.Operations;
 using TagBites.Utils;
 
@@ -95,7 +96,7 @@ namespace TagBites.IO
         /// Gets the local file system.
         /// </summary>
         /// <returns>A <see cref="FileSystem"/> object representing the local file system.</returns>
-        public static FileSystem Local { get; } = new FileSystem(new LocalFileSystemOperations());
+        public static FileSystem Local { get; } = new(new LocalFileSystemOperations());
 
         /// <summary>
         /// Occurs when a file/directory is creating.
@@ -203,7 +204,7 @@ namespace TagBites.IO
                 SupportsLastWriteTimeMetadata = metadataOperations.SupportsLastWriteTimeMetadata;
             }
 
-            StartEvaluation();
+            //StartEvaluation();
         }
 
 
@@ -725,6 +726,7 @@ namespace TagBites.IO
 
             return items;
         }
+        // ReSharper disable once ParameterOnlyUsedForPreconditionCheck.Local
         private FileSystemStructureLink GetLinkCore<TR>(DirectoryLink directoryLink, IFileSystemStructureLinkInfo info, bool recursive) where TR : FileSystemStructureLink
         {
             FileSystemStructureLink item;
@@ -1124,7 +1126,11 @@ namespace TagBites.IO
         }
 
         /// <inheritdoc />
-        public void Dispose() => (Operations as IDisposable)?.Dispose();
+        public void Dispose()
+        {
+            // ReSharper disable once SuspiciousTypeConversion.Global
+            (Operations as IDisposable)?.Dispose();
+        }
 
         internal static Task<FileSystemStructureLink> TransferToAsync(IFileSystemLink source, DirectoryLink destination, TransferOptions options)
         {
@@ -1378,7 +1384,7 @@ namespace TagBites.IO
                     using var dc = source.Read();
                     destination.Write(dc);
 
-                    if (mode == FileSystemLinkTransferMode.Synch || mode == FileSystemLinkTransferMode.FullSynch)
+                    if (mode == FileSystemLinkTransferMode.Synch /*|| mode == FileSystemLinkTransferMode.FullSynch*/)
                         destination.UpdateMetadata(new FileSystemLinkMetadata() { LastWriteTime = source.ModifyTime });
                 }
             }
@@ -1449,6 +1455,19 @@ namespace TagBites.IO
         //private long m_nextEvaluationTime;
 
 
+        // ReSharper disable once UnusedMember.Local
+        private void StartEvaluation()
+        {
+            if (!LicenseManager.HasLicense)
+            {
+                //var now = DateTime.UtcNow.Ticks;
+
+                //if (s_startEvaluationTime == 0)
+                //    s_startEvaluationTime = now + TimeSpan.TicksPerMinute * 5;
+
+                //m_nextEvaluationTime = Math.Max(s_startEvaluationTime, now) + TimeSpan.TicksPerSecond * 10;
+            }
+        }
         //private bool GetEvaluationFile(out string fileName, out string content)
         //{
         //    if (m_nextEvaluationTime > 0)
@@ -1467,21 +1486,6 @@ namespace TagBites.IO
         //    content = null;
         //    return false;
         //}
-        internal void StartEvaluation()
-        {
-            // Ignore license check for now
-            return;
-
-            //if (LicenseManager.HasLicense)
-            //    return;
-
-            //var now = DateTime.UtcNow.Ticks;
-
-            //if (s_startEvaluationTime == 0)
-            //    s_startEvaluationTime = now + TimeSpan.TicksPerMinute * 5;
-
-            //m_nextEvaluationTime = Math.Max(s_startEvaluationTime, now) + TimeSpan.TicksPerSecond * 10;
-        }
 
         #endregion
 

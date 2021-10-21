@@ -10,14 +10,14 @@ namespace TagBites.IO
     /// </summary>
     public class FileSystemLinkSynchronizer : IDisposable
     {
-        private readonly object RootLocker = new object();
-        private readonly object SynchLocker = new object();
-        private readonly List<Item> m_items = new List<Item>();
-        private readonly List<LinkWatcher> m_watchers = new List<LinkWatcher>();
+        private readonly object RootLocker = new();
+        private readonly object SynchLocker = new();
+        private readonly List<Item> m_items = new();
+        private readonly List<LinkWatcher> m_watchers = new();
         private bool _enabled;
         private bool m_synchronized;
         private Task m_synchTask;
-        private readonly LinkedList<PendingSynch> m_pendingSynch = new LinkedList<PendingSynch>();
+        private readonly LinkedList<PendingSynch> m_pendingSynch = new();
 
         /// <summary>
         /// Gets or sets a value indicating whether the synchronizer is enabled.
@@ -46,7 +46,7 @@ namespace TagBites.IO
         /// Gets nullable boolean a value indicating whether the files and directories are synchronized.
         /// </summary>
         /// <returns><see langword="true" /> if the files and directories are synchronized; otherwise, <see langword="false" />. If no value is set, returns a null reference.</returns>
-        public bool? Synchronized => Enabled ? m_synchronized : (bool?)null;
+        public bool? Synchronized => Enabled ? m_synchronized : null;
 
         /// <summary>
         /// 
@@ -262,7 +262,7 @@ namespace TagBites.IO
                 });
             }
         }
-        
+
         /// <summary>
         /// Waits for synchronization.
         /// </summary>
@@ -274,7 +274,7 @@ namespace TagBites.IO
         public void WaitForSync(TimeSpan timeout)
         {
             var totalMilliseconds = (long)timeout.TotalMilliseconds;
-            if (totalMilliseconds < -1L || totalMilliseconds > (long)int.MaxValue)
+            if (totalMilliseconds < -1L || totalMilliseconds > int.MaxValue)
                 throw new ArgumentOutOfRangeException(nameof(timeout));
 
             WaitForSync((int)totalMilliseconds);
@@ -334,7 +334,7 @@ namespace TagBites.IO
                     m_pendingSynch.AddLast(item);
 
                 if (m_pendingSynch.Count > 0 || m_synchTask == null)
-                    m_synchTask = Task.Run((Action)SynchThread);
+                    m_synchTask = Task.Run(SynchThread);
 
                 return m_synchTask ?? Task.FromResult<object>(null);
             }
@@ -454,7 +454,7 @@ namespace TagBites.IO
         private class LinkWatcher
         {
             public IFileSystemLinkWatcher Watcher;
-            public List<Item> Related = new List<Item>();
+            public List<Item> Related = new();
         }
         private class PendingSynch
         {
