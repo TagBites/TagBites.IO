@@ -70,6 +70,18 @@ namespace TagBites.IO
         /// </summary>
         /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a read-only <see cref="Stream"/> on the specified file.</returns>
         public Task<Stream> ReadAsync() => FileSystem.ReadFileAsyncInternal(this);
+
+        /// <summary>
+        /// Creates the file.
+        /// </summary>
+        /// <param name="stream">The stream to which the contents of the current file will be written.</param>
+        public void CreateNew(Stream stream) => FileSystem.CreateNewFileInternal(this, stream);
+        /// <summary>
+        /// Asynchronously creates the file.
+        /// </summary>
+        /// <param name="stream">The stream to which the contents of the current file will be written.</param>
+        /// <returns>The task object representing the asynchronous operation.</returns>
+        public Task CreateNewAsync(Stream stream) => FileSystem.CreateNewFileAsyncInternal(this, stream);
         /// <summary>
         /// Creates or overwrites the file.
         /// </summary>

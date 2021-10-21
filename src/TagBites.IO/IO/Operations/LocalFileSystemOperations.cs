@@ -27,7 +27,7 @@ namespace TagBites.IO.Operations
         {
             return File.OpenRead(fileLink.FullName);
         }
-        public IFileLinkInfo CreateFile(FileLink file, Stream stream)
+        public IFileLinkInfo CreateNewFile(FileLink file, Stream stream)
         {
             using (var fileStream = File.Open(file.FullName, FileMode.CreateNew))
                 stream.CopyTo(fileStream);

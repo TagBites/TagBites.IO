@@ -317,6 +317,74 @@ namespace TagBites.IO
                 throw;
             }
         }
+
+        internal void CreateNewFileInternal(FileLink fileLink, Stream stream)
+        {
+            if (stream == null)
+                throw new ArgumentNullException(nameof(stream));
+
+            CheckWriteSupport();
+
+            if (fileLink.Exists)
+                throw new IOException("File with the same name already exists.");
+
+            var parent = fileLink.Parent;
+            if (parent?.Exists == false)
+                parent.Create();
+
+            parent?.DemandWriteAccess();
+            fileLink.DemandWriteAccess();
+
+            var e = new FileSystemLinkChangeEventArgs(fileLink, FileSystemLinkEventType.Create);
+            Creating?.Invoke(this, e);
+            {
+                // Write
+                try
+                {
+                    var info = WriteOperations.CreateNewFile(fileLink, stream);
+                    fileLink.Update(info);
+                }
+                catch
+                {
+                    fileLink.NeedRefresh();
+                    throw;
+                }
+            }
+            Created?.Invoke(this, e);
+        }
+        internal async Task CreateNewFileAsyncInternal(FileLink fileLink, Stream stream)
+        {
+            if (stream == null)
+                throw new ArgumentNullException(nameof(stream));
+
+            CheckWriteSupport();
+
+            if (fileLink.Exists)
+                throw new IOException("File with the same name already exists.");
+
+            var parent = fileLink.Parent;
+            if (parent?.Exists == false)
+                await parent.CreateAsync().ConfigureAwait(false);
+
+            parent?.DemandWriteAccess();
+            fileLink.DemandWriteAccess();
+
+            var e = new FileSystemLinkChangeEventArgs(fileLink, FileSystemLinkEventType.Create);
+            Creating?.Invoke(this, e);
+            {
+                try
+                {
+                    var info = await WriteOperationsAsync.CreateNewFileAsync(fileLink, stream).ConfigureAwait(false);
+                    fileLink.Update(info);
+                }
+                catch
+                {
+                    fileLink.NeedRefresh();
+                    throw;
+                }
+            }
+            Created?.Invoke(this, e);
+        }
         internal void WriteFileInternal(FileLink fileLink, Stream stream)
         {
             if (stream == null)

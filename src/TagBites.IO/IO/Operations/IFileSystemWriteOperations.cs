@@ -13,7 +13,7 @@ namespace TagBites.IO.Operations
         /// <param name="file">The handle for the file being written.</param>
         /// <param name="stream">The stream from which the contents is written to the file.</param>
         /// <returns>A <see cref="IFileLinkInfo"/> object representing information about the link to the created file.</returns>
-        IFileLinkInfo CreateFile(FileLink file, Stream stream);
+        IFileLinkInfo CreateNewFile(FileLink file, Stream stream);
         /// <summary>
         /// Creates or overwrites a file in the specified handle.
         /// </summary>
