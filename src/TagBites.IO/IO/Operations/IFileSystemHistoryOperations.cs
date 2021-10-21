@@ -18,6 +18,19 @@ namespace TagBites.IO.Operations
         IFileVersionLinkInfo GetFileVersionInfo(string fullName, DateTime modifyTime);
 
         /// <summary>
+        /// Determines whether a file version has access to read.
+        /// </summary>
+        /// <param name="link">The handle for the file version being checked.</param>
+        /// <returns><see langword="true" /> if the file version can be read; otherwise, <see langword="false" />.</returns>
+        bool HasReadAccess(FileVersionLink link);
+        /// <summary>
+        /// Determines whether a file version has access to written.
+        /// </summary>
+        /// <param name="link">he handle for the file version being checked.</param>
+        /// <returns><see langword="true" /> if the file version can be written; otherwise, <see langword="false" />.</returns>
+        bool HasWriteAccess(FileVersionLink link);
+
+        /// <summary>
         /// Reads the specified file version.
         /// </summary>
         /// <param name="file">The link to the file version to be opened for reading.</param>
@@ -42,18 +55,5 @@ namespace TagBites.IO.Operations
         /// <param name="since">A <see cref="DateTime"/> since which the file version are retrieving.</param>
         /// <returns>A collection of strongly typed <see cref="IFileVersionLinkInfo"/> objects representing the file versions since specified date time.</returns>
         IList<IFileVersionLinkInfo> GetFileVersions(FileLink file, DateTime? since);
-
-        /// <summary>
-        /// Determines whether a file version has access to read.
-        /// </summary>
-        /// <param name="link">The handle for the file version being checked.</param>
-        /// <returns><see langword="true" /> if the file version can be read; otherwise, <see langword="false" />.</returns>
-        bool HasReadAccess(FileVersionLink link);
-        /// <summary>
-        /// Determines whether a file version has access to written.
-        /// </summary>
-        /// <param name="link">he handle for the file version being checked.</param>
-        /// <returns><see langword="true" /> if the file version can be written; otherwise, <see langword="false" />.</returns>
-        bool HasWriteAccess(FileVersionLink link);
     }
 }

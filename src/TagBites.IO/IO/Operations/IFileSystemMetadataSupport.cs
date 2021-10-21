@@ -3,7 +3,7 @@
     /// <summary>
     /// Provides a information about supported metadata in <see cref="FileSystem"/>.
     /// </summary>
-    public interface IFileSystemOperationsMetadataSupport
+    public interface IFileSystemMetadataSupport
     {
         /// <summary>
         /// Gets whether file system supports hidden metadata. 

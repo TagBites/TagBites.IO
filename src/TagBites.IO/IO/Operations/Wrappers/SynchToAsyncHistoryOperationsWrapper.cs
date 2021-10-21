@@ -5,15 +5,19 @@ using System.Threading.Tasks;
 
 namespace TagBites.IO.Operations
 {
-    internal class FileSystemHistoryAsyncOperationsWrapper : IFileSystemHistoryAsyncOperations
+    internal class SynchToAsyncHistoryOperationsWrapper : IFileSystemAsyncHistoryOperations
     {
         private IFileSystemHistoryOperations Proxy { get; }
 
-        public FileSystemHistoryAsyncOperationsWrapper(IFileSystemHistoryOperations operations)
+        public SynchToAsyncHistoryOperationsWrapper(IFileSystemHistoryOperations operations)
         {
             Proxy = operations ?? throw new ArgumentNullException(nameof(operations));
         }
 
+
+        public IFileVersionLinkInfo GetFileVersionInfo(string fullName, DateTime modifyTime) => Proxy.GetFileVersionInfo(fullName, modifyTime);
+        public bool HasReadAccess(FileVersionLink link) => Proxy.HasReadAccess(link);
+        public bool HasWriteAccess(FileVersionLink link) => Proxy.HasWriteAccess(link);
 
         public Task<Stream> ReadFileVersionAsync(FileVersionLink file) => Task.Run(() => Proxy.ReadFileVersion(file));
         public Task<IFileVersionLinkInfo> CreateFileVersionAsync(FileVersionLink file, Stream stream) => Task.Run(() => Proxy.CreateFileVersion(file, stream));

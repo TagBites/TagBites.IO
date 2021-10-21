@@ -8,8 +8,29 @@ namespace TagBites.IO.Operations
     /// <summary>
     /// Provides a mechanism for file history asynchronous operations for <see cref="FileSystem"/>.
     /// </summary>
-    public interface IFileSystemHistoryAsyncOperations
+    public interface IFileSystemAsyncHistoryOperations
     {
+        /// <summary>
+        /// Returns information about a file version for the specified file and modification date.
+        /// </summary>
+        /// <param name="fullName">The full path of the fle.</param>
+        /// <param name="modifyTime">The <see cref="DateTime"/> of a file modification.</param>
+        /// <returns>A <see cref="IFileVersionLinkInfo"/> object representing a file version.</returns>
+        IFileVersionLinkInfo GetFileVersionInfo(string fullName, DateTime modifyTime);
+
+        /// <summary>
+        /// Determines whether a file version has access to read.
+        /// </summary>
+        /// <param name="link">The handle for the file version being checked.</param>
+        /// <returns><see langword="true" /> if the file version can be read; otherwise, <see langword="false" />.</returns>
+        bool HasReadAccess(FileVersionLink link);
+        /// <summary>
+        /// Determines whether a file version has access to written.
+        /// </summary>
+        /// <param name="link">he handle for the file version being checked.</param>
+        /// <returns><see langword="true" /> if the file version can be written; otherwise, <see langword="false" />.</returns>
+        bool HasWriteAccess(FileVersionLink link);
+
         /// <summary>
         /// Asynchronously opens an existing file version to read.
         /// </summary>

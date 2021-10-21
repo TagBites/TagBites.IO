@@ -6,8 +6,15 @@ namespace TagBites.IO.Operations
     /// <summary>
     /// Provides an asynchronous operations mechanism for <see cref="FileSystem"/>.
     /// </summary>
-    public interface IFileSystemAsyncOperations : IFileSystemAsyncReadOperations
+    public interface IFileSystemAsyncWriteOperations : IFileSystemAsyncReadOperations
     {
+        /// <summary>
+        /// Asynchronously creates a file in the specified handle. 
+        /// </summary>
+        /// <param name="file">The handle for the file being written.</param>
+        /// <param name="stream">The stream from which the contents is written to the file.</param>
+        /// <returns>A <see cref="IFileLinkInfo"/> object representing information about the link to the created file.</returns>
+        Task<IFileLinkInfo> CreateFileAsync(FileLink file, Stream stream);
         /// <summary>
         /// Asynchronously creates or overwrites a file in the specified handle. 
         /// </summary>

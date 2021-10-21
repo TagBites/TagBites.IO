@@ -22,6 +22,5 @@ namespace TagBites.IO.Operations
         /// <param name="localWatcherCreator">A delegate creating a <see cref="IFileSystemLinkWatcher"/> object.</param>
         /// <returns>A <see cref="IFileSystemLinkWatcher"/> object for listening to a directory change notifications and raises events when a directory changes.</returns>
         IFileSystemLinkWatcher CreateDirectoryWatcher(DirectoryLink directory, bool recursive, Func<IFileSystemLinkWatcher> localWatcherCreator);
-        // Includes the current directory and all its subdirectories in a search operation.
     }
 }

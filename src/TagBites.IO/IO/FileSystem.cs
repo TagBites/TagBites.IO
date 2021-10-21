@@ -130,11 +130,13 @@ namespace TagBites.IO
         /// </summary>
         public event EventHandler<FileSystemLinkChangeEventArgs> Deleted;
 
-        private object RealOperations { get; }
         private IFileSystemOperations Operations { get; }
-        private IFileSystemAsyncOperations OperationsAsync { get; }
+        private IFileSystemReadOperations ReadOperations { get; }
+        private IFileSystemAsyncReadOperations ReadOperationsAsync { get; }
+        private IFileSystemWriteOperations WriteOperations { get; }
+        private IFileSystemAsyncWriteOperations WriteOperationsAsync { get; }
         private IFileSystemHistoryOperations HistoryOperations { get; }
-        private IFileSystemHistoryAsyncOperations HistoryOperationsAsync { get; }
+        private IFileSystemAsyncHistoryOperations HistoryOperationsAsync { get; }
         private IFileSystemWatchOperations WatchOperations { get; }
         private IFileSystemPermissionsOperations PermissionsOperations { get; }
 
@@ -165,52 +167,36 @@ namespace TagBites.IO
         /// </summary>
         /// <param name="operations">The read operations for file system.</param>
         public FileSystem(IFileSystemReadOperations operations)
-        {
-            RealOperations = operations ?? throw new ArgumentNullException(nameof(operations));
-            Operations = new FileSystemReadOperationsWrapper(operations);
-            // ReSharper disable once SuspiciousTypeConversion.Global
-            OperationsAsync = operations as IFileSystemAsyncOperations ?? new FileSystemAsyncOperationsWrapper(Operations);
-            WatchOperations = operations as IFileSystemWatchOperations;
-            PermissionsOperations = operations as IFileSystemPermissionsOperations;
-
-            // ReSharper disable once SuspiciousTypeConversion.Global
-            HistoryOperations = operations as IFileSystemHistoryOperations;
-            // ReSharper disable once SuspiciousTypeConversion.Global
-            HistoryOperationsAsync = operations as IFileSystemHistoryAsyncOperations ?? (HistoryOperations != null ? new FileSystemHistoryAsyncOperationsWrapper(HistoryOperations) : null);
-
-            // Metadata
-            // ReSharper disable once SuspiciousTypeConversion.Global
-            if (operations is IFileSystemOperationsMetadataSupport metadataOperations)
-            {
-                SupportsIsHiddenMetadata = metadataOperations.SupportsIsHiddenMetadata;
-                SupportsIsReadOnlyMetadata = metadataOperations.SupportsIsReadOnlyMetadata;
-                SupportsLastWriteTimeMetadata = metadataOperations.SupportsLastWriteTimeMetadata;
-            }
-
-            StartEvaluation();
-        }
+            : this((IFileSystemOperations)operations)
+        { }
         /// <summary>
         /// Initializes a new instance of the <see cref="FileSystem"/> class for a specified file system operations.
         /// </summary>
         /// <param name="operations">The operations for file system.</param>
         public FileSystem(IFileSystemAsyncReadOperations operations)
+            : this((IFileSystemOperations)operations)
+        { }
+        private FileSystem(IFileSystemOperations operations)
         {
-            RealOperations = operations ?? throw new ArgumentNullException(nameof(operations));
-            Operations = new FileSystemAsyncReadOperationsWrapper(operations);
-            OperationsAsync = operations as IFileSystemAsyncOperations ?? new FileSystemAsyncOperationsWrapper(Operations);
-            // ReSharper disable once SuspiciousTypeConversion.Global
-            WatchOperations = operations as IFileSystemWatchOperations;
-            // ReSharper disable once SuspiciousTypeConversion.Global
-            PermissionsOperations = operations as IFileSystemPermissionsOperations;
+            Operations = operations ?? throw new ArgumentNullException(nameof(operations));
 
-            // ReSharper disable once SuspiciousTypeConversion.Global
-            HistoryOperations = operations as IFileSystemHistoryOperations;
-            // ReSharper disable once SuspiciousTypeConversion.Global
-            HistoryOperationsAsync = operations as IFileSystemHistoryAsyncOperations ?? (HistoryOperations != null ? new FileSystemHistoryAsyncOperationsWrapper(HistoryOperations) : null);
+            ReadOperations = operations as IFileSystemReadOperations ?? new AsyncToSynchReadOperationsWrapper((IFileSystemAsyncReadOperations)operations);
+            ReadOperationsAsync = operations as IFileSystemAsyncReadOperations ?? new SynchToAsyncReadOperationsWrapper((IFileSystemReadOperations)operations);
+
+            WriteOperations = operations as IFileSystemWriteOperations ?? (operations is IFileSystemAsyncWriteOperations aw ? new AsyncToSynchWriteOperationsWrapper(aw) : null);
+            WriteOperationsAsync = operations as IFileSystemAsyncWriteOperations ?? (operations is IFileSystemWriteOperations sw ? new SynchToAsyncWriteOperationsWrapper(sw) : null);
+
+            // ReSharper disable SuspiciousTypeConversion.Global
+            HistoryOperations = operations as IFileSystemHistoryOperations ?? (operations is IFileSystemAsyncHistoryOperations ah ? new AsyncToSynchHistoryOperationsWrapper(ah) : null);
+            HistoryOperationsAsync = operations as IFileSystemAsyncHistoryOperations ?? (operations is IFileSystemHistoryOperations sh ? new SynchToAsyncHistoryOperationsWrapper(sh) : null);
+            // ReSharper restore SuspiciousTypeConversion.Global
+
+            WatchOperations = operations as IFileSystemWatchOperations;
+            PermissionsOperations = operations as IFileSystemPermissionsOperations;
 
             // Metadata
             // ReSharper disable once SuspiciousTypeConversion.Global
-            if (operations is IFileSystemOperationsMetadataSupport metadataOperations)
+            if (operations is IFileSystemMetadataSupport metadataOperations)
             {
                 SupportsIsHiddenMetadata = metadataOperations.SupportsIsHiddenMetadata;
                 SupportsIsReadOnlyMetadata = metadataOperations.SupportsIsReadOnlyMetadata;
@@ -307,7 +293,7 @@ namespace TagBites.IO
 
             try
             {
-                return Operations.ReadFile(fileLink);
+                return ReadOperations.ReadFile(fileLink);
             }
             catch
             {
@@ -322,7 +308,7 @@ namespace TagBites.IO
 
             try
             {
-                return OperationsAsync.ReadFileAsync(fileLink);
+                return ReadOperationsAsync.ReadFileAsync(fileLink);
             }
             catch
             {
@@ -334,6 +320,8 @@ namespace TagBites.IO
         {
             if (stream == null)
                 throw new ArgumentNullException(nameof(stream));
+
+            CheckWriteSupport();
 
             if (!fileLink.Exists)
             {
@@ -369,8 +357,7 @@ namespace TagBites.IO
                 // Write
                 try
                 {
-
-                    var info = Operations.WriteFile(fileLink, stream);
+                    var info = WriteOperations.WriteFile(fileLink, stream);
                     fileLink.Update(info);
                 }
                 catch
@@ -385,6 +372,8 @@ namespace TagBites.IO
         {
             if (stream == null)
                 throw new ArgumentNullException(nameof(stream));
+
+            CheckWriteSupport();
 
             if (!fileLink.Exists)
             {
@@ -406,7 +395,7 @@ namespace TagBites.IO
             {
                 try
                 {
-                    var info = await OperationsAsync.WriteFileAsync(fileLink, stream).ConfigureAwait(false);
+                    var info = await WriteOperationsAsync.WriteFileAsync(fileLink, stream).ConfigureAwait(false);
                     fileLink.Update(info);
                 }
                 catch
@@ -422,6 +411,7 @@ namespace TagBites.IO
             if (!fileLink.Exists)
                 return;
 
+            CheckWriteSupport();
             fileLink.Parent?.DemandWriteAccess();
 
             var e = new FileSystemLinkChangeEventArgs(fileLink, FileSystemLinkEventType.Delete);
@@ -429,7 +419,7 @@ namespace TagBites.IO
             {
                 try
                 {
-                    Operations.DeleteFile(fileLink);
+                    WriteOperations.DeleteFile(fileLink);
                     fileLink.Update(new NotFoundFileLinkInfo(fileLink.FullName));
                 }
                 catch
@@ -445,6 +435,7 @@ namespace TagBites.IO
             if (!fileLink.Exists)
                 return;
 
+            CheckWriteSupport();
             fileLink.Parent?.DemandWriteAccess();
 
             var e = new FileSystemLinkChangeEventArgs(fileLink, FileSystemLinkEventType.Delete);
@@ -452,7 +443,7 @@ namespace TagBites.IO
             {
                 try
                 {
-                    await OperationsAsync.DeleteFileAsync(fileLink);
+                    await WriteOperationsAsync.DeleteFileAsync(fileLink);
                     fileLink.Update(new NotFoundFileLinkInfo(fileLink.FullName));
                 }
                 catch
@@ -489,6 +480,8 @@ namespace TagBites.IO
             if (directoryLink.ExistsAsDifferentResource)
                 throw new IOException("Can not create directory, because file with the same name already exists.");
 
+            CheckWriteSupport();
+
             var parent = directoryLink.Parent;
             if (parent?.Exists == false)
                 parent.Create();
@@ -500,7 +493,7 @@ namespace TagBites.IO
             {
                 try
                 {
-                    var info = Operations.CreateDirectory(directoryLink);
+                    var info = WriteOperations.CreateDirectory(directoryLink);
                     directoryLink.Update(info);
                 }
                 catch
@@ -519,6 +512,8 @@ namespace TagBites.IO
             if (directoryLink.ExistsAsDifferentResource)
                 throw new IOException("Can not create directory, because file with the same name already exists.");
 
+            CheckWriteSupport();
+
             var parent = directoryLink.Parent;
             if (parent?.Exists == false)
                 await parent.CreateAsync();
@@ -530,7 +525,7 @@ namespace TagBites.IO
             {
                 try
                 {
-                    var info = await OperationsAsync.CreateDirectoryAsync(directoryLink);
+                    var info = await WriteOperationsAsync.CreateDirectoryAsync(directoryLink);
                     directoryLink.Update(info);
                 }
                 catch
@@ -546,6 +541,7 @@ namespace TagBites.IO
             if (!directoryLink.Exists)
                 return;
 
+            CheckWriteSupport();
             directoryLink.Parent?.DemandWriteAccess();
 
             var e = new FileSystemLinkChangeEventArgs(directoryLink, FileSystemLinkEventType.Delete);
@@ -553,7 +549,7 @@ namespace TagBites.IO
             {
                 try
                 {
-                    Operations.DeleteDirectory(directoryLink, recursive);
+                    WriteOperations.DeleteDirectory(directoryLink, recursive);
                     directoryLink.Update(new NotFoundFileSystemLinkInfo(directoryLink.FullName));
                 }
                 catch
@@ -569,6 +565,7 @@ namespace TagBites.IO
             if (!directoryLink.Exists)
                 return;
 
+            CheckWriteSupport();
             directoryLink.Parent?.DemandWriteAccess();
 
             var e = new FileSystemLinkChangeEventArgs(directoryLink, FileSystemLinkEventType.Delete);
@@ -576,7 +573,7 @@ namespace TagBites.IO
             {
                 try
                 {
-                    await OperationsAsync.DeleteDirectoryAsync(directoryLink, recursive);
+                    await WriteOperationsAsync.DeleteDirectoryAsync(directoryLink, recursive);
                     directoryLink.Update(new NotFoundFileSystemLinkInfo(directoryLink.FullName));
                 }
                 catch
@@ -610,7 +607,7 @@ namespace TagBites.IO
                     // Search
                     options.SearchPatternHandled = false;
                     options.RecursiveHandled = false;
-                    var source = Operations.GetLinks(directory, options) ?? new IFileSystemStructureLinkInfo[0];
+                    var source = ReadOperations.GetLinks(directory, options) ?? new IFileSystemStructureLinkInfo[0];
                     var links = GetLinksCore<T>(source, directory, options.Recursive);
 
                     if (links != null)
@@ -667,7 +664,7 @@ namespace TagBites.IO
                     // Search
                     options.SearchPatternHandled = false;
                     options.RecursiveHandled = false;
-                    var source = await OperationsAsync.GetLinksAsync(directory, options);
+                    var source = await ReadOperationsAsync.GetLinksAsync(directory, options);
                     var links = GetLinksCore<T>(source, directory, options.Recursive);
 
                     if (links != null)
@@ -938,11 +935,6 @@ namespace TagBites.IO
                 throw;
             }
         }
-        internal void CheckFileHistorySupport()
-        {
-            if (HistoryOperations == null)
-                throw new NotSupportedException("File history is not supported.");
-        }
 
         internal void UpdateMetadataInternal(FileSystemStructureLink link, IFileSystemLinkMetadata metadata)
         {
@@ -955,12 +947,13 @@ namespace TagBites.IO
             if (metadata.LastWriteTime.HasValue && !SupportsLastWriteTimeMetadata)
                 throw new NotSupportedException($"Updating field {nameof(metadata.LastWriteTime)} is not supported");
 
+            CheckWriteSupport();
             link.DemandReadAccess();
             link.Parent?.DemandWriteAccess();
 
             try
             {
-                var info = Operations.UpdateMetadata(link, metadata);
+                var info = WriteOperations.UpdateMetadata(link, metadata);
                 link.Update(info);
             }
             catch
@@ -980,12 +973,13 @@ namespace TagBites.IO
             if (metadata.LastWriteTime.HasValue && !SupportsLastWriteTimeMetadata)
                 throw new NotSupportedException($"Updating field {nameof(metadata.LastWriteTime)} is not supported");
 
+            CheckWriteSupport();
             link.DemandReadAccess();
             link.Parent?.DemandWriteAccess();
 
             try
             {
-                var info = await OperationsAsync.UpdateMetadataAsync(link, metadata);
+                var info = await WriteOperationsAsync.UpdateMetadataAsync(link, metadata);
                 link.Update(info);
             }
             catch
@@ -1118,8 +1112,19 @@ namespace TagBites.IO
                 throw new IOException($"No write access to history file from {link.ModifyTime} ('{link.FullName}').");
         }
 
+        private void CheckWriteSupport()
+        {
+            if (WriteOperations == null)
+                throw new NotSupportedException("This file system is read only.");
+        }
+        private void CheckFileHistorySupport()
+        {
+            if (HistoryOperations == null)
+                throw new NotSupportedException("File history is not supported.");
+        }
+
         /// <inheritdoc />
-        public void Dispose() => (RealOperations as IDisposable)?.Dispose();
+        public void Dispose() => (Operations as IDisposable)?.Dispose();
 
         internal static Task<FileSystemStructureLink> TransferToAsync(IFileSystemLink source, DirectoryLink destination, TransferOptions options)
         {
@@ -1145,6 +1150,11 @@ namespace TagBites.IO
         internal static void Transfer(DirectoryLink source, DirectoryLink destination, TransferOptions options)
         {
             var mode = options.Mode;
+
+            if (mode == FileSystemLinkTransferMode.Move)
+                source.FileSystem.CheckWriteSupport();
+            destination.FileSystem.CheckWriteSupport();
+
             var toMove = new Stack<Tuple<FileSystemStructureLink, FileSystemStructureLink, bool>>();
             toMove.Push(Tuple.Create((FileSystemStructureLink)source, (FileSystemStructureLink)destination, false));
 
@@ -1202,7 +1212,7 @@ namespace TagBites.IO
                     sd.FileSystem.Moving?.Invoke(source.FileSystem, e);
                     try
                     {
-                        sd.FileSystem.Operations.MoveDirectory(sd, dd);
+                        sd.FileSystem.WriteOperations.MoveDirectory(sd, dd);
                     }
                     catch
                     {
@@ -1283,9 +1293,12 @@ namespace TagBites.IO
         internal static void Transfer(IFileResourceLink source, FileLink destination, TransferOptions options)
         {
             var mode = options.Mode;
-
             if (mode == FileSystemLinkTransferMode.FullSynch)
                 mode = FileSystemLinkTransferMode.Synch;
+
+            if (mode == FileSystemLinkTransferMode.Move)
+                source.FileSystem.CheckWriteSupport();
+            destination.FileSystem.CheckWriteSupport();
 
             if (mode != FileSystemLinkTransferMode.Synch && destination.FullNameExists)
             {
@@ -1325,7 +1338,7 @@ namespace TagBites.IO
 
                     try
                     {
-                        var info = source.FileSystem.Operations.MoveFile(sf, destination);
+                        var info = source.FileSystem.WriteOperations.MoveFile(sf, destination);
                         sf.Update(new NotFoundFileLinkInfo(source.FullName));
                         destination.Update(info);
                     }
