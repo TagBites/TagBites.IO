@@ -9,26 +9,21 @@ namespace TagBites.IO.Operations
     public interface IFileSystemAsyncWriteOperations : IFileSystemAsyncReadOperations
     {
         /// <summary>
-        /// Asynchronously creates a file in the specified handle. 
-        /// </summary>
-        /// <param name="file">The handle for the file being written.</param>
-        /// <param name="stream">The stream from which the contents is written to the file.</param>
-        /// <returns>A <see cref="IFileLinkInfo"/> object representing information about the link to the created file.</returns>
-        Task<IFileLinkInfo> CreateNewFileAsync(FileLink file, Stream stream);
-        /// <summary>
         /// Asynchronously creates or overwrites a file in the specified handle. 
         /// </summary>
         /// <param name="file">The handle for the file being written.</param>
         /// <param name="stream">The stream from which the contents is written to the file.</param>
+        /// <param name="overwrite"><see langword="true" /> if the file can be overwritten; otherwise, if the file exists, an exception will be thrown.</param>
         /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains the information about the link to the created or overwritten file.</returns>
-        Task<IFileLinkInfo> WriteFileAsync(FileLink file, Stream stream);
+        Task<IFileLinkInfo> WriteFileAsync(FileLink file, Stream stream, bool overwrite);
         /// <summary>
         /// Asynchronously moves a specified file and its contents to a new location.
         /// </summary>
         /// <param name="source">The handle for the file being moved.</param>
         /// <param name="destination">The link to the new location of <paramref name="source"/>.</param>
+        /// <param name="overwrite"><see langword="true" /> if the file can be overwritten; otherwise, if the file exists, an exception will be thrown.</param>
         /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains the information about the link to the moved file.</returns>
-        Task<IFileLinkInfo> MoveFileAsync(FileLink source, FileLink destination);
+        Task<IFileLinkInfo> MoveFileAsync(FileLink source, FileLink destination, bool overwrite);
         /// <summary>
         /// Asynchronously deletes the specified file.
         /// </summary>

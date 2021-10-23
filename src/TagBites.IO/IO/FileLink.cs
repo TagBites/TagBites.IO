@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using TagBites.Utils;
@@ -72,50 +71,36 @@ namespace TagBites.IO
         public Task<Stream> ReadAsync() => FileSystem.ReadFileAsyncInternal(this);
 
         /// <summary>
-        /// Creates the file.
-        /// </summary>
-        /// <param name="stream">The stream to which the contents of the current file will be written.</param>
-        public void CreateNew(Stream stream) => FileSystem.CreateNewFileInternal(this, stream);
-        /// <summary>
-        /// Asynchronously creates the file.
-        /// </summary>
-        /// <param name="stream">The stream to which the contents of the current file will be written.</param>
-        /// <returns>The task object representing the asynchronous operation.</returns>
-        public Task CreateNewAsync(Stream stream) => FileSystem.CreateNewFileAsyncInternal(this, stream);
-        /// <summary>
         /// Creates or overwrites the file.
         /// </summary>
         /// <param name="stream">The stream to which the contents of the current file will be written.</param>
-        public void Write(Stream stream) => FileSystem.WriteFileInternal(this, stream);
+        /// <param name="overwrite"><see langword="true" /> if the file can be overwritten; otherwise, if the file exists, an exception will be thrown.</param>
+        public void Write(Stream stream, bool overwrite = true) => FileSystem.WriteFileInternal(this, stream, overwrite);
         /// <summary>
         /// Asynchronously creates or overwrites the file.
         /// </summary>
         /// <param name="stream">The stream to which the contents of the current file will be written.</param>
+        /// <param name="overwrite"><see langword="true" /> if the file can be overwritten; otherwise, if the file exists, an exception will be thrown.</param>
         /// <returns>The task object representing the asynchronous operation.</returns>
-        public Task WriteAsync(Stream stream) => FileSystem.WriteFileAsyncInternal(this, stream);
+        public Task WriteAsync(Stream stream, bool overwrite = true) => FileSystem.WriteFileAsyncInternal(this, stream, overwrite);
+
+        /// <summary>
+        /// Opens direct write stream for this file.
+        /// </summary>
+        /// <param name="overwrite"><see langword="true" /> if the file can be overwritten; otherwise, if the file exists, an exception will be thrown.</param>
+        /// <returns>A stream to write content directly.</returns>
+        public Stream OpenWrite(bool overwrite = true) => FileSystem.GetFileWriteStreamInternal(this, overwrite);
 
         /// <summary>
         /// Retrieves a collection of the file versions.
         /// </summary>
         /// <returns>A collection of strongly typed <see cref="FileVersionLink"/> objects representing the file versions.</returns>
-        public IList<FileVersionLink> GetHistoryVersions() => FileSystem.GetFileVersionsInternal(this, null);
+        public IList<FileVersionLink> GetHistoryVersions() => FileSystem.GetFileVersionsInternal(this);
         /// <summary>
         /// Asynchronously retrieves a collection of the file versions.
         /// </summary>
         /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains A collection of strongly typed <see cref="FileVersionLink"/> objects representing the file versions.</returns>
-        public Task<IList<FileVersionLink>> GetHistoryVersionsAsync() => FileSystem.GetFileVersionsAsyncInternal(this, null);
-        /// <summary>
-        /// Retrieves a collection of the file versions since specified date time.
-        /// </summary>
-        /// <param name="since">>A <see cref="DateTime"/> since which the file version are retrieving.</param>
-        /// <returns>A collection of strongly typed <see cref="FileVersionLink"/> objects representing the file versions since specified date time.</returns>
-        public IList<FileVersionLink> GetHistoryVersions(DateTime since) => FileSystem.GetFileVersionsInternal(this, since);
-        /// <summary>
-        /// Asynchronously retrieves a collection of the file versions since specified date time.
-        /// </summary>
-        /// <param name="since">>A <see cref="DateTime"/> since which the file version are retrieving.</param>
-        /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains A collection of strongly typed <see cref="FileVersionLink"/> objects representing the file versions since specified date time.</returns>
-        public Task<IList<FileVersionLink>> GetHistoryVersionsAsync(DateTime since) => FileSystem.GetFileVersionsAsyncInternal(this, since);
+        public Task<IList<FileVersionLink>> GetHistoryVersionsAsync() => FileSystem.GetFileVersionsAsyncInternal(this);
 
         //public bool TryLock(bool lockReadAccess = false, bool takeOver = false) => FileSystem.TryLockFileInternal(this, lockReadAccess, takeOver);
         //public void Unlock() => FileSystem.UnlockFileInternal();

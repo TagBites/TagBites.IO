@@ -14,10 +14,8 @@ namespace TagBites.IO.Operations
         }
 
 
-
-        public Task<IFileLinkInfo> CreateNewFileAsync(FileLink file, Stream stream) => Task.Run(() => Proxy.CreateNewFile(file, stream));
-        public Task<IFileLinkInfo> WriteFileAsync(FileLink file, Stream stream) => Task.Run(() => Proxy.WriteFile(file, stream));
-        public Task<IFileLinkInfo> MoveFileAsync(FileLink source, FileLink destination) => Task.Run(() => Proxy.MoveFile(source, destination));
+        public Task<IFileLinkInfo> WriteFileAsync(FileLink file, Stream stream, bool overwrite) => Task.Run(() => Proxy.WriteFile(file, stream, overwrite));
+        public Task<IFileLinkInfo> MoveFileAsync(FileLink source, FileLink destination, bool overwrite) => Task.Run(() => Proxy.MoveFile(source, destination, overwrite));
         public Task DeleteFileAsync(FileLink file) => Task.Run(() => Proxy.DeleteFile(file));
 
         public Task<IFileSystemStructureLinkInfo> CreateDirectoryAsync(DirectoryLink directory) => Task.Run(() => Proxy.CreateDirectory(directory));

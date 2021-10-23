@@ -37,13 +37,6 @@ namespace TagBites.IO.Operations
         /// <returns>A read-only <see cref="Stream"/> for specified file version.</returns>
         Stream ReadFileVersion(FileVersionLink file);
         /// <summary>
-        /// Creates a file version for specified file version link. 
-        /// </summary>
-        /// <param name="file">The handle for the file version being created.</param>
-        /// <param name="stream">The stream to which the contents of the current file version will be created.</param>
-        /// <returns>A <see cref="IFileVersionLinkInfo"/> object representing information about the link to the created file version.</returns>
-        IFileVersionLinkInfo CreateFileVersion(FileVersionLink file, Stream stream);
-        /// <summary>
         /// Deletes the specified file version.
         /// </summary>
         /// <param name="file">The link to the file version being deleted.</param>
@@ -52,8 +45,7 @@ namespace TagBites.IO.Operations
         /// Retrieves a collection of file versions since specified date time.
         /// </summary>
         /// <param name="file">The link to the file.</param>
-        /// <param name="since">A <see cref="DateTime"/> since which the file version are retrieving.</param>
         /// <returns>A collection of strongly typed <see cref="IFileVersionLinkInfo"/> objects representing the file versions since specified date time.</returns>
-        IList<IFileVersionLinkInfo> GetFileVersions(FileLink file, DateTime? since);
+        IList<IFileVersionLinkInfo> GetFileVersions(FileLink file);
     }
 }

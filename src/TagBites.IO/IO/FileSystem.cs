@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using TagBites.IO.Licensing;
 using TagBites.IO.Operations;
+using TagBites.IO.Streams;
 using TagBites.Utils;
 
 namespace TagBites.IO
@@ -135,6 +136,7 @@ namespace TagBites.IO
         private IFileSystemReadOperations ReadOperations { get; }
         private IFileSystemAsyncReadOperations ReadOperationsAsync { get; }
         private IFileSystemWriteOperations WriteOperations { get; }
+        private IFileSystemDirectWriteOperations DirectWriteOperations { get; }
         private IFileSystemAsyncWriteOperations WriteOperationsAsync { get; }
         private IFileSystemHistoryOperations HistoryOperations { get; }
         private IFileSystemAsyncHistoryOperations HistoryOperationsAsync { get; }
@@ -184,8 +186,9 @@ namespace TagBites.IO
             ReadOperations = operations as IFileSystemReadOperations ?? new AsyncToSynchReadOperationsWrapper((IFileSystemAsyncReadOperations)operations);
             ReadOperationsAsync = operations as IFileSystemAsyncReadOperations ?? new SynchToAsyncReadOperationsWrapper((IFileSystemReadOperations)operations);
 
-            WriteOperations = operations as IFileSystemWriteOperations ?? (operations is IFileSystemAsyncWriteOperations aw ? new AsyncToSynchWriteOperationsWrapper(aw) : null);
+            DirectWriteOperations = operations as IFileSystemDirectWriteOperations;
             WriteOperationsAsync = operations as IFileSystemAsyncWriteOperations ?? (operations is IFileSystemWriteOperations sw ? new SynchToAsyncWriteOperationsWrapper(sw) : null);
+            WriteOperations = operations as IFileSystemWriteOperations ?? (operations is IFileSystemAsyncWriteOperations aw ? new AsyncToSynchWriteOperationsWrapper(aw) : null);
 
             // ReSharper disable SuspiciousTypeConversion.Global
             HistoryOperations = operations as IFileSystemHistoryOperations ?? (operations is IFileSystemAsyncHistoryOperations ah ? new AsyncToSynchHistoryOperationsWrapper(ah) : null);
@@ -318,95 +321,71 @@ namespace TagBites.IO
             }
         }
 
-        internal void CreateNewFileInternal(FileLink fileLink, Stream stream)
+        internal Stream GetFileWriteStreamInternal(FileLink fileLink, bool overwrite)
         {
-            if (stream == null)
-                throw new ArgumentNullException(nameof(stream));
-
-            CheckWriteSupport();
-
-            if (fileLink.Exists)
-                throw new IOException("File with the same name already exists.");
+            if (DirectWriteOperations == null)
+                return new DelayWriteStream(x => WriteFileInternal(fileLink, x, overwrite));
 
             var parent = fileLink.Parent;
-            if (parent?.Exists == false)
-                parent.Create();
+            var exists = fileLink.Exists;
 
-            parent?.DemandWriteAccess();
-            fileLink.DemandWriteAccess();
-
-            var e = new FileSystemLinkChangeEventArgs(fileLink, FileSystemLinkEventType.Create);
-            Creating?.Invoke(this, e);
+            if (exists)
             {
-                // Write
-                try
-                {
-                    var info = WriteOperations.CreateNewFile(fileLink, stream);
-                    fileLink.Update(info);
-                }
-                catch
-                {
-                    fileLink.NeedRefresh();
-                    throw;
-                }
+                if (!overwrite)
+                    throw new IOException("File with the same name already exists.");
             }
-            Created?.Invoke(this, e);
-        }
-        internal async Task CreateNewFileAsyncInternal(FileLink fileLink, Stream stream)
-        {
-            if (stream == null)
-                throw new ArgumentNullException(nameof(stream));
-
-            CheckWriteSupport();
-
-            if (fileLink.Exists)
-                throw new IOException("File with the same name already exists.");
-
-            var parent = fileLink.Parent;
-            if (parent?.Exists == false)
-                await parent.CreateAsync().ConfigureAwait(false);
-
-            parent?.DemandWriteAccess();
-            fileLink.DemandWriteAccess();
-
-            var e = new FileSystemLinkChangeEventArgs(fileLink, FileSystemLinkEventType.Create);
-            Creating?.Invoke(this, e);
-            {
-                try
-                {
-                    var info = await WriteOperationsAsync.CreateNewFileAsync(fileLink, stream).ConfigureAwait(false);
-                    fileLink.Update(info);
-                }
-                catch
-                {
-                    fileLink.NeedRefresh();
-                    throw;
-                }
-            }
-            Created?.Invoke(this, e);
-        }
-        internal void WriteFileInternal(FileLink fileLink, Stream stream)
-        {
-            if (stream == null)
-                throw new ArgumentNullException(nameof(stream));
-
-            CheckWriteSupport();
-
-            if (!fileLink.Exists)
+            else
             {
                 if (fileLink.ExistsAsDifferentResource)
                     throw new IOException("Can not save file, because directory with the same name already exists.");
 
-                var parent = fileLink.Parent;
                 if (parent?.Exists == false)
                     parent.Create();
-
-                parent?.DemandWriteAccess();
             }
 
+            parent?.DemandWriteAccess();
             fileLink.DemandWriteAccess();
 
+            // Write
+            var e = new FileSystemLinkChangeEventArgs(fileLink, exists ? FileSystemLinkEventType.Change : FileSystemLinkEventType.Create);
+            (exists ? Changing : Creating)?.Invoke(this, e);
+
+            var stream = DirectWriteOperations.OpenFileWrite(fileLink, overwrite);
+            var notifyStream = new NotifyOnCloseStream(stream, () =>
+            {
+                fileLink.NeedRefresh();
+                (exists ? Changed : Created)?.Invoke(this, e);
+            });
+
+            return notifyStream;
+        }
+        internal void WriteFileInternal(FileLink fileLink, Stream stream, bool overwrite)
+        {
+            if (stream == null)
+                throw new ArgumentNullException(nameof(stream));
+
+            CheckWriteSupport();
+
+            var parent = fileLink.Parent;
             var exists = fileLink.Exists;
+
+            if (exists)
+            {
+                if (!overwrite)
+                    throw new IOException("File with the same name already exists.");
+            }
+            else
+            {
+                if (fileLink.ExistsAsDifferentResource)
+                    throw new IOException("Can not save file, because directory with the same name already exists.");
+
+                if (parent?.Exists == false)
+                    parent.Create();
+            }
+
+            parent?.DemandWriteAccess();
+            fileLink.DemandWriteAccess();
+
             var e = new FileSystemLinkChangeEventArgs(fileLink, exists ? FileSystemLinkEventType.Change : FileSystemLinkEventType.Create);
             (exists ? Changing : Creating)?.Invoke(this, e);
             {
@@ -426,7 +405,7 @@ namespace TagBites.IO
                 // Write
                 try
                 {
-                    var info = WriteOperations.WriteFile(fileLink, stream);
+                    var info = WriteOperations.WriteFile(fileLink, stream, overwrite);
                     fileLink.Update(info);
                 }
                 catch
@@ -437,34 +416,53 @@ namespace TagBites.IO
             }
             (exists ? Changed : Created)?.Invoke(this, e);
         }
-        internal async Task WriteFileAsyncInternal(FileLink fileLink, Stream stream)
+        internal async Task WriteFileAsyncInternal(FileLink fileLink, Stream stream, bool overwrite)
         {
             if (stream == null)
                 throw new ArgumentNullException(nameof(stream));
 
             CheckWriteSupport();
 
-            if (!fileLink.Exists)
+            var parent = fileLink.Parent;
+            var exists = fileLink.Exists;
+
+            if (exists)
+            {
+                if (!overwrite)
+                    throw new IOException("File with the same name already exists.");
+            }
+            else
             {
                 if (fileLink.ExistsAsDifferentResource)
                     throw new IOException("Can not save file, because directory with the same name already exists.");
 
-                var parent = fileLink.Parent;
                 if (parent?.Exists == false)
                     await parent.CreateAsync().ConfigureAwait(false);
-
-                parent?.DemandWriteAccess();
             }
 
+            parent?.DemandWriteAccess();
             fileLink.DemandWriteAccess();
 
-            var exists = fileLink.Exists;
             var e = new FileSystemLinkChangeEventArgs(fileLink, exists ? FileSystemLinkEventType.Change : FileSystemLinkEventType.Create);
             (exists ? Changing : Creating)?.Invoke(this, e);
             {
+                // Evaluation
+                //if (GetEvaluationFile(out var fileName, out var content))
+                //    try
+                //    {
+                //        var evaluationFile = fileLink.Parent?.GetFile(fileName);
+                //        if (evaluationFile?.Exists == false)
+                //            evaluationFile.WriteAllText(content);
+                //    }
+                //    catch
+                //    {
+                //        // Ignored
+                //    }
+
+                // Write
                 try
                 {
-                    var info = await WriteOperationsAsync.WriteFileAsync(fileLink, stream).ConfigureAwait(false);
+                    var info = await WriteOperationsAsync.WriteFileAsync(fileLink, stream, overwrite).ConfigureAwait(false);
                     fileLink.Update(info);
                 }
                 catch
@@ -857,56 +855,6 @@ namespace TagBites.IO
                 throw;
             }
         }
-        internal void CreateFileVersionInternal(FileVersionLink fileVersionLink, Stream stream)
-        {
-            CheckFileHistorySupport();
-
-            if (fileVersionLink.Exists)
-                throw new IOException("File history version already exists.");
-
-            fileVersionLink.DemandWriteAccess();
-
-            var e = new FileSystemLinkChangeEventArgs(fileVersionLink, FileSystemLinkEventType.Create);
-            Creating?.Invoke(this, e);
-            {
-                try
-                {
-                    var info = HistoryOperations.CreateFileVersion(fileVersionLink, stream);
-                    fileVersionLink.Update(info);
-                }
-                catch
-                {
-                    fileVersionLink.NeedRefresh();
-                    throw;
-                }
-            }
-            Created?.Invoke(this, e);
-        }
-        internal async Task CreateFileVersionAsyncInternal(FileVersionLink fileVersionLink, Stream stream)
-        {
-            CheckFileHistorySupport();
-
-            if (fileVersionLink.Exists)
-                throw new IOException("File history version already exists.");
-
-            fileVersionLink.DemandWriteAccess();
-
-            var e = new FileSystemLinkChangeEventArgs(fileVersionLink, FileSystemLinkEventType.Create);
-            Creating?.Invoke(this, e);
-            {
-                try
-                {
-                    var info = await HistoryOperationsAsync.CreateFileVersionAsync(fileVersionLink, stream);
-                    fileVersionLink.Update(info);
-                }
-                catch
-                {
-                    fileVersionLink.NeedRefresh();
-                    throw;
-                }
-            }
-            Created?.Invoke(this, e);
-        }
         internal void DeleteFileVersionInternal(FileVersionLink fileVersionLink)
         {
             CheckFileHistorySupport();
@@ -975,13 +923,13 @@ namespace TagBites.IO
             using var dc = await fileVersionLink.ReadAsync();
             await fileVersionLink.Source.WriteAsync(dc);
         }
-        internal IList<FileVersionLink> GetFileVersionsInternal(FileLink fileLink, DateTime? since)
+        internal IList<FileVersionLink> GetFileVersionsInternal(FileLink fileLink)
         {
             CheckFileHistorySupport();
 
             try
             {
-                var source = HistoryOperations.GetFileVersions(fileLink, since);
+                var source = HistoryOperations.GetFileVersions(fileLink);
                 return source.Select(x => new FileVersionLink(fileLink, x)).ToList();
             }
             catch
@@ -990,13 +938,13 @@ namespace TagBites.IO
                 throw;
             }
         }
-        internal async Task<IList<FileVersionLink>> GetFileVersionsAsyncInternal(FileLink fileLink, DateTime? since)
+        internal async Task<IList<FileVersionLink>> GetFileVersionsAsyncInternal(FileLink fileLink)
         {
             CheckFileHistorySupport();
 
             try
             {
-                var source = await HistoryOperationsAsync.GetFileVersionsAsync(fileLink, since);
+                var source = await HistoryOperationsAsync.GetFileVersionsAsync(fileLink);
                 return source.Select(x => new FileVersionLink(fileLink, x)).ToList();
             }
             catch
@@ -1412,7 +1360,7 @@ namespace TagBites.IO
 
                     try
                     {
-                        var info = source.FileSystem.WriteOperations.MoveFile(sf, destination);
+                        var info = source.FileSystem.WriteOperations.MoveFile(sf, destination, true);
                         sf.Update(new NotFoundFileLinkInfo(source.FullName));
                         destination.Update(info);
                     }
@@ -1727,6 +1675,7 @@ namespace TagBites.IO
             public string FullName { get; }
             public bool Exists => false;
 
+            public DateTime CreationTime => ModifyTime;
             public DateTime ModifyTime { get; }
 
             public string ContentPath => null;

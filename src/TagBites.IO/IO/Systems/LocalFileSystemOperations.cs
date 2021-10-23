@@ -7,7 +7,7 @@ using TagBites.Utils;
 
 namespace TagBites.IO.Operations
 {
-    internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSystemWatchOperations, IFileSystemPermissionsOperations
+    internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSystemDirectWriteOperations, IFileSystemWatchOperations, IFileSystemPermissionsOperations
     {
         public IFileSystemStructureLinkInfo GetLinkInfo(string fullName)
         {
@@ -27,23 +27,31 @@ namespace TagBites.IO.Operations
         {
             return File.OpenRead(fileLink.FullName);
         }
-        public IFileLinkInfo CreateNewFile(FileLink file, Stream stream)
+
+        public Stream OpenFileWrite(FileLink file, bool overwrite)
         {
-            using (var fileStream = File.Open(file.FullName, FileMode.CreateNew))
+            return overwrite
+                ? File.Create(file.FullName)
+                : File.Open(file.FullName, FileMode.CreateNew);
+        }
+        public IFileLinkInfo WriteFile(FileLink file, Stream stream, bool overwrite)
+        {
+            using (var fileStream = overwrite ? File.Create(file.FullName) : File.Open(file.FullName, FileMode.CreateNew))
                 stream.CopyTo(fileStream);
 
             return (IFileLinkInfo)GetLinkInfo(file.FullName);
         }
-        public IFileLinkInfo WriteFile(FileLink file, Stream stream)
+        public IFileLinkInfo MoveFile(FileLink source, FileLink destination, bool overwrite)
         {
-            using (var fileStream = File.Create(file.FullName))
-                stream.CopyTo(fileStream);
+#if NET5_0_OR_GREATER
+            File.Move(source.FullName, destination.FullName, overwrite);
+#else
+            if (overwrite && File.Exists(destination.FullName))
+                File.Delete(destination.FullName);
 
-            return (IFileLinkInfo)GetLinkInfo(file.FullName);
-        }
-        public IFileLinkInfo MoveFile(FileLink source, FileLink destination)
-        {
             File.Move(source.FullName, destination.FullName);
+#endif
+
             return new LocalFileInfo(new FileInfo(destination.FullName));
         }
         public void DeleteFile(FileLink file)

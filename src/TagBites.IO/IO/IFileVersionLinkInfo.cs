@@ -19,6 +19,11 @@ namespace TagBites.IO
         bool Exists { get; }
 
         /// <summary>
+        /// Gets the creation time of the file version.
+        /// </summary>
+        /// <returns>The creation time of the file version.</returns>
+        DateTime CreationTime { get; }
+        /// <summary>
         /// Gets the time when the current file version was last modified.
         /// </summary>
         /// <returns>The time the current file version was last modified.</returns>

@@ -3,31 +3,26 @@
 namespace TagBites.IO.Operations
 {
     /// <summary>
-    /// Provides an operations mechanism for <see cref="FileSystem"/>.
+    /// Provides write operations for <see cref="FileSystem"/>.
     /// </summary>
     public interface IFileSystemWriteOperations : IFileSystemReadOperations
     {
-        /// <summary>
-        /// Creates a file in the specified handle.
-        /// </summary>
-        /// <param name="file">The handle for the file being written.</param>
-        /// <param name="stream">The stream from which the contents is written to the file.</param>
-        /// <returns>A <see cref="IFileLinkInfo"/> object representing information about the link to the created file.</returns>
-        IFileLinkInfo CreateNewFile(FileLink file, Stream stream);
         /// <summary>
         /// Creates or overwrites a file in the specified handle.
         /// </summary>
         /// <param name="file">The handle for the file being written.</param>
         /// <param name="stream">The stream from which the contents is written to the file.</param>
+        /// <param name="overwrite"><see langword="true" /> if the file can be overwritten; otherwise, if the file exists, an exception will be thrown.</param>
         /// <returns>A <see cref="IFileLinkInfo"/> object representing information about the link to the created or overwritten file.</returns>
-        IFileLinkInfo WriteFile(FileLink file, Stream stream);
+        IFileLinkInfo WriteFile(FileLink file, Stream stream, bool overwrite);
         /// <summary>
         /// Moves a specified file and its contents to a new location.
         /// </summary>
         /// <param name="source">The handle for the file being moved.</param>
         /// <param name="destination">The link to the new location of <paramref name="source"/>.</param>
+        /// <param name="overwrite"><see langword="true" /> if the file can be overwritten; otherwise, if the file exists, an exception will be thrown.</param>
         /// <returns>A <see cref="IFileLinkInfo"/> object representing information about the link to the moved file.</returns>
-        IFileLinkInfo MoveFile(FileLink source, FileLink destination);
+        IFileLinkInfo MoveFile(FileLink source, FileLink destination, bool overwrite);
         /// <summary>
         /// Deletes the specified file.
         /// </summary>

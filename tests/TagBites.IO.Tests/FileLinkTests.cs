@@ -239,6 +239,24 @@ namespace TagBites.IO.Tests
             Assert.Equal(text, result);
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void OpenWrite_CorrectResult(bool exists)
+        {
+            var file = exists ? GetExistedFile() : GetFile();
+            var text = "test";
+
+            using (var ms = new MemoryStream(Encoding.UTF8.GetBytes(text)))
+            using (var ws = file.OpenWrite())
+                ms.CopyTo(ws);
+
+            var result = file.ReadAllText(Encoding.UTF8);
+
+            Assert.True(file.Exists);
+            Assert.Equal(text, result);
+        }
+
         #endregion
 
         #region WriteAsync

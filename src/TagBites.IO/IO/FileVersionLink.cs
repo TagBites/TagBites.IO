@@ -59,7 +59,7 @@ namespace TagBites.IO
         /// Gets the creation time of the file version.
         /// <returns>The creation time of the file version.</returns>
         /// </summary>
-        public DateTime CreationTime => ModifyTime;
+        public DateTime CreationTime => Info.CreationTime;
         /// <summary>
         /// Gets the time when the current file version was last modified.
         /// </summary>
@@ -128,17 +128,6 @@ namespace TagBites.IO
         /// </summary>
         /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a read-only <see cref="Stream"/> on the specified file version.</returns>
         public Task<Stream> ReadAsync() => FileSystem.ReadFileVersionAsyncInternal(this);
-        /// <summary>
-        /// Creates a file version.
-        /// </summary>
-        /// <param name="stream">The stream to which the contents of the current file version will be written.</param>
-        public void Create(Stream stream) => FileSystem.CreateFileVersionInternal(this, stream);
-        /// <summary>
-        /// Asynchronously creates a file version.
-        /// </summary>
-        /// <param name="stream">The stream to which the contents of the current file version will be written.</param>
-        /// <returns>The task object representing the asynchronous operation.</returns>
-        public Task CreateAsync(Stream stream) => FileSystem.CreateFileVersionAsyncInternal(this, stream);
         /// <summary>
         /// Deletes the file version.
         /// </summary>

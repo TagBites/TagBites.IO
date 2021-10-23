@@ -20,8 +20,7 @@ namespace TagBites.IO.Operations
         public bool HasWriteAccess(FileVersionLink link) => Proxy.HasWriteAccess(link);
 
         public Stream ReadFileVersion(FileVersionLink file) => Task.Run(() => Proxy.ReadFileVersionAsync(file)).GetAwaiter().GetResult();
-        public IFileVersionLinkInfo CreateFileVersion(FileVersionLink file, Stream stream) => Task.Run(() => Proxy.CreateFileVersionAsync(file, stream)).GetAwaiter().GetResult();
         public void DeleteFileVersion(FileVersionLink file) => Task.Run(() => Proxy.DeleteFileVersionAsync(file)).GetAwaiter().GetResult();
-        public IList<IFileVersionLinkInfo> GetFileVersions(FileLink file, DateTime? since) => Task.Run(() => Proxy.GetFileVersionsAsync(file, since)).GetAwaiter().GetResult();
+        public IList<IFileVersionLinkInfo> GetFileVersions(FileLink file) => Task.Run(() => Proxy.GetFileVersionsAsync(file)).GetAwaiter().GetResult();
     }
 }
