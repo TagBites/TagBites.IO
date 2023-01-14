@@ -510,7 +510,7 @@ namespace TagBites.IO
             {
                 try
                 {
-                    await WriteOperationsAsync.DeleteFileAsync(fileLink);
+                    await WriteOperationsAsync.DeleteFileAsync(fileLink).ConfigureAwait(false);
                     fileLink.Update(new NotFoundFileLinkInfo(fileLink.FullName));
                 }
                 catch
@@ -583,7 +583,7 @@ namespace TagBites.IO
 
             var parent = directoryLink.Parent;
             if (parent?.Exists == false)
-                await parent.CreateAsync();
+                await parent.CreateAsync().ConfigureAwait(false);
 
             parent?.DemandWriteAccess();
 
@@ -592,7 +592,7 @@ namespace TagBites.IO
             {
                 try
                 {
-                    var info = await WriteOperationsAsync.CreateDirectoryAsync(directoryLink);
+                    var info = await WriteOperationsAsync.CreateDirectoryAsync(directoryLink).ConfigureAwait(false);
                     directoryLink.Update(info);
                 }
                 catch
@@ -640,7 +640,7 @@ namespace TagBites.IO
             {
                 try
                 {
-                    await WriteOperationsAsync.DeleteDirectoryAsync(directoryLink, recursive);
+                    await WriteOperationsAsync.DeleteDirectoryAsync(directoryLink, recursive).ConfigureAwait(false);
                     directoryLink.Update(new NotFoundFileSystemLinkInfo(directoryLink.FullName));
                 }
                 catch
@@ -731,7 +731,7 @@ namespace TagBites.IO
                     // Search
                     options.SearchPatternHandled = false;
                     options.RecursiveHandled = false;
-                    var source = await ReadOperationsAsync.GetLinksAsync(directory, options);
+                    var source = await ReadOperationsAsync.GetLinksAsync(directory, options).ConfigureAwait(false);
                     var links = GetLinksCore<T>(source, directory, options.Recursive);
 
                     if (links != null)
@@ -894,7 +894,7 @@ namespace TagBites.IO
             {
                 try
                 {
-                    await HistoryOperationsAsync.DeleteFileVersionAsync(fileVersionLink);
+                    await HistoryOperationsAsync.DeleteFileVersionAsync(fileVersionLink).ConfigureAwait(false);
                     fileVersionLink.Update(new NotFoundFileVersionLinkInfo(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime));
                 }
                 catch
@@ -920,8 +920,8 @@ namespace TagBites.IO
             fileVersionLink.DemandReadAccess();
             fileVersionLink.Source.DemandWriteAccess();
 
-            using var dc = await fileVersionLink.ReadAsync();
-            await fileVersionLink.Source.WriteAsync(dc);
+            using var dc = await fileVersionLink.ReadAsync().ConfigureAwait(false);
+            await fileVersionLink.Source.WriteAsync(dc).ConfigureAwait(false);
         }
         internal IList<FileVersionLink> GetFileVersionsInternal(FileLink fileLink)
         {
@@ -944,7 +944,7 @@ namespace TagBites.IO
 
             try
             {
-                var source = await HistoryOperationsAsync.GetFileVersionsAsync(fileLink);
+                var source = await HistoryOperationsAsync.GetFileVersionsAsync(fileLink).ConfigureAwait(false);
                 return source.Select(x => new FileVersionLink(fileLink, x)).ToList();
             }
             catch
@@ -997,7 +997,7 @@ namespace TagBites.IO
 
             try
             {
-                var info = await WriteOperationsAsync.UpdateMetadataAsync(link, metadata);
+                var info = await WriteOperationsAsync.UpdateMetadataAsync(link, metadata).ConfigureAwait(false);
                 link.Update(info);
             }
             catch
@@ -1021,8 +1021,8 @@ namespace TagBites.IO
             if (item1.Length != item2.Length)
                 return false;
 
-            using var a = await item1.ReadAsync();
-            using var b = await item2.ReadAsync();
+            using var a = await item1.ReadAsync().ConfigureAwait(false);
+            using var b = await item2.ReadAsync().ConfigureAwait(false);
             return CompareStreams(a, b);
         }
         internal static bool CompareStreams(Stream first, Stream second)

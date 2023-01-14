@@ -174,7 +174,7 @@ namespace TagBites.IO
                 throw new ArgumentNullException(nameof(encoding));
 
             using var ms = new MemoryStream(encoding.GetBytes(content));
-            await source.WriteAsync(ms);
+            await source.WriteAsync(ms).ConfigureAwait(false);
         }
 
         /// <summary>
