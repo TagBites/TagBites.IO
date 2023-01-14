@@ -192,7 +192,7 @@ namespace TagBites.IO
             if (source.Type == FileSystemLinkType.File)
                 ((FileLink)source).Move((FileLink)destination);
             else
-                ((DirectoryLink)source).MoveTo((DirectoryLink)destination);
+                ((DirectoryLink)source).Move((DirectoryLink)destination);
 
             return destination;
         }
@@ -211,7 +211,7 @@ namespace TagBites.IO
             if (source.Type == FileSystemLinkType.File)
                 await ((FileLink)source).MoveAsync((FileLink)destination).ConfigureAwait(false);
             else
-                await ((DirectoryLink)source).MoveToAsync((DirectoryLink)destination).ConfigureAwait(false);
+                await ((DirectoryLink)source).MoveAsync((DirectoryLink)destination).ConfigureAwait(false);
 
             return destination;
         }
