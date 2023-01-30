@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using TagBites.Utils;
@@ -118,10 +118,7 @@ namespace TagBites.IO
         /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a <see langword="true" /> if the file has equal content to other file/file version; otherwise, <see langword="false" />.</returns>
         public Task<bool> HasEqualContentAsync(IFileResourceLink other) => FileSystem.HasEqualContentAsyncInternal(this, other);
 
-        /// <summary>
-        /// Gets the information about the file.
-        /// </summary>
-        /// <returns>A <see cref="IFileSystemStructureLinkInfo"/> object representing the information about the file.</returns>
-        protected override IFileSystemStructureLinkInfo GetInfo() => FileSystem.GetFileInfoInternal(this);
+        private protected override IFileSystemStructureLinkInfo GetInfo() => FileSystem.GetFileInfoInternal(FullName);
+        private protected override Task<IFileSystemStructureLinkInfo> GetInfoAsync() => FileSystem.GetFileInfoAsyncInternal(FullName);
     }
 }

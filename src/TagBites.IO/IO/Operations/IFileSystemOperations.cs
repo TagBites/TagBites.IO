@@ -1,4 +1,4 @@
-﻿namespace TagBites.IO.Operations
+namespace TagBites.IO.Operations
 {
     /// <summary>
     /// Provides basic operations for <see cref="FileSystem"/>.

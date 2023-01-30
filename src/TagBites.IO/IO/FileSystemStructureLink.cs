@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Threading.Tasks;
 using TagBites.Utils;
 
@@ -187,10 +187,6 @@ namespace TagBites.IO
                 : FileSystem.CreateDirectoryWatcherInternal((DirectoryLink)this, false);
         }
 
-        /// <summary>
-        /// Refreshes the state of the file/directory.
-        /// </summary>
-        public void Refresh() => _info = GetInfo();
         internal void NeedRefresh() => _info = null;
         internal void Update(IFileSystemStructureLinkInfo info)
         {
@@ -200,11 +196,18 @@ namespace TagBites.IO
             //_parent = null;
             _info = info;
         }
+
         /// <summary>
-        /// Gets the information about the file/directory.
+        /// Refreshes the state of the file/directory.
         /// </summary>
-        /// <returns>A <see cref="IFileSystemStructureLinkInfo"/> object representing the information about the file/directory.</returns>
-        protected abstract IFileSystemStructureLinkInfo GetInfo();
+        public void Refresh() => _info = GetInfo();
+        /// <summary>
+        /// Refreshes the state of the file/directory.
+        /// </summary>
+        public async Task RefreshAsync() => _info = await GetInfoAsync().ConfigureAwait(false);
+
+        private protected abstract IFileSystemStructureLinkInfo GetInfo();
+        private protected abstract Task<IFileSystemStructureLinkInfo> GetInfoAsync();
 
         /// <summary>
         /// Demands a read access to the file/directory.

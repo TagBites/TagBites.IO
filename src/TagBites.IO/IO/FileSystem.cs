@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -133,6 +133,7 @@ namespace TagBites.IO
         public event EventHandler<FileSystemLinkChangeEventArgs> Deleted;
 
         private IFileSystemOperations Operations { get; }
+        private IFileSystemAsyncOperations OperationsAsync { get; }
         private IFileSystemReadOperations ReadOperations { get; }
         private IFileSystemAsyncReadOperations ReadOperationsAsync { get; }
         private IFileSystemWriteOperations WriteOperations { get; }
@@ -146,11 +147,11 @@ namespace TagBites.IO
         /// <summary>
         /// Gets whether file system supports permissions. 
         /// </summary>
-        public bool SupportsFileSystemPermissions => PermissionsOperations != null;
+        public bool SupportsPermissions => PermissionsOperations != null;
         /// <summary>
         /// Gets whether file system supports watch operations.
         /// </summary>
-        public bool SupportsFileSystemWatch => WatchOperations != null;
+        public bool SupportsWatcher => WatchOperations != null;
 
         /// <summary>
         /// Gets whether file system supports hidden metadata. 
@@ -182,6 +183,7 @@ namespace TagBites.IO
         private FileSystem(IFileSystemOperations operations)
         {
             Operations = operations ?? throw new ArgumentNullException(nameof(operations));
+            OperationsAsync = operations as IFileSystemAsyncOperations;
 
             ReadOperations = operations as IFileSystemReadOperations ?? new AsyncToSynchReadOperationsWrapper((IFileSystemAsyncReadOperations)operations);
             ReadOperationsAsync = operations as IFileSystemAsyncReadOperations ?? new SynchToAsyncReadOperationsWrapper((IFileSystemReadOperations)operations);
@@ -219,10 +221,26 @@ namespace TagBites.IO
         {
             PathHelper.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
 
-            fullName = CorrectPathInternal(fullName);
+            var info = Operations.GetLinkInfo(CorrectPathInternal(fullName));
+            return GetExistingCore(info);
+        }
+        /// <summary>
+        /// Returns link to existing file/directory with loaded information.
+        /// </summary>
+        /// <param name="fullName">Full name including directory.</param>
+        public async Task<FileSystemStructureLink> GetExistingAsync(string fullName)
+        {
+            PathHelper.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
 
-            var info = Operations.GetLinkInfo(fullName);
-            if (info == null || !info.Exists || !info.IsDirectory && !(info is IFileLinkInfo))
+            fullName = CorrectPathInternal(fullName);
+            var info = OperationsAsync == null
+                ? Operations.GetLinkInfo(fullName)
+                : await OperationsAsync.GetLinkInfoAsync(fullName).ConfigureAwait(false);
+            return GetExistingCore(info);
+        }
+        private FileSystemStructureLink GetExistingCore(IFileSystemStructureLinkInfo info)
+        {
+            if (info is not { Exists: true } || info.IsDirectory && info is not IFileLinkInfo)
                 return null;
 
             if (info.IsDirectory)
@@ -230,6 +248,7 @@ namespace TagBites.IO
 
             return new FileLink(this, (IFileLinkInfo)info);
         }
+
         /// <summary>
         /// Returns link to file.
         /// </summary>
@@ -237,16 +256,40 @@ namespace TagBites.IO
         public FileLink GetFile(string fullName)
         {
             PathHelper.ArgumentIsValidFullFileName(fullName, nameof(fullName));
+
             return new FileLink(this, CorrectPathInternal(fullName));
         }
         /// <summary>
+        /// Returns link to file with loaded information.
+        /// </summary>
+        /// <param name="fullName">Full name including directory.</param>
+        public async Task<FileLink> GetFileAsync(string fullName)
+        {
+            PathHelper.ArgumentIsValidFullFileName(fullName, nameof(fullName));
+
+            var info = await GetFileInfoAsyncInternal(CorrectPathInternal(fullName)).ConfigureAwait(false);
+            return new FileLink(this, (IFileLinkInfo)info);
+        }
+
+        /// <summary>
         /// Returns link to directory.
         /// </summary>
-        /// <param name="fullName">Full name including parent directory.</param>
+        /// <param name="fullName">Full name including parent directories.</param>
         public DirectoryLink GetDirectory(string fullName)
         {
             PathHelper.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
             return new DirectoryLink(this, CorrectPathInternal(fullName));
+        }
+        /// <summary>
+        /// Returns link to directory with loaded information.
+        /// </summary>
+        /// <param name="fullName">Full name including parent directories.</param>
+        public async Task<DirectoryLink> GetDirectoryAsync(string fullName)
+        {
+            PathHelper.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
+
+            var info = await GetDirectoryInfoAsyncInternal(CorrectPathInternal(fullName)).ConfigureAwait(false);
+            return new DirectoryLink(this, info);
         }
 
         internal DirectoryLink GetParentDirectoryLinkInternal(string fullName)
@@ -276,20 +319,32 @@ namespace TagBites.IO
             return Operations.CorrectPath(path);
         }
 
-        internal IFileLinkInfo GetFileInfoInternal(FileLink fileLink)
+        internal IFileSystemStructureLinkInfo GetFileInfoInternal(string fullName)
         {
-            var info = Operations.GetLinkInfo(fileLink.FullName);
+            var info = Operations.GetLinkInfo(fullName);
+            return GetFileInfoCore(fullName, info);
+        }
+        internal async Task<IFileSystemStructureLinkInfo> GetFileInfoAsyncInternal(string fullName)
+        {
+            var info = OperationsAsync == null
+                ? Operations.GetLinkInfo(fullName)
+                : await OperationsAsync.GetLinkInfoAsync(fullName).ConfigureAwait(false);
+            return GetFileInfoCore(fullName, info);
+        }
+        private static IFileSystemStructureLinkInfo GetFileInfoCore(string fullName, IFileSystemStructureLinkInfo info)
+        {
             if (info != null)
             {
-                if (info.IsDirectory || !(info is IFileLinkInfo))
-                    return new ExistsAsDifferentFileSystemLinkInfo(fileLink.FullName, true);
+                if (info.IsDirectory || info is not IFileLinkInfo file)
+                    return new ExistsAsDifferentFileSystemLinkInfo(fullName, true);
 
-                if (info.Exists)
-                    return (IFileLinkInfo)info;
+                if (file.Exists)
+                    return file;
             }
 
-            return new NotFoundFileLinkInfo(fileLink.FullName);
+            return new NotFoundFileLinkInfo(fullName);
         }
+
         internal Stream ReadFileInternal(FileLink fileLink)
         {
             fileLink.Refresh();
@@ -525,20 +580,32 @@ namespace TagBites.IO
         internal bool TryLockFileInternal(FileLink fileLink, bool lockReadAccess, bool takeOver) => throw new NotSupportedException();
         internal void UnlockFileInternal() => throw new NotSupportedException();
 
-        internal IFileSystemStructureLinkInfo GetDirectoryInfoInternal(DirectoryLink directoryLink)
+        internal IFileSystemStructureLinkInfo GetDirectoryInfoInternal(string fullName)
         {
-            var info = Operations.GetLinkInfo(directoryLink.FullName);
+            var info = Operations.GetLinkInfo(fullName);
+            return GetDirectoryInfoCore(fullName, info);
+        }
+        internal async Task<IFileSystemStructureLinkInfo> GetDirectoryInfoAsyncInternal(string fullName)
+        {
+            var info = OperationsAsync == null
+                ? Operations.GetLinkInfo(fullName)
+                : await OperationsAsync.GetLinkInfoAsync(fullName).ConfigureAwait(false);
+            return GetDirectoryInfoCore(fullName, info);
+        }
+        private static IFileSystemStructureLinkInfo GetDirectoryInfoCore(string fullName, IFileSystemStructureLinkInfo info)
+        {
             if (info != null)
             {
                 if (!info.IsDirectory)
-                    return new ExistsAsDifferentFileSystemLinkInfo(directoryLink.FullName, true);
+                    return new ExistsAsDifferentFileSystemLinkInfo(fullName, true);
 
                 if (info.Exists)
                     return info;
             }
 
-            return new NotFoundFileLinkInfo(directoryLink.FullName);
+            return new NotFoundFileLinkInfo(fullName);
         }
+
         internal void CreateDirectoryInternal(DirectoryLink directoryLink)
         {
             if (directoryLink.Exists)

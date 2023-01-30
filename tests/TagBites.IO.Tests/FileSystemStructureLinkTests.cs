@@ -707,7 +707,7 @@ namespace TagBites.IO.Tests
         {
             var link = GetFileSystemStructureLink(linkType, true);
 
-            if (!DefaultFileSystem.SupportsFileSystemPermissions)
+            if (!DefaultFileSystem.SupportsPermissions)
                 Assert.Throws<IOException>(() => link.DemandReadAccess());
         }
 
@@ -737,7 +737,7 @@ namespace TagBites.IO.Tests
         {
             var link = GetFileSystemStructureLink(linkType, true);
 
-            if (!DefaultFileSystem.SupportsFileSystemPermissions)
+            if (!DefaultFileSystem.SupportsPermissions)
                 Assert.Throws<IOException>(() => link.DemandWriteAccess());
         }
 

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using TagBites.Utils;
 
@@ -111,10 +111,7 @@ namespace TagBites.IO
         /// <returns>A <see cref="IFileSystemLinkWatcher"/> object for listening to a directory change notifications and raises events when a directory changes.</returns>
         public IFileSystemLinkWatcher CreateWatcher(bool recursive = false) => FileSystem.CreateDirectoryWatcherInternal(this, recursive);
 
-        /// <summary>
-        /// Gets the information about the directory.
-        /// </summary>
-        /// <returns>A <see cref="IFileSystemStructureLinkInfo"/> object representing the information about the directory.</returns>
-        protected override IFileSystemStructureLinkInfo GetInfo() => FileSystem.GetDirectoryInfoInternal(this);
+        private protected override IFileSystemStructureLinkInfo GetInfo() => FileSystem.GetDirectoryInfoInternal(FullName);
+        private protected override Task<IFileSystemStructureLinkInfo> GetInfoAsync() => FileSystem.GetDirectoryInfoAsyncInternal(FullName);
     }
 }
