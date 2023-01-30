@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.ComponentModel;
 using System.Threading.Tasks;
 
 namespace TagBites.IO
@@ -80,13 +81,32 @@ namespace TagBites.IO
         Task DeleteAsync();
 
         /// <summary>
-        /// Refreshes the state of the file/directory/file version.
+        /// Loads information (like Exists, ModifyTime, etc.) about file/directory if its not loaded already.
         /// </summary>
-        void Refresh();
+        void LoadInfo();
+        /// <summary>
+        /// Loads information (like Exists, ModifyTime, etc.) about file/directory if its not loaded already.
+        /// </summary>
+        Task LoadInfoAsync();
+
+        /// <summary>
+        /// Refreshes information (like Exists, ModifyTime, etc.) about file/directory.
+        /// </summary>
+        void RefreshInfo();
+        /// <summary>
+        /// Refreshes information (like Exists, ModifyTime, etc.) about file/directory.
+        /// </summary>
+        Task RefreshInfoAsync();
 
         /// <summary>
         /// Demands a read access to the file/directory/file version.
         /// </summary>
         void DemandReadAccess();
+
+        /// <summary>
+        /// Refreshes information (like Exists, ModifyTime, etc.) about file/directory.
+        /// </summary>
+        [Obsolete("Please use " + nameof(RefreshInfo) + "instead.", true), EditorBrowsable(EditorBrowsableState.Never)]
+        void Refresh();
     }
 }

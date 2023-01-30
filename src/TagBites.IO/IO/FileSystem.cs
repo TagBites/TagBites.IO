@@ -347,7 +347,6 @@ namespace TagBites.IO
 
         internal Stream ReadFileInternal(FileLink fileLink)
         {
-            fileLink.Refresh();
             fileLink.DemandReadAccess();
 
             try
@@ -360,14 +359,14 @@ namespace TagBites.IO
                 throw;
             }
         }
-        internal Task<Stream> ReadFileAsyncInternal(FileLink fileLink)
+        internal async Task<Stream> ReadFileAsyncInternal(FileLink fileLink)
         {
-            fileLink.Refresh();
+            await fileLink.LoadInfoAsync().ConfigureAwait(false);
             fileLink.DemandReadAccess();
 
             try
             {
-                return ReadOperationsAsync.ReadFileAsync(fileLink);
+                return await ReadOperationsAsync.ReadFileAsync(fileLink).ConfigureAwait(false);
             }
             catch
             {
@@ -478,8 +477,13 @@ namespace TagBites.IO
 
             CheckWriteSupport();
 
-            var parent = fileLink.Parent;
+            await fileLink.LoadInfoAsync().ConfigureAwait(false);
+
             var exists = fileLink.Exists;
+            var parent = fileLink.Parent;
+
+            if (parent != null)
+                await parent.LoadInfoAsync().ConfigureAwait(false);
 
             if (exists)
             {
@@ -554,11 +558,18 @@ namespace TagBites.IO
         }
         internal async Task DeleteFileAsyncInternal(FileLink fileLink)
         {
+            await fileLink.LoadInfoAsync().ConfigureAwait(false);
+
             if (!fileLink.Exists)
                 return;
 
             CheckWriteSupport();
-            fileLink.Parent?.DemandWriteAccess();
+
+            if (fileLink.Parent is { } parent)
+            {
+                await parent.LoadInfoAsync().ConfigureAwait(false);
+                parent.DemandWriteAccess();
+            }
 
             var e = new FileSystemLinkChangeEventArgs(fileLink, FileSystemLinkEventType.Delete);
             Deleting?.Invoke(this, e);
@@ -640,6 +651,8 @@ namespace TagBites.IO
         }
         internal async Task CreateDirectoryAsyncInternal(DirectoryLink directoryLink)
         {
+            await directoryLink.LoadInfoAsync().ConfigureAwait(false);
+
             if (directoryLink.Exists)
                 return;
 
@@ -649,6 +662,9 @@ namespace TagBites.IO
             CheckWriteSupport();
 
             var parent = directoryLink.Parent;
+            if (parent != null)
+                await parent.LoadInfoAsync().ConfigureAwait(false);
+
             if (parent?.Exists == false)
                 await parent.CreateAsync().ConfigureAwait(false);
 
@@ -696,11 +712,17 @@ namespace TagBites.IO
         }
         internal async Task DeleteDirectoryAsyncInternal(DirectoryLink directoryLink, bool recursive)
         {
+            await directoryLink.LoadInfoAsync().ConfigureAwait(false);
             if (!directoryLink.Exists)
                 return;
 
             CheckWriteSupport();
-            directoryLink.Parent?.DemandWriteAccess();
+
+            if (directoryLink.Parent is { } parent)
+            {
+                await parent.LoadInfoAsync().ConfigureAwait(false);
+                parent.DemandWriteAccess();
+            }
 
             var e = new FileSystemLinkChangeEventArgs(directoryLink, FileSystemLinkEventType.Delete);
             Deleting?.Invoke(this, e);
@@ -794,6 +816,7 @@ namespace TagBites.IO
                 while (stack.Count > 0)
                 {
                     var directory = stack.Pop();
+                    await directory.LoadInfoAsync().ConfigureAwait(false);
 
                     // Search
                     options.SearchPatternHandled = false;
@@ -892,6 +915,13 @@ namespace TagBites.IO
 
             return HistoryOperations.GetFileVersionInfo(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime);
         }
+        internal Task<IFileVersionLinkInfo> GetFileVersionInfoAsyncInternal(FileVersionLink fileVersionLink)
+        {
+            CheckFileHistorySupport();
+
+            return HistoryOperationsAsync.GetFileVersionInfoAsync(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime);
+        }
+
         internal Stream ReadFileVersionInternal(FileVersionLink fileLink)
         {
             CheckFileHistorySupport();
@@ -1049,6 +1079,8 @@ namespace TagBites.IO
         }
         internal async Task UpdateMetadataAsyncInternal(FileSystemStructureLink link, IFileSystemLinkMetadata metadata)
         {
+            await link.LoadInfoAsync().ConfigureAwait(false);
+
             if (metadata.IsReadOnly.HasValue && !SupportsIsReadOnlyMetadata)
                 throw new NotSupportedException($"Updating field {nameof(metadata.IsReadOnly)} is not supported");
 
@@ -1060,7 +1092,12 @@ namespace TagBites.IO
 
             CheckWriteSupport();
             link.DemandReadAccess();
-            link.Parent?.DemandWriteAccess();
+
+            if (link.Parent is { } parent)
+            {
+                await parent.LoadInfoAsync().ConfigureAwait(false);
+                parent.DemandWriteAccess();
+            }
 
             try
             {
@@ -1085,6 +1122,9 @@ namespace TagBites.IO
         }
         internal async Task<bool> HasEqualContentAsyncInternal(IFileResourceLink item1, IFileResourceLink item2)
         {
+            await item1.LoadInfoAsync().ConfigureAwait(false);
+            await item2.LoadInfoAsync().ConfigureAwait(false);
+
             if (item1.Length != item2.Length)
                 return false;
 
@@ -1215,10 +1255,6 @@ namespace TagBites.IO
             (Operations as IDisposable)?.Dispose();
         }
 
-        internal static Task<FileSystemStructureLink> TransferToAsync(IFileSystemLink source, DirectoryLink destination, TransferOptions options)
-        {
-            return Task.Run(() => TransferTo(source, destination, options));
-        }
         internal static FileSystemStructureLink TransferTo(IFileSystemLink source, DirectoryLink destination, TransferOptions options)
         {
             if (source is IFileResourceLink sf)
@@ -1232,6 +1268,22 @@ namespace TagBites.IO
 
                 var newItem = destination.GetDirectory(source.Name);
                 Transfer((DirectoryLink)source, newItem, options);
+                return newItem;
+            }
+        }
+        internal static async Task<FileSystemStructureLink> TransferToAsync(IFileSystemLink source, DirectoryLink destination, TransferOptions options)
+        {
+            if (source is IFileResourceLink sf)
+            {
+                var newItem = await destination.GetFileAsync(source.Name).ConfigureAwait(false);
+                await TransferAsync(sf, newItem, options).ConfigureAwait(false);
+                return newItem;
+            }
+            else
+            {
+
+                var newItem = await destination.GetDirectoryAsync(source.Name).ConfigureAwait(false);
+                await TransferAsync((DirectoryLink)source, newItem, options).ConfigureAwait(false);
                 return newItem;
             }
         }
@@ -1379,6 +1431,162 @@ namespace TagBites.IO
                 }
             }
         }
+        internal static async Task TransferAsync(DirectoryLink source, DirectoryLink destination, TransferOptions options)
+        {
+            var mode = options.Mode;
+
+            if (mode == FileSystemLinkTransferMode.Move)
+                source.FileSystem.CheckWriteSupport();
+            destination.FileSystem.CheckWriteSupport();
+
+            var toMove = new Stack<Tuple<FileSystemStructureLink, FileSystemStructureLink, bool>>();
+            toMove.Push(Tuple.Create((FileSystemStructureLink)source, (FileSystemStructureLink)destination, false));
+
+            while (toMove.Count > 0)
+            {
+                var (item1, item2, item3) = toMove.Pop();
+                if (options.IgnoredPaths?.Contains(item1.FullName) == true)
+                    continue;
+
+                // Files
+                if (item1 is FileLink sf)
+                {
+                    Transfer(sf, (FileLink)item2, options);
+                    continue;
+                }
+
+                // Directories
+                var sd = (DirectoryLink)item1;
+                var dd = (DirectoryLink)item2;
+
+                await sd.LoadInfoAsync().ConfigureAwait(false);
+                await dd.LoadInfoAsync().ConfigureAwait(false);
+
+                var moved = item3;
+                var overwrite = false;
+
+                if (mode != FileSystemLinkTransferMode.Synch && mode != FileSystemLinkTransferMode.FullSynch && dd.FullNameExists)
+                {
+                    var resolveMode = options.ConflictResolver(sd, dd);
+                    switch (resolveMode)
+                    {
+                        case FileSystemConflictResolveMode.Skip:
+                            continue;
+                        case FileSystemConflictResolveMode.ChangeSourceName:
+                            dd = GetDirectoryWithNextUniqueName(dd);
+                            break;
+                        case FileSystemConflictResolveMode.Overwrite:
+                            if (dd.ExistsAsDifferentResource)
+                                throw new IOException("File with the same name already exists.");
+                            overwrite = true;
+                            break;
+                        case FileSystemConflictResolveMode.Error:
+                            throw new IOException($"Directory already exists ({dd.FullName}).");
+                    }
+                }
+                else if ((mode == FileSystemLinkTransferMode.Synch || mode == FileSystemLinkTransferMode.FullSynch) && dd.ExistsAsDifferentResource)
+                {
+                    var file = await dd.FileSystem.GetFileAsync(dd.FullName).ConfigureAwait(false);
+                    await file.DeleteAsync().ConfigureAwait(false);
+                }
+
+                if (overwrite)
+                    await dd.DeleteAsync(true).ConfigureAwait(false);
+
+                if (mode == FileSystemLinkTransferMode.Move && sd.FileSystem == dd.FileSystem && !dd.Exists)
+                {
+                    sd.DemandReadAccess();
+                    dd.DemandWriteAccess();
+
+                    if (dd.Parent is { } parent)
+                    {
+                        await parent.LoadInfoAsync().ConfigureAwait(false);
+                        parent.DemandWriteAccess();
+                    }
+
+                    var e = new FileSystemLinkMoveEventArgs(sd, dd);
+                    sd.FileSystem.Moving?.Invoke(source.FileSystem, e);
+                    try
+                    {
+                        sd.FileSystem.WriteOperations.MoveDirectory(sd, dd);
+                    }
+                    catch
+                    {
+                        sd.NeedRefresh();
+                        dd.NeedRefresh();
+                        throw;
+                    }
+                    sd.FileSystem.Moved?.Invoke(source.FileSystem, e);
+                }
+                else if (mode == FileSystemLinkTransferMode.Move)
+                {
+                    var e = new FileSystemLinkMoveEventArgs(source, destination);
+                    if (!moved)
+                    {
+                        source.FileSystem.Moving?.Invoke(source.FileSystem, e);
+                        if (source.FileSystem != destination.FileSystem)
+                            destination.FileSystem.Moving?.Invoke(source.FileSystem, e);
+
+                        var any = false;
+                        foreach (var child in await sd.GetLinksAsync().ConfigureAwait(false))
+                        {
+                            any = true;
+
+                            var childLink = child is FileLink
+                                ? (FileSystemStructureLink)await dd.GetFileAsync(child.Name).ConfigureAwait(false)
+                                : await dd.GetDirectoryAsync(child.Name).ConfigureAwait(false);
+                            toMove.Push(Tuple.Create(child, childLink, false));
+                        }
+
+                        if (any)
+                            toMove.Push(Tuple.Create((FileSystemStructureLink)sd, (FileSystemStructureLink)dd, true));
+                        else
+                            moved = true;
+                    }
+
+                    if (moved)
+                    {
+                        await dd.CreateAsync().ConfigureAwait(false);
+                        await sd.DeleteAsync().ConfigureAwait(false);
+
+                        source.FileSystem.Moved?.Invoke(source.FileSystem, e);
+                        if (source.FileSystem != destination.FileSystem)
+                            destination.FileSystem.Moved?.Invoke(source.FileSystem, e);
+                    }
+                }
+                else
+                {
+                    await dd.CreateAsync().ConfigureAwait(false);
+
+                    var existing = mode == FileSystemLinkTransferMode.FullSynch
+                        ? new HashSet<string>()
+                        : null;
+
+                    foreach (var child in await sd.GetLinksAsync().ConfigureAwait(false))
+                    {
+                        existing?.Add(child.Name);
+
+                        var childLink = child is FileLink
+                            ? (FileSystemStructureLink)await dd.GetFileAsync(child.Name).ConfigureAwait(false)
+                            : await dd.GetDirectoryAsync(child.Name).ConfigureAwait(false);
+                        toMove.Push(Tuple.Create(child, childLink, false));
+                    }
+
+                    if (existing != null)
+                    {
+                        foreach (var child in await dd.GetLinksAsync().ConfigureAwait(false))
+                            if (!existing.Contains(child.Name) && options.IgnoredPaths?.Contains(child.FullName) != true)
+                            {
+                                if (child is DirectoryLink d)
+                                    await d.DeleteAsync(true).ConfigureAwait(false);
+                                else
+                                    await child.DeleteAsync().ConfigureAwait(false);
+                            }
+                    }
+                }
+            }
+        }
+
         internal static void Transfer(IFileResourceLink source, FileLink destination, TransferOptions options)
         {
             var mode = options.Mode;
@@ -1409,7 +1617,10 @@ namespace TagBites.IO
                 }
             }
             else if (mode == FileSystemLinkTransferMode.Synch && destination.ExistsAsDifferentResource)
-                destination.FileSystem.GetDirectory(destination.FullName).Delete(true);
+            {
+                var directory = destination.FileSystem.GetDirectory(destination.FullName);
+                directory.Delete(true);
+            }
 
             if (mode == FileSystemLinkTransferMode.Move)
             {
@@ -1472,13 +1683,111 @@ namespace TagBites.IO
                 }
             }
         }
-        internal static Task TransferAsync(DirectoryLink source, DirectoryLink destination, TransferOptions options)
+        internal static async Task TransferAsync(IFileResourceLink source, FileLink destination, TransferOptions options)
         {
-            return Task.Run(() => Transfer(source, destination, options));
-        }
-        internal static Task TransferAsync(IFileResourceLink source, FileLink destination, TransferOptions options)
-        {
-            return Task.Run(() => Transfer(source, destination, options));
+            await source.LoadInfoAsync().ConfigureAwait(false);
+            await destination.LoadInfoAsync().ConfigureAwait(false);
+
+            var mode = options.Mode;
+            if (mode == FileSystemLinkTransferMode.FullSynch)
+                mode = FileSystemLinkTransferMode.Synch;
+
+            if (mode == FileSystemLinkTransferMode.Move)
+                source.FileSystem.CheckWriteSupport();
+            destination.FileSystem.CheckWriteSupport();
+
+            if (mode != FileSystemLinkTransferMode.Synch && destination.FullNameExists)
+            {
+                var resolveMode = options.ConflictResolver(source, destination);
+                switch (resolveMode)
+                {
+                    case FileSystemConflictResolveMode.Skip:
+                        return;
+                    case FileSystemConflictResolveMode.ChangeSourceName:
+                        destination = GetFileWithNextUniqueName(destination);
+                        break;
+                    case FileSystemConflictResolveMode.Overwrite:
+                        if (destination.ExistsAsDifferentResource)
+                            throw new IOException("Directory with the same name already exists.");
+                        break;
+                    case FileSystemConflictResolveMode.MergeDirectories:
+                    case FileSystemConflictResolveMode.Error:
+                        throw new IOException($"File already exists ({destination.FullName}).");
+                }
+            }
+            else if (mode == FileSystemLinkTransferMode.Synch && destination.ExistsAsDifferentResource)
+            {
+                var directory = await destination.FileSystem.GetDirectoryAsync(destination.FullName).ConfigureAwait(false);
+                await directory.DeleteAsync(true).ConfigureAwait(false);
+            }
+
+            if (mode == FileSystemLinkTransferMode.Move)
+            {
+                if (source.FileSystem == destination.FileSystem && source is FileLink sf)
+                {
+                    source.DemandReadAccess();
+                    destination.DemandWriteAccess();
+
+                    if (destination.Parent is { } parent)
+                    {
+                        await parent.LoadInfoAsync().ConfigureAwait(false);
+                        parent.DemandWriteAccess();
+                    }
+
+                    var e = new FileSystemLinkMoveEventArgs(sf, destination);
+                    source.FileSystem.Moving?.Invoke(source.FileSystem, e);
+
+                    if (destination.Exists)
+                        await destination.DeleteAsync().ConfigureAwait(false);
+
+                    try
+                    {
+                        var info = source.FileSystem.WriteOperationsAsync != null
+                            ? await source.FileSystem.WriteOperationsAsync.MoveFileAsync(sf, destination, true).ConfigureAwait(false)
+                            : source.FileSystem.WriteOperations.MoveFile(sf, destination, true);
+                        sf.Update(new NotFoundFileLinkInfo(source.FullName));
+                        destination.Update(info);
+                    }
+                    catch
+                    {
+                        sf.NeedRefresh();
+                        destination.NeedRefresh();
+                        throw;
+                    }
+                    source.FileSystem.Moved?.Invoke(source.FileSystem, e);
+                }
+                else
+                {
+                    var e = new FileSystemLinkMoveEventArgs(source, destination);
+                    source.FileSystem.Moving?.Invoke(source.FileSystem, e);
+                    if (source.FileSystem != destination.FileSystem)
+                        destination.FileSystem.Moving?.Invoke(source.FileSystem, e);
+
+                    using (var dc = await source.ReadAsync().ConfigureAwait(false))
+                        await destination.WriteAsync(dc).ConfigureAwait(false);
+
+                    await source.DeleteAsync().ConfigureAwait(false);
+
+                    source.FileSystem.Moved?.Invoke(source.FileSystem, e);
+                    if (source.FileSystem != destination.FileSystem)
+                        destination.FileSystem.Moved?.Invoke(source.FileSystem, e);
+                }
+            }
+            else
+            {
+                var overwrite = mode == FileSystemLinkTransferMode.Copy
+                    || source.Length != destination.Length
+                    || options.FileContentComparer(source, destination) != true;
+
+                if (overwrite)
+                {
+                    using var dc = await source.ReadAsync().ConfigureAwait(false);
+                    await destination.WriteAsync(dc).ConfigureAwait(false);
+
+                    if (mode == FileSystemLinkTransferMode.Synch /*|| mode == FileSystemLinkTransferMode.FullSynch*/)
+                        await destination.UpdateMetadataAsync(new FileSystemLinkMetadata { LastWriteTime = source.ModifyTime });
+                }
+            }
         }
 
         internal IFileSystemLinkWatcher CreateFileWatcherInternal(FileLink fileLink)

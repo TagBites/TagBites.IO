@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
@@ -15,8 +15,8 @@ namespace TagBites.IO.Operations
         /// </summary>
         /// <param name="fullName">The full path of the fle.</param>
         /// <param name="modifyTime">The <see cref="DateTime"/> of a file modification.</param>
-        /// <returns>A <see cref="IFileVersionLinkInfo"/> object representing a file version.</returns>
-        IFileVersionLinkInfo GetFileVersionInfo(string fullName, DateTime modifyTime);
+        /// <returns>A <see cref="Task"/> of <see cref="IFileVersionLinkInfo"/> object representing a file version.</returns>
+        Task<IFileVersionLinkInfo> GetFileVersionInfoAsync(string fullName, DateTime modifyTime);
 
         /// <summary>
         /// Determines whether a file version has access to read.

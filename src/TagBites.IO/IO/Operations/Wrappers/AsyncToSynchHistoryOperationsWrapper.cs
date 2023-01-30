@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
@@ -15,7 +15,7 @@ namespace TagBites.IO.Operations
         }
 
 
-        public IFileVersionLinkInfo GetFileVersionInfo(string fullName, DateTime modifyTime) => Proxy.GetFileVersionInfo(fullName, modifyTime);
+        public IFileVersionLinkInfo GetFileVersionInfo(string fullName, DateTime modifyTime) => Proxy.GetFileVersionInfoAsync(fullName, modifyTime).GetAwaiter().GetResult();
         public bool HasReadAccess(FileVersionLink link) => Proxy.HasReadAccess(link);
         public bool HasWriteAccess(FileVersionLink link) => Proxy.HasWriteAccess(link);
 

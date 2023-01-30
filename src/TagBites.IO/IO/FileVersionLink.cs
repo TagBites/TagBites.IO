@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
@@ -22,7 +23,7 @@ namespace TagBites.IO
         /// Gets information about file version.
         /// <returns>A <see cref="IFileVersionLinkInfo"/> object representing information about a file version.</returns>
         /// </summary>
-        public IFileVersionLinkInfo Info => _info ??= GetInfo();
+        public IFileVersionLinkInfo Info => _info ??= FileSystem.GetFileVersionInfoInternal(this);
         /// <summary>
         /// Gets the link to the source file.
         /// <returns>A <see cref="FileLink"/> object representing the link to the source file.</returns>
@@ -147,13 +148,18 @@ namespace TagBites.IO
         /// <returns>The task object representing the asynchronous operation.</returns>
         public Task RestoreAsync() => FileSystem.RestoreFileVersionAsyncInternal(this);
 
-        /// <summary>
-        /// Refreshes the state of the file version.
-        /// </summary>
-        public void Refresh() => _info = GetInfo();
+        /// <inheritdoc />
+        public void LoadInfo() => _info ??= FileSystem.GetFileVersionInfoInternal(this);
+        /// <inheritdoc />
+        public async Task LoadInfoAsync() => _info ??= await FileSystem.GetFileVersionInfoAsyncInternal(this).ConfigureAwait(false);
+
+        /// <inheritdoc />
+        public void RefreshInfo() => _info = FileSystem.GetFileVersionInfoInternal(this);
+        /// <inheritdoc />
+        public async Task RefreshInfoAsync() => _info = await FileSystem.GetFileVersionInfoAsyncInternal(this).ConfigureAwait(false);
+
         internal void NeedRefresh() => _info = null;
         internal void Update(IFileVersionLinkInfo info) => _info = info;
-        private IFileVersionLinkInfo GetInfo() => FileSystem.GetFileVersionInfoInternal(this);
 
         /// <summary>
         /// Demands a read access to the file version.
@@ -216,5 +222,11 @@ namespace TagBites.IO
         /// <param name="right">The second <see cref="FileVersionLink"/> object to compare.</param>
         /// <returns><see langword="true" /> if the <see cref="FileVersionLink"/> objects are considered different; otherwise, <see langword="false" />.</returns>
         public static bool operator !=(FileVersionLink left, FileVersionLink right) => !Equals(left, right);
+
+        /// <summary>
+        /// Refreshes information (like Exists, ModifyTime, etc.) about file/directory.
+        /// </summary>
+        [Obsolete("Please use " + nameof(RefreshInfo) + "instead.", true), EditorBrowsable(EditorBrowsableState.Never)]
+        public void Refresh() => RefreshInfo();
     }
 }

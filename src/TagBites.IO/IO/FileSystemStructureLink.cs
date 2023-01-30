@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Threading.Tasks;
 using TagBites.Utils;
 
@@ -187,6 +188,16 @@ namespace TagBites.IO
                 : FileSystem.CreateDirectoryWatcherInternal((DirectoryLink)this, false);
         }
 
+        /// <inheritdoc />
+        public void LoadInfo() => _info ??= GetInfo();
+        /// <inheritdoc />
+        public async Task LoadInfoAsync() => _info ??= await GetInfoAsync().ConfigureAwait(false);
+
+        /// <inheritdoc />
+        public void RefreshInfo() => _info = GetInfo();
+        /// <inheritdoc />
+        public async Task RefreshInfoAsync() => _info = await GetInfoAsync().ConfigureAwait(false);
+
         internal void NeedRefresh() => _info = null;
         internal void Update(IFileSystemStructureLinkInfo info)
         {
@@ -196,15 +207,6 @@ namespace TagBites.IO
             //_parent = null;
             _info = info;
         }
-
-        /// <summary>
-        /// Refreshes the state of the file/directory.
-        /// </summary>
-        public void Refresh() => _info = GetInfo();
-        /// <summary>
-        /// Refreshes the state of the file/directory.
-        /// </summary>
-        public async Task RefreshAsync() => _info = await GetInfoAsync().ConfigureAwait(false);
 
         private protected abstract IFileSystemStructureLinkInfo GetInfo();
         private protected abstract Task<IFileSystemStructureLinkInfo> GetInfoAsync();
@@ -282,5 +284,11 @@ namespace TagBites.IO
         /// <param name="right">The second <see cref="FileSystemStructureLink"/> object to compare.</param>
         /// <returns><see langword="true" /> if the <see cref="FileSystemStructureLink"/> objects are considered different; otherwise, <see langword="false" />.</returns>
         public static bool operator !=(FileSystemStructureLink left, FileSystemStructureLink right) => !Equals(left, right);
+
+        /// <summary>
+        /// Refreshes information (like Exists, ModifyTime, etc.) about file/directory.
+        /// </summary>
+        [Obsolete("Please use " + nameof(RefreshInfo) + "instead.", true), EditorBrowsable(EditorBrowsableState.Never)]
+        public void Refresh() => RefreshInfo();
     }
 }
