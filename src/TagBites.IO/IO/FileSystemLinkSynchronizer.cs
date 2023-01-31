@@ -1,18 +1,19 @@
-﻿namespace TagBites.IO;
+namespace TagBites.IO;
 
 /// <summary>
 /// Provides synchronization mechanism for file systems.
 /// </summary>
+[PublicAPI]
 public class FileSystemLinkSynchronizer : IDisposable
 {
-    private readonly object RootLocker = new();
-    private readonly object SynchLocker = new();
-    private readonly List<Item> m_items = new();
-    private readonly List<LinkWatcher> m_watchers = new();
+    private readonly object _rootLocker = new();
+    private readonly object _synchLocker = new();
+    private readonly List<Item> _items = new();
+    private readonly List<LinkWatcher> _watchers = new();
     private bool _enabled;
-    private bool m_synchronized;
-    private Task m_synchTask;
-    private readonly LinkedList<PendingSynch> m_pendingSynch = new();
+    private bool _synchronized;
+    private Task? _synchTask;
+    private readonly LinkedList<PendingSynch> _pendingSynch = new();
 
     /// <summary>
     /// Gets or sets a value indicating whether the synchronizer is enabled.
@@ -23,7 +24,7 @@ public class FileSystemLinkSynchronizer : IDisposable
         get => _enabled;
         set
         {
-            lock (RootLocker)
+            lock (_rootLocker)
             {
                 if (_enabled == value)
                     return;
@@ -41,7 +42,7 @@ public class FileSystemLinkSynchronizer : IDisposable
     /// Gets nullable boolean a value indicating whether the files and directories are synchronized.
     /// </summary>
     /// <returns><see langword="true" /> if the files and directories are synchronized; otherwise, <see langword="false" />. If no value is set, returns a null reference.</returns>
-    public bool? Synchronized => Enabled ? m_synchronized : null;
+    public bool? Synchronized => Enabled ? _synchronized : null;
 
     /// <summary>
     /// 
@@ -60,16 +61,16 @@ public class FileSystemLinkSynchronizer : IDisposable
     /// <param name="mode">The file system synchronization mode.</param>
     public void Add(FileSystemStructureLink source, DirectoryLink destination, FileSystemSynchronizeMode mode)
     {
-        Item item;
+        Item? item;
 
-        lock (RootLocker)
+        lock (_rootLocker)
         {
-            item = m_items.FirstOrDefault(x => x.Source == source && x.Destination == destination);
+            item = _items.FirstOrDefault(x => x.Source == source && x.Destination == destination);
             if (item != null)
                 throw new Exception("This pair is already registered.");
 
-            item = new Item() { Source = source, Destination = destination, Mode = mode };
-            m_items.Add(item);
+            item = new Item(source, destination, mode);
+            _items.Add(item);
 
             if (Enabled)
                 StartPair(item);
@@ -77,7 +78,7 @@ public class FileSystemLinkSynchronizer : IDisposable
 
         if (Enabled)
         {
-            var synch = new PendingSynch() { Item = item, OnlyWhenEnabled = true };
+            var synch = new PendingSynch(item) { OnlyWhenEnabled = true };
             Pending(new[] { synch });
         }
     }
@@ -89,14 +90,14 @@ public class FileSystemLinkSynchronizer : IDisposable
     /// <returns><see langword="true" /> if the removing was completed correctly; otherwise, <see langword="false" />.</returns>
     public bool Remove(FileSystemStructureLink source, DirectoryLink destination)
     {
-        lock (RootLocker)
+        lock (_rootLocker)
         {
-            var index = m_items.FindIndex(x => x.Source == source && x.Destination == destination);
+            var index = _items.FindIndex(x => x.Source == source && x.Destination == destination);
             if (index == -1)
                 return false;
 
-            var item = m_items[index];
-            m_items.RemoveAt(index);
+            var item = _items[index];
+            _items.RemoveAt(index);
 
             if (Enabled)
                 StopPair(item);
@@ -107,11 +108,11 @@ public class FileSystemLinkSynchronizer : IDisposable
 
     private void Start()
     {
-        List<Exception> exceptions = null;
+        List<Exception>? exceptions = null;
 
-        for (var i = 0; i < m_items.Count; i++)
+        for (var i = 0; i < _items.Count; i++)
         {
-            var item = m_items[i];
+            var item = _items[i];
 
             try
             {
@@ -140,14 +141,14 @@ public class FileSystemLinkSynchronizer : IDisposable
         if (exceptions != null)
             throw new AggregateException(exceptions);
 
-        if (m_items.Count > 0)
+        if (_items.Count > 0)
             ForceSyncAsyncCore(true);
     }
     private void Stop(bool throwExceptions = true)
     {
-        List<Exception> exceptions = null;
+        List<Exception>? exceptions = null;
 
-        foreach (var item in m_items)
+        foreach (var item in _items)
             try
             {
                 StopPair(item);
@@ -156,8 +157,7 @@ public class FileSystemLinkSynchronizer : IDisposable
             {
                 if (throwExceptions)
                 {
-                    if (exceptions == null)
-                        exceptions = new List<Exception>();
+                    exceptions ??= new List<Exception>();
                     exceptions.Add(ex);
                 }
             }
@@ -181,12 +181,12 @@ public class FileSystemLinkSynchronizer : IDisposable
             RemoveWatcher(item.Destination, item);
     }
 
-    private LinkWatcher GetWatcher(FileSystemStructureLink source, bool create = false)
+    private LinkWatcher? GetWatcher(FileSystemStructureLink source, bool create = false)
     {
-        var item = m_watchers.FirstOrDefault(x => (FileSystemStructureLink)x.Watcher.Link == source);
+        var item = _watchers.FirstOrDefault(x => (FileSystemStructureLink)x.Watcher.Link == source);
         if (item == null && create)
         {
-            IFileSystemLinkWatcher watcher = null;
+            IFileSystemLinkWatcher? watcher = null;
             try
             {
                 watcher = source.CreateWatcher();
@@ -203,8 +203,8 @@ public class FileSystemLinkSynchronizer : IDisposable
                 throw;
             }
 
-            item = new LinkWatcher { Watcher = watcher };
-            m_watchers.Add(item);
+            item = new LinkWatcher(watcher);
+            _watchers.Add(item);
         }
 
         return item;
@@ -212,7 +212,7 @@ public class FileSystemLinkSynchronizer : IDisposable
     private void CreateWatcher(FileSystemStructureLink source, Item related)
     {
         var watcher = GetWatcher(source, true);
-        watcher.Related.Add(related);
+        watcher!.Related.Add(related);
     }
     private void RemoveWatcher(FileSystemStructureLink source, Item related)
     {
@@ -233,7 +233,7 @@ public class FileSystemLinkSynchronizer : IDisposable
                 // Ignore
             }
 
-            m_watchers.Remove(watcher);
+            _watchers.Remove(watcher);
         }
     }
 
@@ -243,15 +243,15 @@ public class FileSystemLinkSynchronizer : IDisposable
         {
             Task.Run(() =>
             {
-                List<Item> items = null;
+                List<Item>? items = null;
 
-                lock (RootLocker)
+                lock (_rootLocker)
                     if (Enabled)
-                        items = m_watchers.FirstOrDefault(x => x.Watcher == sender)?.Related.ToList();
+                        items = _watchers.FirstOrDefault(x => x.Watcher == sender)?.Related.ToList();
 
                 if (items != null)
                 {
-                    var pendingSynch = items.Select(x => new PendingSynch { Item = x, Change = e, OnlyWhenEnabled = true });
+                    var pendingSynch = items.Select(x => new PendingSynch(x) { Change = e, OnlyWhenEnabled = true });
                     Pending(pendingSynch);
                 }
             });
@@ -283,9 +283,9 @@ public class FileSystemLinkSynchronizer : IDisposable
         if (Synchronized == true)
             return;
 
-        Task task;
-        lock (SynchLocker)
-            task = m_synchTask;
+        Task? task;
+        lock (_synchLocker)
+            task = _synchTask;
 
         Task.WaitAll(new[] { task ?? ForceSyncAsync() }, timeoutInMilliseconds);
     }
@@ -299,11 +299,11 @@ public class FileSystemLinkSynchronizer : IDisposable
     {
         List<Item> items;
 
-        lock (RootLocker)
-            items = m_items.ToList();
+        lock (_rootLocker)
+            items = _items.ToList();
 
         if (items.Count == 0)
-            return Task.FromResult<object>(null);
+            return Task.CompletedTask;
 
         return Task.Run(() =>
         {
@@ -311,27 +311,26 @@ public class FileSystemLinkSynchronizer : IDisposable
                 return;
 
             var syncs = items
-                .Select(x => new PendingSynch() { Item = x, OnlyWhenEnabled = onlyWhenEnabled })
+                .Select(x => new PendingSynch(x) { OnlyWhenEnabled = onlyWhenEnabled })
                 .ToList();
             var task = Pending(syncs);
 
-            if (task != null)
-                Task.WaitAll(task);
+            Task.WaitAll(task);
         });
     }
 
     private Task Pending(IEnumerable<PendingSynch> sync)
     {
-        lock (SynchLocker)
+        lock (_synchLocker)
         {
-            m_synchronized = false;
+            _synchronized = false;
             foreach (var item in sync)
-                m_pendingSynch.AddLast(item);
+                _pendingSynch.AddLast(item);
 
-            if (m_pendingSynch.Count > 0 || m_synchTask == null)
-                m_synchTask = Task.Run(SynchThread);
+            if (_pendingSynch.Count > 0 || _synchTask == null)
+                _synchTask = Task.Run(SynchThread);
 
-            return m_synchTask ?? Task.FromResult<object>(null);
+            return _synchTask ?? Task.CompletedTask;
         }
     }
     private async void SynchThread()
@@ -341,23 +340,23 @@ public class FileSystemLinkSynchronizer : IDisposable
             // Find next task
             PendingSynch item;
 
-            lock (SynchLocker)
+            lock (_synchLocker)
             {
-                if (m_pendingSynch.Count == 0)
+                if (_pendingSynch.Count == 0)
                 {
-                    m_synchronized = true;
-                    m_synchTask = null;
+                    _synchronized = true;
+                    _synchTask = null;
                     return;
                 }
 
-                item = m_pendingSynch.First.Value;
-                m_pendingSynch.RemoveFirst();
+                item = _pendingSynch.First.Value;
+                _pendingSynch.RemoveFirst();
 
                 if (item.OnlyWhenEnabled && !Enabled)
                     continue;
 
                 // Remove the same in queue
-                var node = m_pendingSynch.First;
+                var node = _pendingSynch.First;
                 while (node != null)
                 {
                     var next = node.Next;
@@ -366,7 +365,7 @@ public class FileSystemLinkSynchronizer : IDisposable
                         && node.Value.Item.Destination == item.Item.Destination
                         && (item.Change == null || node.Value.Change == item.Change))
                     {
-                        m_pendingSynch.Remove(node);
+                        _pendingSynch.Remove(node);
                     }
 
                     node = next;
@@ -418,12 +417,12 @@ public class FileSystemLinkSynchronizer : IDisposable
     /// <param name="disposing"><see langword="true" /> to release both managed and unmanaged resources; <see langword="false" /> to release only unmanaged resources.</param>
     protected void Dispose(bool disposing)
     {
-        lock (RootLocker)
+        lock (_rootLocker)
         {
             if (_enabled)
                 Stop(false);
 
-            foreach (var watcher in m_watchers)
+            foreach (var watcher in _watchers)
             {
                 try
                 {
@@ -431,31 +430,49 @@ public class FileSystemLinkSynchronizer : IDisposable
                 }
                 catch
                 {
-                    // Ingored
+                    // ignored
                 }
             }
 
-            m_items.Clear();
-            m_watchers.Clear();
+            _items.Clear();
+            _watchers.Clear();
         }
     }
 
     private class Item
     {
-        public FileSystemStructureLink Source;
-        public FileSystemStructureLink Destination;
-        public FileSystemSynchronizeMode Mode;
+        public FileSystemStructureLink Source { get; }
+        public FileSystemStructureLink Destination { get; }
+        public FileSystemSynchronizeMode Mode { get; }
+
+        public Item(FileSystemStructureLink source, FileSystemStructureLink destination, FileSystemSynchronizeMode mode)
+        {
+            Source = source;
+            Destination = destination;
+            Mode = mode;
+        }
     }
     private class LinkWatcher
     {
-        public IFileSystemLinkWatcher Watcher;
-        public List<Item> Related = new();
+        public IFileSystemLinkWatcher Watcher { get; }
+        public List<Item> Related { get; } = new();
+
+        public LinkWatcher(IFileSystemLinkWatcher watcher)
+        {
+            Watcher = watcher;
+        }
     }
     private class PendingSynch
     {
-        public Item Item;
-        public FileSystemLinkChangeEventArgs Change;
-        public bool OnlyWhenEnabled;
-        public int Attempt;
+        public FileSystemLinkChangeEventArgs? Change { get; set; }
+
+        public Item Item { get; }
+        public bool OnlyWhenEnabled { get; set; }
+        public int Attempt { get; set; }
+
+        public PendingSynch(Item item)
+        {
+            Item = item;
+        }
     }
 }

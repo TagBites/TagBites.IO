@@ -1,4 +1,4 @@
-﻿namespace TagBites.IO;
+namespace TagBites.IO;
 
 /// <summary>
 /// Represents information about a file/directory.

@@ -1,20 +1,21 @@
-﻿using System.IO.Compression;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Xml.Linq;
 
 namespace TagBites.IO.Licensing;
 
-class License
+// ReSharper disable UnusedAutoPropertyAccessor.Global
+internal class License
 {
-    public string Id { get; private set; }
-    public string Type { get; private set; }
-    public string ProductName { get; private set; }
+    public string Id { get; private set; } = null!;
+    public string Type { get; private set; } = null!;
+    public string ProductName { get; private set; } = null!;
     public DateTime SubscriptionUntil { get; private set; }
-    public string RegisteredTo { get; private set; }
+    public string RegisteredTo { get; private set; } = null!;
 
-    private byte[] Hash { get; set; }
-    private byte[] Signature { get; set; }
+    private byte[] Hash { get; set; } = null!;
+    private byte[] Signature { get; set; } = null!;
 
     private License()
     { }
@@ -51,7 +52,7 @@ class License
             || !DateTime.TryParse((string)data.Element("SubscriptionUntil"), out var subscriptionUntil))
         {
             ThrowInvalidLicenseException();
-            return null;
+            return null!;
         }
 
         // SubscriptionUntil

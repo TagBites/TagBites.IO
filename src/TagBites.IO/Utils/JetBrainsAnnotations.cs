@@ -1,4 +1,3 @@
-#nullable enable
 
 
 // ReSharper disable UnusedType.Global

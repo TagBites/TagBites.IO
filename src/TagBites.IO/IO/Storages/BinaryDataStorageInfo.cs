@@ -1,8 +1,9 @@
-﻿namespace TagBites.IO.Storages;
+namespace TagBites.IO.Storages;
 
 /// <summary>
 /// Provides an information about <see cref="IBinaryDataStorage"/>.
 /// </summary>
+[PublicAPI]
 public class BinaryDataStorageInfo
 {
     /// <summary>

@@ -1,4 +1,4 @@
-﻿// ReSharper disable MemberCanBeProtected.Global
+// ReSharper disable MemberCanBeProtected.Global
 // ReSharper disable MemberCanBePrivate.Global
 
 namespace TagBites.IO.Storages;
@@ -6,6 +6,7 @@ namespace TagBites.IO.Storages;
 /// <summary>
 /// Provides a manager functionality for <see cref="IBinaryDataStorage"/> objects.
 /// </summary>
+[PublicAPI]
 public class BinaryDataStorageManager
 {
     /// <summary>
@@ -21,13 +22,13 @@ public class BinaryDataStorageManager
     /// <returns>A <see cref="Stream"/> object representing a read-only stream for specified <paramref name="resource"/> or <code>null</code>.</returns>
     public Stream Read(IFileResourceLink resource)
     {
-        var contentPath = resource.ContentPath;
+        var contentPath = CheckContentPath(resource.ContentPath);
 
         var item = GetStorage(contentPath, out var contentPathInStorage);
-        if (item.Storage == null)
+        if (item?.Storage == null)
             throw CreateStorageNotFoundException(contentPath);
 
-        return item.Storage.Read(contentPathInStorage);
+        return item.Storage.Read(contentPathInStorage!);
     }
     /// <summary>
     /// Reads the data from storage related to resource content path.
@@ -37,10 +38,10 @@ public class BinaryDataStorageManager
     public Stream Read(string contentPath)
     {
         var item = GetStorage(contentPath, out var contentPathInStorage);
-        if (item.Storage == null)
+        if (item?.Storage == null)
             throw CreateStorageNotFoundException(contentPath);
 
-        return item.Storage.Read(contentPathInStorage);
+        return item.Storage.Read(contentPathInStorage!);
     }
 
     /// <summary>
@@ -54,7 +55,7 @@ public class BinaryDataStorageManager
         var extension = resource.Extension;
 
         var storage = GetPreferredStorage(resource);
-        if (storage.Storage == null)
+        if (storage?.Storage == null)
             throw CreatePreferredStorageNotFoundException(resource);
 
         var path = storage.Storage.Write(extension, data);
@@ -70,13 +71,13 @@ public class BinaryDataStorageManager
     /// <param name="resource">The resource.</param>
     public bool Delete(IFileResourceLink resource)
     {
-        var contentPath = resource.ContentPath;
+        var contentPath = CheckContentPath(resource.ContentPath);
 
         var item = GetStorage(contentPath, out var contentPathInStorage);
-        if (item.Storage == null)
+        if (item?.Storage == null)
             throw CreateStorageNotFoundException(contentPath);
 
-        return item.Storage.Delete(contentPathInStorage);
+        return item.Storage.Delete(contentPathInStorage!);
     }
     /// <summary>
     /// Deletes the data from storage related to content path.
@@ -85,10 +86,10 @@ public class BinaryDataStorageManager
     public bool Delete(string contentPath)
     {
         var item = GetStorage(contentPath, out var contentPathInStorage);
-        if (item.Storage == null)
+        if (item?.Storage == null)
             throw CreateStorageNotFoundException(contentPath);
 
-        return item.Storage.Delete(contentPathInStorage);
+        return item.Storage.Delete(contentPathInStorage!);
     }
 
     /// <summary>
@@ -116,13 +117,13 @@ public class BinaryDataStorageManager
     /// </summary>
     /// <param name="resource">The resource.</param>
     /// <returns>A <see cref="BinaryDataStorageInfo"/> representing an preferred storage info.</returns>
-    public BinaryDataStorageInfo GetCurrentStorage(IFileResourceLink resource)
+    public BinaryDataStorageInfo? GetCurrentStorage(IFileResourceLink resource)
     {
         return GetCurrentStorage(resource, true);
     }
-    private BinaryDataStorageInfo GetCurrentStorage(IFileResourceLink resource, bool throwException)
+    private BinaryDataStorageInfo? GetCurrentStorage(IFileResourceLink resource, bool throwException)
     {
-        var contentPath = resource.ContentPath;
+        var contentPath = CheckContentPath(resource.ContentPath);
 
         if (!string.IsNullOrEmpty(contentPath))
         {
@@ -141,7 +142,7 @@ public class BinaryDataStorageManager
     /// </summary>
     /// <param name="resource">The resource.</param>
     /// <returns>A <see cref="BinaryDataStorageInfo"/> representing an preferred storage info.</returns>
-    public virtual BinaryDataStorageInfo GetPreferredStorage(IFileResourceLink resource)
+    public virtual BinaryDataStorageInfo? GetPreferredStorage(IFileResourceLink resource)
     {
         var current = GetCurrentStorage(resource, false);
         if (current != null)
@@ -151,7 +152,7 @@ public class BinaryDataStorageManager
         return storages.Count != 0 ? storages[0] : null;
     }
 
-    private BinaryDataStorageInfo GetStorage(string contentPathWithStoragePrefix)
+    private BinaryDataStorageInfo? GetStorage(string contentPathWithStoragePrefix)
     {
         if (!string.IsNullOrEmpty(contentPathWithStoragePrefix))
         {
@@ -164,7 +165,7 @@ public class BinaryDataStorageManager
 
         return null;
     }
-    private BinaryDataStorageInfo GetStorage(string contentPathWithStoragePrefix, out string contentPathInStorage)
+    private BinaryDataStorageInfo? GetStorage(string contentPathWithStoragePrefix, out string? contentPathInStorage)
     {
         contentPathInStorage = null;
 
@@ -191,5 +192,13 @@ public class BinaryDataStorageManager
     private static BinaryDataStorageNotFoundException CreatePreferredStorageNotFoundException(IFileResourceLink resource)
     {
         return new BinaryDataStorageNotFoundException($"Preferred storage not found for {resource.FullName}.");
+    }
+
+    private static string CheckContentPath(string? contentPath)
+    {
+        if (!contentPath.HasContent())
+            throw new InvalidOperationException("No content path.");
+
+        return contentPath;
     }
 }

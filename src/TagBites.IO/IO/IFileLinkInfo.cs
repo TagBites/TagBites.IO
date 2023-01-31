@@ -1,4 +1,4 @@
-﻿namespace TagBites.IO;
+namespace TagBites.IO;
 
 /// <summary>
 /// Represents information about the file.
@@ -11,7 +11,7 @@ public interface IFileLinkInfo : IFileSystemStructureLinkInfo
     /// Gets a string representing the path to the content of file.
     /// </summary>
     /// <returns>A string representing the path to the content of file.</returns>
-    string ContentPath { get; }
+    string? ContentPath { get; }
     /// <summary>
     /// Gets the hash value for a file.
     /// <returns>A <see cref="FileHash"/> object representing hash value for a file.</returns>

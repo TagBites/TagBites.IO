@@ -4,7 +4,7 @@ namespace TagBites.IO.Systems;
 
 internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSystemDirectWriteOperations, IFileSystemWatchOperations, IFileSystemPermissionsOperations
 {
-    public IFileSystemStructureLinkInfo GetLinkInfo(string fullName)
+    public IFileSystemStructureLinkInfo? GetLinkInfo(string fullName)
     {
         var file = new FileInfo(fullName);
         if (file.Exists)
@@ -34,7 +34,7 @@ internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSyst
         using (var fileStream = overwrite ? File.Create(file.FullName) : File.Open(file.FullName, FileMode.CreateNew))
             stream.CopyTo(fileStream);
 
-        return (IFileLinkInfo)GetLinkInfo(file.FullName);
+        return (IFileLinkInfo)GetLinkInfo(file.FullName)!;
     }
     public IFileLinkInfo MoveFile(FileLink source, FileLink destination, bool overwrite)
     {
@@ -76,7 +76,7 @@ internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSyst
         options.SearchPatternHandled = true;
         options.RecursiveHandled = true;
 
-        var searchPattern = !options.HasSearchPattern ? "*" : options.SearchPattern;
+        var searchPattern = !options.HasSearchPattern ? "*" : options.SearchPattern!;
 
         return ToLocalInfo(directory)
             .GetFileSystemInfos(searchPattern, options.Recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly)
@@ -86,8 +86,8 @@ internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSyst
 
     public IFileSystemStructureLinkInfo UpdateMetadata(FileSystemStructureLink link, IFileSystemLinkMetadata metadata)
     {
-        var inf = ToLocalInfo(link);
-        var attributes = inf.Attributes;
+        var info = ToLocalInfo(link)!;
+        var attributes = info.Attributes;
 
         if (metadata.IsReadOnly.HasValue)
         {
@@ -105,10 +105,10 @@ internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSyst
                 attributes &= ~FileAttributes.Hidden;
         }
 
-        if (attributes != inf.Attributes)
+        if (attributes != info.Attributes)
         {
             File.SetAttributes(link.FullName, attributes);
-            inf.Attributes = attributes;
+            info.Attributes = attributes;
         }
 
         return link.Info;
@@ -120,21 +120,21 @@ internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSyst
     public IFileSystemLinkWatcher CreateFileWatcher(FileLink file, Func<IFileSystemLinkWatcher> localWatcherCreator) => new LocalWatcher(file);
     public IFileSystemLinkWatcher CreateDirectoryWatcher(DirectoryLink directory, bool recursive, Func<IFileSystemLinkWatcher> localWatcherCreator) => new LocalWatcher(directory, recursive);
 
-    private static FileSystemInfo ToLocalInfo(FileSystemStructureLink link)
+    private static FileSystemInfo? ToLocalInfo(FileSystemStructureLink link)
     {
         return link is FileLink f
             ? ToLocalInfo(f)
             : ToLocalInfo((DirectoryLink)link);
     }
-    private static FileInfo ToLocalInfo(FileLink link) => (link.Info as LocalFileInfo)?.Info;
+    private static FileInfo? ToLocalInfo(FileLink link) => (link.Info as LocalFileInfo)?.Info;
     private static DirectoryInfo ToLocalInfo(DirectoryLink link) => ((LocalDirectoryInfo)link.Info).Info;
 
     private class LocalFileInfo : IFileLinkInfo
     {
-        private FileInfo m_info;
+        private FileInfo? _info;
         private FileHash _hash;
 
-        public FileInfo Info => m_info ??= new FileInfo(FullName);
+        public FileInfo Info => _info ??= new FileInfo(FullName);
         public string FullName { get; }
         public bool Exists => Info.Exists;
         public bool IsDirectory => false;
@@ -165,15 +165,15 @@ internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSyst
 
         public LocalFileInfo(FileInfo info)
         {
-            m_info = info;
+            _info = info;
             FullName = info.FullName;
         }
     }
     private class LocalDirectoryInfo : IFileSystemStructureLinkInfo
     {
-        private DirectoryInfo m_info;
+        private DirectoryInfo? _info;
 
-        public DirectoryInfo Info => m_info ??= new DirectoryInfo(FullName);
+        public DirectoryInfo Info => _info ??= new DirectoryInfo(FullName);
         public string FullName { get; }
         public bool Exists => Info.Exists;
         public bool IsDirectory => true;
@@ -185,14 +185,15 @@ internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSyst
 
         public LocalDirectoryInfo(DirectoryInfo info)
         {
-            m_info = info;
+            _info = info;
             FullName = info.FullName;
         }
     }
     private class LocalWatcher : FileSystemLinkWatcher
     {
-        private FileSystemWatcher Watcher { get; set; }
-        private readonly HashSet<string> m_pending = new();
+        private readonly HashSet<string> _pending = new();
+
+        private FileSystemWatcher? Watcher { get; set; }
 
         public LocalWatcher(IFileSystemLink link, bool recursive = false)
             : base(link, recursive)
@@ -227,16 +228,16 @@ internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSyst
         {
             var path = e.FullPath;
 
-            lock (m_pending)
-                m_pending.Add(path);
+            lock (_pending)
+                _pending.Add(path);
 
             Task.Run(async () =>
             {
                 await Task.Delay(50).ConfigureAwait(false);
 
                 bool call;
-                lock (m_pending)
-                    call = m_pending.Remove(path);
+                lock (_pending)
+                    call = _pending.Remove(path);
 
                 if (call)
                     OnChanged(path);

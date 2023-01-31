@@ -2,9 +2,9 @@ namespace TagBites.IO.Streams;
 
 internal class NotifyOnCloseStream : ProxyStream
 {
-    private Action _onDisposed;
+    private Action? _onDisposed;
 
-    public NotifyOnCloseStream(Stream stream, Action onDisposed)
+    public NotifyOnCloseStream(Stream stream, Action? onDisposed)
         : base(stream)
     {
         _onDisposed = onDisposed;

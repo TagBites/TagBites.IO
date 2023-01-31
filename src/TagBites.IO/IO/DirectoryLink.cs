@@ -4,6 +4,7 @@ namespace TagBites.IO;
 /// Provides a mechanism for linking to the directory.
 /// This class cannot be inherited.
 /// </summary>
+[PublicAPI]
 public sealed class DirectoryLink : FileSystemStructureLink
 {
     /// <inheritdoc />
@@ -22,13 +23,13 @@ public sealed class DirectoryLink : FileSystemStructureLink
     /// </summary>
     /// <param name="relativeFullName"></param>
     /// <returns>A <see cref="FileSystemStructureLink"/> object representing a link to the file/directory.</returns>
-    public FileSystemStructureLink GetExistingLink(string relativeFullName) => FileSystem.GetExisting(PathHelper.Combine(FullName, relativeFullName));
+    public FileSystemStructureLink? GetExistingLink(string relativeFullName) => FileSystem.GetExisting(PathHelper.Combine(FullName, relativeFullName));
     /// <summary>
     /// Returns a link to the file/directory with specified relative full name.
     /// </summary>
     /// <param name="relativeFullName"></param>
     /// <returns>A <see cref="Task"/> of <see cref="FileSystemStructureLink"/> object representing a link to the file/directory.</returns>
-    public Task<FileSystemStructureLink> GetExistingLinkAsync(string relativeFullName) => FileSystem.GetExistingAsync(PathHelper.Combine(FullName, relativeFullName));
+    public Task<FileSystemStructureLink?> GetExistingLinkAsync(string relativeFullName) => FileSystem.GetExistingAsync(PathHelper.Combine(FullName, relativeFullName));
 
     /// <summary>
     /// Returns a link to the file with specified relative full name.
@@ -83,42 +84,42 @@ public sealed class DirectoryLink : FileSystemStructureLink
     /// <param name="searchPattern">The search options to match against the links to files in current directory.</param>
     /// <param name="recursive"><see langword="true" /> to get links to files in the current directory and all its subdirectories; otherwise, <see langword="false" />.</param>
     /// <returns>A collection of links to the files.</returns>
-    public IList<FileLink> GetFiles(string searchPattern = null, bool recursive = false) => FileSystem.GetLinksInternal<FileLink>(this, searchPattern, recursive);
+    public IList<FileLink> GetFiles(string? searchPattern = null, bool recursive = false) => FileSystem.GetLinksInternal<FileLink>(this, searchPattern, recursive);
     /// <summary>
     /// Asynchronously retrieves a collection of links to files that match the specified search options.
     /// </summary>
     /// <param name="searchPattern">The search options to match against the links to files in current directory.</param>
     /// <param name="recursive"><see langword="true" /> to get links to files in the current directory and all its subdirectories; otherwise, <see langword="false" />.</param>
     /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a collection of links to the files.</returns>
-    public Task<IList<FileLink>> GetFilesAsync(string searchPattern = null, bool recursive = false) => FileSystem.GetLinksAsyncInternal<FileLink>(this, searchPattern, recursive);
+    public Task<IList<FileLink>> GetFilesAsync(string? searchPattern = null, bool recursive = false) => FileSystem.GetLinksAsyncInternal<FileLink>(this, searchPattern, recursive);
     /// <summary>
     /// Retrieves a collection of links to directories that match the specified search options.
     /// </summary>
     /// <param name="searchPattern">The search options to match against the links to directories in current directory.</param>
     /// <param name="recursive"><see langword="true" /> to get links to directories in the current directory and all its subdirectories; otherwise, <see langword="false" />.</param>
     /// <returns>A collection of links to the directories.</returns>
-    public IList<DirectoryLink> GetDirectories(string searchPattern = null, bool recursive = false) => FileSystem.GetLinksInternal<DirectoryLink>(this, searchPattern, recursive);
+    public IList<DirectoryLink> GetDirectories(string? searchPattern = null, bool recursive = false) => FileSystem.GetLinksInternal<DirectoryLink>(this, searchPattern, recursive);
     /// <summary>
     /// Asynchronously retrieves a collection of links to directories that match the specified search options.
     /// </summary>
     /// <param name="searchPattern">The search options to match against the links to directories in current directory.</param>
     /// <param name="recursive"><see langword="true" /> to get links to directories in the current directory and all its subdirectories; otherwise, <see langword="false" />.</param>
     /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a collection of links to the directories.</returns>
-    public Task<IList<DirectoryLink>> GetDirectoriesAsync(string searchPattern = null, bool recursive = false) => FileSystem.GetLinksAsyncInternal<DirectoryLink>(this, searchPattern, recursive);
+    public Task<IList<DirectoryLink>> GetDirectoriesAsync(string? searchPattern = null, bool recursive = false) => FileSystem.GetLinksAsyncInternal<DirectoryLink>(this, searchPattern, recursive);
     /// <summary>
     /// Retrieves a collection of links to files and directories that match the specified search options.
     /// </summary>
     /// <param name="searchPattern">The search options to match against the links to files and directories in current directory.</param>
     /// <param name="recursive"><see langword="true" /> to get links to files and directories in the current directory and all its subdirectories; otherwise, <see langword="false" />.</param>
     /// <returns></returns>
-    public IList<FileSystemStructureLink> GetLinks(string searchPattern = null, bool recursive = false) => FileSystem.GetLinksInternal<FileSystemStructureLink>(this, searchPattern, recursive);
+    public IList<FileSystemStructureLink> GetLinks(string? searchPattern = null, bool recursive = false) => FileSystem.GetLinksInternal<FileSystemStructureLink>(this, searchPattern, recursive);
     /// <summary>
     /// Asynchronously retrieves a collection of links to files and subdirectories that match the specified search options.
     /// </summary>
     /// <param name="searchPattern">The search options to match against the links to files and directories in current directory.</param>
     /// <param name="recursive"><see langword="true" /> to get links to files and directories in the current directory and all its subdirectories; otherwise, <see langword="false" />.</param>
     /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains</returns>
-    public Task<IList<FileSystemStructureLink>> GetLinksAsync(string searchPattern = null, bool recursive = false) => FileSystem.GetLinksAsyncInternal<FileSystemStructureLink>(this, searchPattern, recursive);
+    public Task<IList<FileSystemStructureLink>> GetLinksAsync(string? searchPattern = null, bool recursive = false) => FileSystem.GetLinksAsyncInternal<FileSystemStructureLink>(this, searchPattern, recursive);
 
     /// <summary>
     /// Creates a directory watcher for current link.

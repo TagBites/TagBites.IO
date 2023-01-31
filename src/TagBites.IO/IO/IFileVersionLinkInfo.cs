@@ -1,8 +1,9 @@
-﻿namespace TagBites.IO;
+namespace TagBites.IO;
 
 /// <summary>
 /// Represents file version information.
 /// </summary>
+[PublicAPI]
 public interface IFileVersionLinkInfo
 {
     /// <summary>
@@ -31,7 +32,7 @@ public interface IFileVersionLinkInfo
     /// Gets a string representing the path to the file version content.
     /// </summary>
     /// <returns>A string representing the path to the file version content.</returns>
-    string ContentPath { get; }
+    string? ContentPath { get; }
     /// <summary>
     /// Gets the hash value for a file version.
     /// <returns>A <see cref="FileHash"/> object representing hash value for a file version.</returns>

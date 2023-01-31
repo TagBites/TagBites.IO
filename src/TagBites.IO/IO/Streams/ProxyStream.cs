@@ -1,4 +1,4 @@
-﻿namespace TagBites.IO.Streams;
+namespace TagBites.IO.Streams;
 
 internal class ProxyStream : Stream
 {
@@ -39,12 +39,12 @@ internal class ProxyStream : Stream
 
     public override Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken) => _stream.CopyToAsync(destination, bufferSize, cancellationToken);
 
-    public override object InitializeLifetimeService() => _stream.InitializeLifetimeService();
+    public override object? InitializeLifetimeService() => _stream.InitializeLifetimeService();
 
     public override void Close() => _stream.Close();
     protected sealed override void Dispose(bool disposing) { }
 
-    public override bool Equals(object obj) => _stream.Equals(obj);
+    public override bool Equals(object? obj) => _stream.Equals(obj);
     public override int GetHashCode() => _stream.GetHashCode();
     public override string ToString() => _stream.ToString();
 }

@@ -1,5 +1,3 @@
-﻿#nullable enable
-
 namespace TagBites.IO.Operations;
 
 internal class SynchToAsyncReadOperationsWrapper : IFileSystemAsyncReadOperations

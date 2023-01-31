@@ -7,9 +7,9 @@ namespace TagBites.IO;
 /// </summary>
 public abstract class FileSystemStructureLink : IFileSystemLink
 {
-    private DirectoryLink _parent;
-    private IFileSystemStructureLinkInfo _info;
-    private FileSystemLinkBag _bag;
+    private DirectoryLink? _parent;
+    private IFileSystemStructureLinkInfo? _info;
+    private FileSystemLinkBag? _bag;
 
     /// <inheritdoc />
     public FileSystem FileSystem { get; }
@@ -24,7 +24,7 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     /// Gets a link to a directory being parent of file/directory associated with current link.
     /// <returns>A <see cref="DirectoryLink"/> object representing a directory being parent of file/directory associated with current link.</returns>
     /// </summary>
-    public DirectoryLink Parent
+    public DirectoryLink? Parent
     {
         get
         {
@@ -39,14 +39,14 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     /// Gets a full name of a directory being parent of file/directory associated with current link.
     /// <returns>A <see cref="string"/> representing a full name of a directory being parent of file/directory associated with current link.</returns>
     /// </summary>
-    public string ParentFullName
+    public string? ParentFullName
     {
         get
         {
             var p = PathHelper.GetDirectoryName(FullName);
-            if (string.IsNullOrEmpty(p))
-                return null;
-            return FileSystem.CorrectPathInternal(p);
+            return p.HasContent()
+                ? FileSystem.CorrectPathInternal(p)
+                : null;
         }
     }
 
@@ -232,28 +232,26 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     /// </summary>
     /// <param name="parent">The link to the directory</param>
     /// <returns>A <see cref="string"/> containing the a relative name of directory associated with specified link.</returns>
-    public string GetRelativeNameTo(DirectoryLink parent)
+    public string? GetRelativeNameTo(DirectoryLink parent)
     {
         var prefix = !parent.FullName.EndsWith("/") ? parent.FullName + "/" : parent.FullName;
-        if (!FullName.StartsWith(prefix))
-            return null;
-
-        return FullName.Remove(0, prefix.Length);
+        return FullName.StartsWith(prefix)
+            ? FullName.Remove(0, prefix.Length)
+            : null;
     }
 
     /// <inheritdoc />
     public override string ToString() => FullName;
     /// <inheritdoc />
-    public override bool Equals(object obj)
+    public override bool Equals(object? obj)
     {
-        if (obj is null)
-            return false;
         if (ReferenceEquals(this, obj))
             return true;
+        if (obj is not FileSystemStructureLink other)
+            return false;
         if (obj.GetType() != GetType())
             return false;
 
-        var other = (FileSystemStructureLink)obj;
         return Equals(FileSystem, other.FileSystem) && string.Equals(FullName, other.FullName);
     }
     /// <inheritdoc />
@@ -261,8 +259,8 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     {
         unchecked
         {
-            return ((FileSystem != null ? FileSystem.GetHashCode() : 0) * 397)
-                   ^ (FullName != null ? FullName.GetHashCode() : 0)
+            return (FileSystem.GetHashCode() * 397)
+                   ^ FullName.GetHashCode()
                    ^ Type.GetHashCode();
         }
     }
@@ -273,14 +271,14 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     /// <param name="left">The first <see cref="FileSystemStructureLink"/> object to compare.</param>
     /// <param name="right">The second <see cref="FileSystemStructureLink"/> object to compare.</param>
     /// <returns><see langword="true" /> if the <see cref="FileSystemStructureLink"/> objects are considered equal; otherwise, <see langword="false" />.</returns>
-    public static bool operator ==(FileSystemStructureLink left, FileSystemStructureLink right) => Equals(left, right);
+    public static bool operator ==(FileSystemStructureLink? left, FileSystemStructureLink? right) => Equals(left, right);
     /// <summary>
     /// Determines whether the specified <see cref="FileSystemStructureLink"/> instances are considered different.
     /// </summary>
     /// <param name="left">The first <see cref="FileSystemStructureLink"/> object to compare.</param>
     /// <param name="right">The second <see cref="FileSystemStructureLink"/> object to compare.</param>
     /// <returns><see langword="true" /> if the <see cref="FileSystemStructureLink"/> objects are considered different; otherwise, <see langword="false" />.</returns>
-    public static bool operator !=(FileSystemStructureLink left, FileSystemStructureLink right) => !Equals(left, right);
+    public static bool operator !=(FileSystemStructureLink? left, FileSystemStructureLink? right) => !Equals(left, right);
 
     /// <summary>
     /// Refreshes information (like Exists, ModifyTime, etc.) about file/directory.

@@ -1,8 +1,8 @@
-﻿using System.Reflection;
+using System.Reflection;
 
 namespace TagBites.IO.Licensing;
 
-static class LicenseManager
+internal static class LicenseManager
 {
     private static bool? s_hasLicense;
     private static readonly object s_synchRoot = new();
@@ -13,8 +13,7 @@ static class LicenseManager
         {
             if (!s_hasLicense.HasValue)
                 lock (s_synchRoot)
-                    if (!s_hasLicense.HasValue)
-                        s_hasLicense = TryLoadLicense();
+                    s_hasLicense ??= TryLoadLicense();
 
             return s_hasLicense.Value;
         }
@@ -45,7 +44,7 @@ static class LicenseManager
             throw new Exception("AssemblyMetadataAttribute with key LicenseVerifyKey not found.");
 
         // Validate signature
-        if (!instance.VerifySignature(licenseVerifyKey))
+        if (!instance.VerifySignature(licenseVerifyKey!))
             throw new Exception("Invalid license.");
 
         // Product name
@@ -59,7 +58,7 @@ static class LicenseManager
             throw new Exception("This license has expired.");
     }
 
-    private static string GetAssemblyProductName(Assembly assembly) => assembly.GetCustomAttribute<AssemblyProductAttribute>()?.Product;
+    private static string? GetAssemblyProductName(Assembly assembly) => assembly.GetCustomAttribute<AssemblyProductAttribute>()?.Product;
     private static DateTime? GetAssemblyBuildDate(Assembly assembly)
     {
         var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;

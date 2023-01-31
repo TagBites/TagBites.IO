@@ -1,4 +1,4 @@
-﻿namespace TagBites.IO.Storages;
+namespace TagBites.IO.Storages;
 
 /// <summary>
 /// The exception that is thrown when an storage related to content path is not found;

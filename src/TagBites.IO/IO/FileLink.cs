@@ -4,6 +4,7 @@ namespace TagBites.IO;
 /// Provides a mechanism for linking to the file.
 /// This class cannot be inherited.
 /// </summary>
+[PublicAPI]
 public sealed class FileLink : FileSystemStructureLink, IFileResourceLink
 {
     /// <inheritdoc />
@@ -18,7 +19,7 @@ public sealed class FileLink : FileSystemStructureLink, IFileResourceLink
     /// Gets a string representing the directory's full path.
     /// <returns>A <see cref="string"/> representing the directory's full path.</returns>
     /// </summary>
-    public string DirectoryName => FileSystem.CorrectPathInternal(PathHelper.GetDirectoryName(FullName));
+    public string DirectoryName => FileSystem.CorrectPathInternal(PathHelper.GetDirectoryName(FullName)!);
     /// <summary>
     /// Gets the name without extension part of the file.
     /// <returns>A string containing the name without extension part of the file.</returns>
@@ -28,7 +29,7 @@ public sealed class FileLink : FileSystemStructureLink, IFileResourceLink
     /// Gets the extension part of the file.
     /// <returns>A string containing the the extension part of the file.</returns>
     /// </summary>
-    public string Extension => PathHelper.GetExtension(FullName);
+    public string? Extension => PathHelper.GetExtension(FullName);
 
     /// <summary>
     /// Gets the hash value for the file.
@@ -44,7 +45,7 @@ public sealed class FileLink : FileSystemStructureLink, IFileResourceLink
     /// Gets the path to the content of the file.
     /// </summary>
     /// <returns>A string representing the path to the content of the file.</returns>
-    public string ContentPath => Info.ContentPath;
+    public string? ContentPath => Info.ContentPath;
 
     internal FileLink(FileSystem fileSystem, string fullName)
         : base(fileSystem, fullName)

@@ -1,9 +1,10 @@
-﻿namespace TagBites.IO;
+namespace TagBites.IO;
 
 /// <summary>
 /// Provides data for the directory events.
 /// </summary>
-public class FileSystemLinkEventArgs : System.EventArgs
+[PublicAPI]
+public abstract class FileSystemLinkEventArgs : EventArgs
 {
     /// <summary>
     /// Gets the link to the file/directory/file version.
@@ -15,7 +16,7 @@ public class FileSystemLinkEventArgs : System.EventArgs
     /// Initializes a new instance of the <see cref="FileSystemLinkEventArgs"/> class.
     /// </summary>
     /// <param name="link">The link to the file/directory/file version.</param>
-    public FileSystemLinkEventArgs(IFileSystemLink link)
+    protected FileSystemLinkEventArgs(IFileSystemLink link)
     {
         Link = link ?? throw new ArgumentNullException(nameof(link));
     }

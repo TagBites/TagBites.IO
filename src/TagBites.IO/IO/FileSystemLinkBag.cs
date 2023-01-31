@@ -1,22 +1,23 @@
-﻿namespace TagBites.IO;
+namespace TagBites.IO;
 
 /// <summary>
 /// Provides a container to store user's metadata.
 /// </summary>
+[PublicAPI]
 public class FileSystemLinkBag
 {
-    private List<(string Key, object Value)> _data;
+    private List<(string Key, object Value)>? _data;
 
     /// <summary>
     /// Gets or sets value related to key.
     /// </summary>
     /// <param name="key">Key.</param>
-    public object this[string key]
+    public object? this[string key]
     {
         get
         {
             var index = IndexOf(key);
-            return index >= 0 ? _data[index].Value : null;
+            return index >= 0 ? _data![index].Value : null;
         }
         set
         {
@@ -24,13 +25,13 @@ public class FileSystemLinkBag
             {
                 var index = IndexOf(key);
                 if (index >= 0)
-                    _data.RemoveAt(index);
+                    _data!.RemoveAt(index);
             }
             else
             {
                 var index = IndexOf(key);
                 if (index >= 0)
-                    _data[index] = (key, value);
+                    _data![index] = (key, value);
                 else
                 {
                     _data ??= new List<(string Key, object Value)>();

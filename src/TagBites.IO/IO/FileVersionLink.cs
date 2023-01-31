@@ -7,10 +7,11 @@ namespace TagBites.IO;
 /// Provides a mechanism for linking to the file version.
 /// This class cannot be inherited.
 /// </summary>
+[PublicAPI]
 public sealed class FileVersionLink : IFileResourceLink
 {
-    private IFileVersionLinkInfo _info;
-    private FileSystemLinkBag _bag;
+    private IFileVersionLinkInfo? _info;
+    private FileSystemLinkBag? _bag;
 
     /// <inheritdoc />
     public FileSystem FileSystem => Source.FileSystem;
@@ -46,7 +47,7 @@ public sealed class FileVersionLink : IFileResourceLink
     /// Gets the extension part of the file version.
     /// <returns>A string containing the the extension part of the file version.</returns>
     /// </summary>
-    public string Extension => Source.Extension;
+    public string? Extension => Source.Extension;
 
     /// <summary>
     /// Gets a value indicating whether the file version exists.
@@ -98,7 +99,7 @@ public sealed class FileVersionLink : IFileResourceLink
     /// Gets a string representing the path to the content of the file version.
     /// </summary>
     /// <returns>A string representing the path to the content of the file version.</returns>
-    public string ContentPath => Info.ContentPath;
+    public string? ContentPath => Info.ContentPath;
 
     DateTime? IFileSystemLink.CreationTime => ModifyTime;
     DateTime? IFileSystemLink.ModifyTime => ModifyTime;
@@ -187,10 +188,8 @@ public sealed class FileVersionLink : IFileResourceLink
         return Equals(Source, other.Source) && ModifyTime.Equals(other.ModifyTime);
     }
     /// <inheritdoc />
-    public override bool Equals(object obj)
+    public override bool Equals(object? obj)
     {
-        if (obj is null)
-            return false;
         if (ReferenceEquals(this, obj))
             return true;
 
@@ -201,7 +200,7 @@ public sealed class FileVersionLink : IFileResourceLink
     {
         unchecked
         {
-            return ((Source != null ? Source.GetHashCode() : 0) * 397) ^ ModifyTime.GetHashCode();
+            return (Source.GetHashCode() * 397) ^ ModifyTime.GetHashCode();
         }
     }
 

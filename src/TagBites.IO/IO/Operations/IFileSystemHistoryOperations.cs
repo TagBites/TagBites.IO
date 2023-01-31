@@ -1,49 +1,46 @@
-#nullable enable
+namespace TagBites.IO.Operations;
 
-namespace TagBites.IO.Operations
+/// <summary>
+/// Provides a mechanism for file history operations for <see cref="FileSystem"/>.
+/// </summary>
+public interface IFileSystemHistoryOperations
 {
     /// <summary>
-    /// Provides a mechanism for file history operations for <see cref="FileSystem"/>.
+    /// Returns information about a file version for the specified file and modification date.
     /// </summary>
-    public interface IFileSystemHistoryOperations
-    {
-        /// <summary>
-        /// Returns information about a file version for the specified file and modification date.
-        /// </summary>
-        /// <param name="fullName">The full path of the fle.</param>
-        /// <param name="modifyTime">The <see cref="DateTime"/> of a file modification.</param>
-        /// <returns>A <see cref="IFileVersionLinkInfo"/> object representing a file version.</returns>
-        IFileVersionLinkInfo? GetFileVersionInfo(string fullName, DateTime modifyTime);
+    /// <param name="fullName">The full path of the fle.</param>
+    /// <param name="modifyTime">The <see cref="DateTime"/> of a file modification.</param>
+    /// <returns>A <see cref="IFileVersionLinkInfo"/> object representing a file version.</returns>
+    IFileVersionLinkInfo? GetFileVersionInfo(string fullName, DateTime modifyTime);
 
-        /// <summary>
-        /// Determines whether a file version has access to read.
-        /// </summary>
-        /// <param name="link">The handle for the file version being checked.</param>
-        /// <returns><see langword="true" /> if the file version can be read; otherwise, <see langword="false" />.</returns>
-        bool HasReadAccess(FileVersionLink link);
-        /// <summary>
-        /// Determines whether a file version has access to written.
-        /// </summary>
-        /// <param name="link">he handle for the file version being checked.</param>
-        /// <returns><see langword="true" /> if the file version can be written; otherwise, <see langword="false" />.</returns>
-        bool HasWriteAccess(FileVersionLink link);
+    /// <summary>
+    /// Determines whether a file version has access to read.
+    /// </summary>
+    /// <param name="link">The handle for the file version being checked.</param>
+    /// <returns><see langword="true" /> if the file version can be read; otherwise, <see langword="false" />.</returns>
+    bool HasReadAccess(FileVersionLink link);
+    /// <summary>
+    /// Determines whether a file version has access to written.
+    /// </summary>
+    /// <param name="link">he handle for the file version being checked.</param>
+    /// <returns><see langword="true" /> if the file version can be written; otherwise, <see langword="false" />.</returns>
+    bool HasWriteAccess(FileVersionLink link);
 
-        /// <summary>
-        /// Reads the specified file version.
-        /// </summary>
-        /// <param name="file">The link to the file version to be opened for reading.</param>
-        /// <returns>A read-only <see cref="Stream"/> for specified file version.</returns>
-        Stream ReadFileVersion(FileVersionLink file);
-        /// <summary>
-        /// Deletes the specified file version.
-        /// </summary>
-        /// <param name="file">The link to the file version being deleted.</param>
-        void DeleteFileVersion(FileVersionLink file);
-        /// <summary>
-        /// Retrieves a collection of file versions since specified date time.
-        /// </summary>
-        /// <param name="file">The link to the file.</param>
-        /// <returns>A collection of strongly typed <see cref="IFileVersionLinkInfo"/> objects representing the file versions since specified date time.</returns>
-        IList<IFileVersionLinkInfo> GetFileVersions(FileLink file);
-    }
+    /// <summary>
+    /// Reads the specified file version.
+    /// </summary>
+    /// <param name="file">The link to the file version to be opened for reading.</param>
+    /// <returns>A read-only <see cref="Stream"/> for specified file version.</returns>
+    Stream ReadFileVersion(FileVersionLink file);
+    /// <summary>
+    /// Deletes the specified file version.
+    /// </summary>
+    /// <param name="file">The link to the file version being deleted.</param>
+    void DeleteFileVersion(FileVersionLink file);
+    /// <summary>
+    /// Retrieves a collection of file versions since specified date time.
+    /// </summary>
+    /// <param name="file">The link to the file.</param>
+    /// <returns>A collection of strongly typed <see cref="IFileVersionLinkInfo"/> objects representing the file versions since specified date time.</returns>
+    IList<IFileVersionLinkInfo> GetFileVersions(FileLink file);
 }

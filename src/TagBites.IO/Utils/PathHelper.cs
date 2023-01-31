@@ -1,4 +1,4 @@
-﻿namespace TagBites.Utils;
+namespace TagBites.Utils;
 
 internal static class PathHelper
 {
@@ -21,7 +21,7 @@ internal static class PathHelper
 
         return path1 + path2;
     }
-    public static string GetDirectoryName(string path)
+    public static string? GetDirectoryName(string path)
     {
         if (path == null)
             return null;
@@ -55,7 +55,7 @@ internal static class PathHelper
             ? path
             : path.Substring(0, index);
     }
-    public static string GetExtension(string path)
+    public static string? GetExtension(string path)
     {
         if (path == null)
             return null;

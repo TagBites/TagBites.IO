@@ -2,7 +2,7 @@ namespace TagBites.IO.Streams;
 
 internal class DelayWriteStream : ProxyStream
 {
-    private Action<Stream> _onDisposed;
+    private Action<Stream>? _onDisposed;
 
     public DelayWriteStream(Action<Stream> onDisposed)
         : base(new MemoryStream())

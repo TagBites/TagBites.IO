@@ -1,4 +1,4 @@
-﻿namespace TagBites.IO.Storages;
+namespace TagBites.IO.Storages;
 
 /// <summary>
 /// Provides read, write and delete functionality for binary data storage.
@@ -18,7 +18,7 @@ public interface IBinaryDataStorage
     /// <param name="extension">The file extension.</param>
     /// <param name="stream">The stream from which the content is written.</param>
     /// <returns>A <see cref="string"/> representing a storage path to written data.</returns>
-    string Write(string extension, Stream stream);
+    string Write(string? extension, Stream stream);
 
     /// <summary>
     /// Deletes binary data related to the specific content path.

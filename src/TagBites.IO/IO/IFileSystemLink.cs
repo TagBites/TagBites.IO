@@ -5,6 +5,7 @@ namespace TagBites.IO;
 /// <summary>
 /// Provides a mechanism for linking to the file/directory/file version.
 /// </summary>
+[PublicAPI]
 public interface IFileSystemLink
 {
     /// <summary>

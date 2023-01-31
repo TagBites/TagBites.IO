@@ -1,8 +1,9 @@
-﻿namespace TagBites.IO;
+namespace TagBites.IO;
 
 /// <summary>
 /// Provides a mechanism for linking to the file/file version.
 /// </summary>
+[PublicAPI]
 public interface IFileResourceLink : IFileSystemLink
 {
     /// <summary>
@@ -14,7 +15,7 @@ public interface IFileResourceLink : IFileSystemLink
     /// Gets the extension part of the file/file version.
     /// <returns>A string containing the the extension part of the file/file version.</returns>
     /// </summary>
-    string Extension { get; }
+    string? Extension { get; }
 
     /// <summary>
     /// Gets the hash value for the file/file version.
@@ -30,7 +31,7 @@ public interface IFileResourceLink : IFileSystemLink
     /// Gets the path to the content of the file/file version.
     /// </summary>
     /// <returns>A string representing the path to the content of the file/file version.</returns>
-    string ContentPath { get; }
+    string? ContentPath { get; }
 
 
     /// <summary>

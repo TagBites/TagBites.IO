@@ -50,6 +50,7 @@ public delegate FileSystemConflictResolveMode FileSystemConflictResolveDelegate(
 /// <summary>
 /// Specifies the file system exception resolve mode.
 /// </summary>
+[PublicAPI]
 public enum FileSystemExceptionResolveMode
 {
     /// <summary>
@@ -86,6 +87,7 @@ public delegate bool? FileLinkContentEqualityComparer(IFileResourceLink item1, I
 /// <summary>
 /// Represents the file system contains the procedures that are used to perform file, directory or file version operations. 
 /// </summary>
+[PublicAPI]
 public sealed class FileSystem : IDisposable
 {
     /// <summary>
@@ -97,47 +99,47 @@ public sealed class FileSystem : IDisposable
     /// <summary>
     /// Occurs when a file/directory is creating.
     /// </summary>
-    public event EventHandler<FileSystemLinkChangeEventArgs> Creating;
+    public event EventHandler<FileSystemLinkChangeEventArgs>? Creating;
     /// <summary>
     /// Occurs when a file/directory is created.
     /// </summary>
-    public event EventHandler<FileSystemLinkChangeEventArgs> Created;
+    public event EventHandler<FileSystemLinkChangeEventArgs>? Created;
     /// <summary>
     /// Occurs when a file/directory is changing.
     /// </summary>
-    public event EventHandler<FileSystemLinkChangeEventArgs> Changing;
+    public event EventHandler<FileSystemLinkChangeEventArgs>? Changing;
     /// <summary>
     /// Occurs when a file/directory is changed.
     /// </summary>
-    public event EventHandler<FileSystemLinkChangeEventArgs> Changed;
+    public event EventHandler<FileSystemLinkChangeEventArgs>? Changed;
     /// <summary>
     /// Occurs when a file/directory is moving.
     /// </summary>
-    public event EventHandler<FileSystemLinkMoveEventArgs> Moving;
+    public event EventHandler<FileSystemLinkMoveEventArgs>? Moving;
     /// <summary>
     /// Occurs when a file/directory is moved.
     /// </summary>
-    public event EventHandler<FileSystemLinkMoveEventArgs> Moved;
+    public event EventHandler<FileSystemLinkMoveEventArgs>? Moved;
     /// <summary>
     /// Occurs when a file/directory is deleting.
     /// </summary>
-    public event EventHandler<FileSystemLinkChangeEventArgs> Deleting;
+    public event EventHandler<FileSystemLinkChangeEventArgs>? Deleting;
     /// <summary>
     /// Occurs when a file/directory is deleted.
     /// </summary>
-    public event EventHandler<FileSystemLinkChangeEventArgs> Deleted;
+    public event EventHandler<FileSystemLinkChangeEventArgs>? Deleted;
 
     private IFileSystemOperations Operations { get; }
-    private IFileSystemAsyncOperations OperationsAsync { get; }
+    private IFileSystemAsyncOperations? OperationsAsync { get; }
     private IFileSystemReadOperations ReadOperations { get; }
     private IFileSystemAsyncReadOperations ReadOperationsAsync { get; }
-    private IFileSystemWriteOperations WriteOperations { get; }
-    private IFileSystemDirectWriteOperations DirectWriteOperations { get; }
-    private IFileSystemAsyncWriteOperations WriteOperationsAsync { get; }
-    private IFileSystemHistoryOperations HistoryOperations { get; }
-    private IFileSystemAsyncHistoryOperations HistoryOperationsAsync { get; }
-    private IFileSystemWatchOperations WatchOperations { get; }
-    private IFileSystemPermissionsOperations PermissionsOperations { get; }
+    private IFileSystemWriteOperations? WriteOperations { get; }
+    private IFileSystemDirectWriteOperations? DirectWriteOperations { get; }
+    private IFileSystemAsyncWriteOperations? WriteOperationsAsync { get; }
+    private IFileSystemHistoryOperations? HistoryOperations { get; }
+    private IFileSystemAsyncHistoryOperations? HistoryOperationsAsync { get; }
+    private IFileSystemWatchOperations? WatchOperations { get; }
+    private IFileSystemPermissionsOperations? PermissionsOperations { get; }
 
     /// <summary>
     /// Gets whether file system supports permissions. 
@@ -212,7 +214,7 @@ public sealed class FileSystem : IDisposable
     /// Returns link to existing file/directory.
     /// </summary>
     /// <param name="fullName">Full name including directory.</param>
-    public FileSystemStructureLink GetExisting(string fullName)
+    public FileSystemStructureLink? GetExisting(string fullName)
     {
         PathHelper.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
 
@@ -223,7 +225,7 @@ public sealed class FileSystem : IDisposable
     /// Returns link to existing file/directory with loaded information.
     /// </summary>
     /// <param name="fullName">Full name including directory.</param>
-    public async Task<FileSystemStructureLink> GetExistingAsync(string fullName)
+    public async Task<FileSystemStructureLink?> GetExistingAsync(string fullName)
     {
         PathHelper.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
 
@@ -233,7 +235,7 @@ public sealed class FileSystem : IDisposable
             : await OperationsAsync.GetLinkInfoAsync(fullName).ConfigureAwait(false);
         return GetExistingCore(info);
     }
-    private FileSystemStructureLink GetExistingCore(IFileSystemStructureLinkInfo info)
+    private FileSystemStructureLink? GetExistingCore(IFileSystemStructureLinkInfo? info)
     {
         if (info is not { Exists: true } || info.IsDirectory && info is not IFileLinkInfo)
             return null;
@@ -287,13 +289,12 @@ public sealed class FileSystem : IDisposable
         return new DirectoryLink(this, info);
     }
 
-    internal DirectoryLink GetParentDirectoryLinkInternal(string fullName)
+    internal DirectoryLink? GetParentDirectoryLinkInternal(string fullName)
     {
         var p = PathHelper.GetDirectoryName(fullName);
-        if (string.IsNullOrEmpty(p))
-            return null;
-
-        return new DirectoryLink(this, CorrectPathInternal(p));
+        return p.HasContent()
+            ? new DirectoryLink(this, CorrectPathInternal(p))
+            : null;
     }
     internal string CorrectPathInternal(string path)
     {
@@ -326,7 +327,7 @@ public sealed class FileSystem : IDisposable
             : await OperationsAsync.GetLinkInfoAsync(fullName).ConfigureAwait(false);
         return GetFileInfoCore(fullName, info);
     }
-    private static IFileSystemStructureLinkInfo GetFileInfoCore(string fullName, IFileSystemStructureLinkInfo info)
+    private static IFileSystemStructureLinkInfo GetFileInfoCore(string fullName, IFileSystemStructureLinkInfo? info)
     {
         if (info != null)
         {
@@ -454,7 +455,7 @@ public sealed class FileSystem : IDisposable
             // Write
             try
             {
-                var info = WriteOperations.WriteFile(fileLink, stream, overwrite);
+                var info = WriteOperations!.WriteFile(fileLink, stream, overwrite);
                 fileLink.Update(info);
             }
             catch
@@ -516,7 +517,7 @@ public sealed class FileSystem : IDisposable
             // Write
             try
             {
-                var info = await WriteOperationsAsync.WriteFileAsync(fileLink, stream, overwrite).ConfigureAwait(false);
+                var info = await WriteOperationsAsync!.WriteFileAsync(fileLink, stream, overwrite).ConfigureAwait(false);
                 fileLink.Update(info);
             }
             catch
@@ -540,7 +541,7 @@ public sealed class FileSystem : IDisposable
         {
             try
             {
-                WriteOperations.DeleteFile(fileLink);
+                WriteOperations!.DeleteFile(fileLink);
                 fileLink.Update(new NotFoundFileLinkInfo(fileLink.FullName));
             }
             catch
@@ -571,7 +572,7 @@ public sealed class FileSystem : IDisposable
         {
             try
             {
-                await WriteOperationsAsync.DeleteFileAsync(fileLink).ConfigureAwait(false);
+                await WriteOperationsAsync!.DeleteFileAsync(fileLink).ConfigureAwait(false);
                 fileLink.Update(new NotFoundFileLinkInfo(fileLink.FullName));
             }
             catch
@@ -598,7 +599,7 @@ public sealed class FileSystem : IDisposable
             : await OperationsAsync.GetLinkInfoAsync(fullName).ConfigureAwait(false);
         return GetDirectoryInfoCore(fullName, info);
     }
-    private static IFileSystemStructureLinkInfo GetDirectoryInfoCore(string fullName, IFileSystemStructureLinkInfo info)
+    private static IFileSystemStructureLinkInfo GetDirectoryInfoCore(string fullName, IFileSystemStructureLinkInfo? info)
     {
         if (info != null)
         {
@@ -633,7 +634,7 @@ public sealed class FileSystem : IDisposable
         {
             try
             {
-                var info = WriteOperations.CreateDirectory(directoryLink);
+                var info = WriteOperations!.CreateDirectory(directoryLink);
                 directoryLink.Update(info);
             }
             catch
@@ -670,7 +671,7 @@ public sealed class FileSystem : IDisposable
         {
             try
             {
-                var info = await WriteOperationsAsync.CreateDirectoryAsync(directoryLink).ConfigureAwait(false);
+                var info = await WriteOperationsAsync!.CreateDirectoryAsync(directoryLink).ConfigureAwait(false);
                 directoryLink.Update(info);
             }
             catch
@@ -694,7 +695,7 @@ public sealed class FileSystem : IDisposable
         {
             try
             {
-                WriteOperations.DeleteDirectory(directoryLink, recursive);
+                WriteOperations!.DeleteDirectory(directoryLink, recursive);
                 directoryLink.Update(new NotFoundFileSystemLinkInfo(directoryLink.FullName));
             }
             catch
@@ -724,7 +725,7 @@ public sealed class FileSystem : IDisposable
         {
             try
             {
-                await WriteOperationsAsync.DeleteDirectoryAsync(directoryLink, recursive).ConfigureAwait(false);
+                await WriteOperationsAsync!.DeleteDirectoryAsync(directoryLink, recursive).ConfigureAwait(false);
                 directoryLink.Update(new NotFoundFileSystemLinkInfo(directoryLink.FullName));
             }
             catch
@@ -735,12 +736,12 @@ public sealed class FileSystem : IDisposable
         }
         Deleted?.Invoke(this, e);
     }
-    internal IList<T> GetLinksInternal<T>(DirectoryLink directoryLink, string searchPattern, bool recursive) where T : FileSystemStructureLink
+    internal IList<T> GetLinksInternal<T>(DirectoryLink directoryLink, string? searchPattern, bool recursive) where T : FileSystemStructureLink
     {
         try
         {
             var items = new List<T>();
-            var options = new ListingOptions()
+            var options = new ListingOptions
             {
                 SearchPattern = searchPattern,
                 Recursive = recursive,
@@ -758,30 +759,31 @@ public sealed class FileSystem : IDisposable
                 // Search
                 options.SearchPatternHandled = false;
                 options.RecursiveHandled = false;
-                var source = ReadOperations.GetLinks(directory, options) ?? new IFileSystemStructureLinkInfo[0];
+
+                // ReSharper disable once NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract
+                var source = ReadOperations.GetLinks(directory, options) ?? Array.Empty<IFileSystemStructureLinkInfo>();
                 var links = GetLinksCore<T>(source, directory, options.Recursive);
 
-                if (links != null)
-                    foreach (var item in links)
+                foreach (var item in links)
+                {
+                    // Recursive
+                    if (item.Type == FileSystemLinkType.Directory && recursive && !options.RecursiveHandled)
+                        stack.Push((DirectoryLink)(FileSystemStructureLink)item);
+
+                    // Link Type
+                    if (!(options.SearchForFiles && item.Type == FileSystemLinkType.File || options.SearchForDirectories && item.Type == FileSystemLinkType.Directory))
+                        continue;
+
+                    // Search Pattern
+                    if (options is { SearchPatternHandled: false, HasSearchPattern: true })
                     {
-                        // Recursive
-                        if (item.Type == FileSystemLinkType.Directory && recursive && !options.RecursiveHandled)
-                            stack.Push((DirectoryLink)(FileSystemStructureLink)item);
-
-                        // Link Type
-                        if (!(options.SearchForFiles && item.Type == FileSystemLinkType.File || options.SearchForDirectories && item.Type == FileSystemLinkType.Directory))
+                        if (!WildcardHelper.EqualsWildcard(PathHelper.GetFileName(item.FullName), options.SearchPattern!, true))
                             continue;
-
-                        // Search Pattern
-                        if (!options.SearchPatternHandled && options.HasSearchPattern)
-                        {
-                            if (!WildcardHelper.EqualsWildcard(PathHelper.GetFileName(item.FullName), options.SearchPattern, true))
-                                continue;
-                        }
-
-                        // Add
-                        items.Add(item);
                     }
+
+                    // Add
+                    items.Add(item);
+                }
             }
 
             return items;
@@ -792,12 +794,12 @@ public sealed class FileSystem : IDisposable
             throw;
         }
     }
-    internal async Task<IList<T>> GetLinksAsyncInternal<T>(DirectoryLink directoryLink, string searchPattern, bool recursive) where T : FileSystemStructureLink
+    internal async Task<IList<T>> GetLinksAsyncInternal<T>(DirectoryLink directoryLink, string? searchPattern, bool recursive) where T : FileSystemStructureLink
     {
         try
         {
             var items = new List<T>();
-            var options = new ListingOptions()
+            var options = new ListingOptions
             {
                 SearchPattern = searchPattern,
                 Recursive = recursive,
@@ -819,27 +821,26 @@ public sealed class FileSystem : IDisposable
                 var source = await ReadOperationsAsync.GetLinksAsync(directory, options).ConfigureAwait(false);
                 var links = GetLinksCore<T>(source, directory, options.Recursive);
 
-                if (links != null)
-                    foreach (var item in links)
+                foreach (var item in links)
+                {
+                    // Recursive
+                    if (item.Type == FileSystemLinkType.Directory && recursive && !options.RecursiveHandled)
+                        stack.Push((DirectoryLink)(FileSystemStructureLink)item);
+
+                    // Link Type
+                    if (!(options.SearchForFiles && item.Type == FileSystemLinkType.File || options.SearchForDirectories && item.Type == FileSystemLinkType.Directory))
+                        continue;
+
+                    // Search Pattern
+                    if (options is { SearchPatternHandled: false, HasSearchPattern: true })
                     {
-                        // Recursive
-                        if (item.Type == FileSystemLinkType.Directory && recursive && !options.RecursiveHandled)
-                            stack.Push((DirectoryLink)(FileSystemStructureLink)item);
-
-                        // Link Type
-                        if (!(options.SearchForFiles && item.Type == FileSystemLinkType.File || options.SearchForDirectories && item.Type == FileSystemLinkType.Directory))
+                        if (!WildcardHelper.EqualsWildcard(PathHelper.GetFileName(item.FullName), options.SearchPattern!, true))
                             continue;
-
-                        // Search Pattern
-                        if (!options.SearchPatternHandled && options.HasSearchPattern)
-                        {
-                            if (!WildcardHelper.EqualsWildcard(PathHelper.GetFileName(item.FullName), options.SearchPattern, true))
-                                continue;
-                        }
-
-                        // Add
-                        items.Add(item);
                     }
+
+                    // Add
+                    items.Add(item);
+                }
             }
 
             return items;
@@ -850,13 +851,18 @@ public sealed class FileSystem : IDisposable
             throw;
         }
     }
-    private List<TR> GetLinksCore<TR>(IList<IFileSystemStructureLinkInfo> sources, DirectoryLink directoryLink, bool recursive) where TR : FileSystemStructureLink
+    private List<TR> GetLinksCore<TR>(IList<IFileSystemStructureLinkInfo> sources, DirectoryLink directoryLink, bool recursive)
+        where TR : FileSystemStructureLink
     {
-        var items = sources.Select(x => GetLinkCore<TR>(directoryLink, x, recursive)).Where(x => x != null).Cast<TR>().ToList();
+        var items = sources
+            .Select(x => GetLinkCore<TR>(directoryLink, x, recursive))
+            .Where(x => x != null)
+            .Cast<TR>()
+            .ToList();
 
         if (!recursive)
         {
-            Dictionary<string, DirectoryLink> parents = null;
+            Dictionary<string, DirectoryLink?>? parents = null;
 
             foreach (var item in items)
             {
@@ -864,7 +870,9 @@ public sealed class FileSystem : IDisposable
                 {
                     if (parents == null)
                     {
-                        parents = items.Where(x => x.Type == FileSystemLinkType.Directory).ToDictionary(x => x.FullName, x => x as DirectoryLink);
+                        parents = items
+                            .Where(x => x.Type == FileSystemLinkType.Directory)
+                            .ToDictionary(x => x.FullName, x => x as DirectoryLink);
                         parents.Add(directoryLink.FullName, directoryLink);
                     }
 
@@ -878,43 +886,48 @@ public sealed class FileSystem : IDisposable
         return items;
     }
     // ReSharper disable once ParameterOnlyUsedForPreconditionCheck.Local
-    private FileSystemStructureLink GetLinkCore<TR>(DirectoryLink directoryLink, IFileSystemStructureLinkInfo info, bool recursive) where TR : FileSystemStructureLink
+    private FileSystemStructureLink? GetLinkCore<TR>(DirectoryLink directoryLink, IFileSystemStructureLinkInfo info, bool recursive)
+        where TR : FileSystemStructureLink
     {
         FileSystemStructureLink item;
 
         if (info.IsDirectory)
             item = new DirectoryLink(this, info);
-        else if (!(info is IFileLinkInfo))
+        else if (info is not IFileLinkInfo fileInfo)
             throw new Exception("IFileSystemStructureLinkInfo.IsDirectory = false and is not type of IFileLinkInfo.");
         else
-            item = new FileLink(this, (IFileLinkInfo)info);
+            item = new FileLink(this, fileInfo);
 
-        if (!(item is TR))
+        if (item is not TR link)
             return null; // throw new Exception($"Invalid type, expected {typeof(TR).Name}.");
 
         var prefix = !directoryLink.FullName.EndsWith("/") ? directoryLink.FullName + "/" : directoryLink.FullName;
-        if (!item.FullName.StartsWith(prefix))
-            throw new Exception($"Link '{item.FullName}' is not child of '{directoryLink.FullName}'.");
+        if (!link.FullName.StartsWith(prefix))
+            throw new Exception($"Link '{link.FullName}' is not child of '{directoryLink.FullName}'.");
 
-        if (item.ParentFullName == directoryLink.FullName)
-            item.Parent = directoryLink;
+        if (link.ParentFullName == directoryLink.FullName)
+            link.Parent = directoryLink;
         else if (!recursive)
-            throw new Exception($"Link '{item.FullName}' is not direct child of '{directoryLink.FullName}'.");
+            throw new Exception($"Link '{link.FullName}' is not direct child of '{directoryLink.FullName}'.");
 
-        return (TR)item;
+        return link;
     }
 
     internal IFileVersionLinkInfo GetFileVersionInfoInternal(FileVersionLink fileVersionLink)
     {
         CheckFileHistorySupport();
 
-        return HistoryOperations.GetFileVersionInfo(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime);
+        var info = HistoryOperations!.GetFileVersionInfo(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime)
+                   ?? new NotFoundFileVersionLinkInfo(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime);
+        return info;
     }
-    internal Task<IFileVersionLinkInfo> GetFileVersionInfoAsyncInternal(FileVersionLink fileVersionLink)
+    internal async Task<IFileVersionLinkInfo> GetFileVersionInfoAsyncInternal(FileVersionLink fileVersionLink)
     {
         CheckFileHistorySupport();
 
-        return HistoryOperationsAsync.GetFileVersionInfoAsync(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime);
+        var info = await HistoryOperationsAsync!.GetFileVersionInfoAsync(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime).ConfigureAwait(false)
+                   ?? new NotFoundFileVersionLinkInfo(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime);
+        return info;
     }
 
     internal Stream ReadFileVersionInternal(FileVersionLink fileLink)
@@ -924,7 +937,7 @@ public sealed class FileSystem : IDisposable
 
         try
         {
-            return HistoryOperations.ReadFileVersion(fileLink);
+            return HistoryOperations!.ReadFileVersion(fileLink);
         }
         catch
         {
@@ -939,7 +952,7 @@ public sealed class FileSystem : IDisposable
 
         try
         {
-            return HistoryOperationsAsync.ReadFileVersionAsync(fileLink);
+            return HistoryOperationsAsync!.ReadFileVersionAsync(fileLink);
         }
         catch
         {
@@ -961,7 +974,7 @@ public sealed class FileSystem : IDisposable
         {
             try
             {
-                HistoryOperations.DeleteFileVersion(fileVersionLink);
+                HistoryOperations!.DeleteFileVersion(fileVersionLink);
                 fileVersionLink.Update(new NotFoundFileVersionLinkInfo(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime));
             }
             catch
@@ -986,7 +999,7 @@ public sealed class FileSystem : IDisposable
         {
             try
             {
-                await HistoryOperationsAsync.DeleteFileVersionAsync(fileVersionLink).ConfigureAwait(false);
+                await HistoryOperationsAsync!.DeleteFileVersionAsync(fileVersionLink).ConfigureAwait(false);
                 fileVersionLink.Update(new NotFoundFileVersionLinkInfo(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime));
             }
             catch
@@ -1021,7 +1034,7 @@ public sealed class FileSystem : IDisposable
 
         try
         {
-            var source = HistoryOperations.GetFileVersions(fileLink);
+            var source = HistoryOperations!.GetFileVersions(fileLink);
             return source.Select(x => new FileVersionLink(fileLink, x)).ToList();
         }
         catch
@@ -1036,7 +1049,7 @@ public sealed class FileSystem : IDisposable
 
         try
         {
-            var source = await HistoryOperationsAsync.GetFileVersionsAsync(fileLink).ConfigureAwait(false);
+            var source = await HistoryOperationsAsync!.GetFileVersionsAsync(fileLink).ConfigureAwait(false);
             return source.Select(x => new FileVersionLink(fileLink, x)).ToList();
         }
         catch
@@ -1063,7 +1076,7 @@ public sealed class FileSystem : IDisposable
 
         try
         {
-            var info = WriteOperations.UpdateMetadata(link, metadata);
+            var info = WriteOperations!.UpdateMetadata(link, metadata);
             link.Update(info);
         }
         catch
@@ -1096,7 +1109,7 @@ public sealed class FileSystem : IDisposable
 
         try
         {
-            var info = await WriteOperationsAsync.UpdateMetadataAsync(link, metadata).ConfigureAwait(false);
+            var info = await WriteOperationsAsync!.UpdateMetadataAsync(link, metadata).ConfigureAwait(false);
             link.Update(info);
         }
         catch
@@ -1169,7 +1182,7 @@ public sealed class FileSystem : IDisposable
         if (!link.Exists)
             return false;
 
-        return !(PermissionsOperations is { } p) || p.HasReadAccess(link);
+        return PermissionsOperations is not { } p || p.HasReadAccess(link);
     }
     internal void DemandReadRightsInternal(FileSystemStructureLink link)
     {
@@ -1190,7 +1203,7 @@ public sealed class FileSystem : IDisposable
         if (link.IsReadOnly)
             return false;
 
-        return !(PermissionsOperations is { } p) || p.HasWriteAccess(link);
+        return PermissionsOperations is not { } p || p.HasWriteAccess(link);
     }
     internal void DemandWriteRightsInternal(FileSystemStructureLink link)
     {
@@ -1212,23 +1225,23 @@ public sealed class FileSystem : IDisposable
         if (!link.Exists)
             return false;
 
-        return HistoryOperations.HasReadAccess(link);
+        return HistoryOperations!.HasReadAccess(link);
     }
     internal void DemandReadRightsInternal(FileVersionLink link)
     {
         if (!link.Exists)
             throw new FileNotFoundException($"History file from {link.ModifyTime} not found.", link.FullName);
 
-        if (!HistoryOperations.HasReadAccess(link))
+        if (!HistoryOperations!.HasReadAccess(link))
             throw new IOException($"No read access to history file from {link.ModifyTime} ('{link.FullName}').");
     }
     internal bool HasWriteRightsInternal(FileVersionLink link)
     {
-        return HistoryOperations.HasWriteAccess(link);
+        return HistoryOperations!.HasWriteAccess(link);
     }
     internal void DemandWriteRightsInternal(FileVersionLink link)
     {
-        if (!HistoryOperations.HasWriteAccess(link))
+        if (!HistoryOperations!.HasWriteAccess(link))
             throw new IOException($"No write access to history file from {link.ModifyTime} ('{link.FullName}').");
     }
 
@@ -1330,9 +1343,12 @@ public sealed class FileSystem : IDisposable
                         break;
                     case FileSystemConflictResolveMode.Error:
                         throw new IOException($"Directory already exists ({dd.FullName}).");
+
+                    default:
+                        throw new ArgumentOutOfRangeException();
                 }
             }
-            else if ((mode == FileSystemLinkTransferMode.Synch || mode == FileSystemLinkTransferMode.FullSynch) && dd.ExistsAsDifferentResource)
+            else if (mode is FileSystemLinkTransferMode.Synch or FileSystemLinkTransferMode.FullSynch && dd.ExistsAsDifferentResource)
                 dd.FileSystem.GetFile(dd.FullName).Delete();
 
             if (overwrite)
@@ -1348,7 +1364,8 @@ public sealed class FileSystem : IDisposable
                 sd.FileSystem.Moving?.Invoke(source.FileSystem, e);
                 try
                 {
-                    sd.FileSystem.WriteOperations.MoveDirectory(sd, dd);
+                    sd.FileSystem.CheckWriteSupport();
+                    sd.FileSystem.WriteOperations!.MoveDirectory(sd, dd);
                 }
                 catch
                 {
@@ -1477,9 +1494,12 @@ public sealed class FileSystem : IDisposable
                         break;
                     case FileSystemConflictResolveMode.Error:
                         throw new IOException($"Directory already exists ({dd.FullName}).");
+
+                    default:
+                        throw new ArgumentOutOfRangeException();
                 }
             }
-            else if ((mode == FileSystemLinkTransferMode.Synch || mode == FileSystemLinkTransferMode.FullSynch) && dd.ExistsAsDifferentResource)
+            else if (mode is FileSystemLinkTransferMode.Synch or FileSystemLinkTransferMode.FullSynch && dd.ExistsAsDifferentResource)
             {
                 var file = await dd.FileSystem.GetFileAsync(dd.FullName).ConfigureAwait(false);
                 await file.DeleteAsync().ConfigureAwait(false);
@@ -1503,7 +1523,8 @@ public sealed class FileSystem : IDisposable
                 sd.FileSystem.Moving?.Invoke(source.FileSystem, e);
                 try
                 {
-                    sd.FileSystem.WriteOperations.MoveDirectory(sd, dd);
+                    sd.FileSystem.CheckWriteSupport();
+                    await sd.FileSystem.WriteOperationsAsync!.MoveDirectoryAsync(sd, dd).ConfigureAwait(false);
                 }
                 catch
                 {
@@ -1633,7 +1654,7 @@ public sealed class FileSystem : IDisposable
 
                 try
                 {
-                    var info = source.FileSystem.WriteOperations.MoveFile(sf, destination, true);
+                    var info = source.FileSystem.WriteOperations!.MoveFile(sf, destination, true);
                     sf.Update(new NotFoundFileLinkInfo(source.FullName));
                     destination.Update(info);
                 }
@@ -1674,7 +1695,7 @@ public sealed class FileSystem : IDisposable
                 destination.Write(dc);
 
                 if (mode == FileSystemLinkTransferMode.Synch /*|| mode == FileSystemLinkTransferMode.FullSynch*/)
-                    destination.UpdateMetadata(new FileSystemLinkMetadata() { LastWriteTime = source.ModifyTime });
+                    destination.UpdateMetadata(new FileSystemLinkMetadata { LastWriteTime = source.ModifyTime });
             }
         }
     }
@@ -1737,9 +1758,7 @@ public sealed class FileSystem : IDisposable
 
                 try
                 {
-                    var info = source.FileSystem.WriteOperationsAsync != null
-                        ? await source.FileSystem.WriteOperationsAsync.MoveFileAsync(sf, destination, true).ConfigureAwait(false)
-                        : source.FileSystem.WriteOperations.MoveFile(sf, destination, true);
+                    var info = await source.FileSystem.WriteOperationsAsync!.MoveFileAsync(sf, destination, true).ConfigureAwait(false);
                     sf.Update(new NotFoundFileLinkInfo(source.FullName));
                     destination.Update(info);
                 }
@@ -1892,7 +1911,7 @@ public sealed class FileSystem : IDisposable
         /// Gets the search pattern.
         /// <returns>A <see cref="string"/> containing the search pattern.</returns>
         /// </summary>
-        public string SearchPattern { get; internal set; }
+        public string? SearchPattern { get; internal set; }
         /// <summary>
         /// Gets a value indicating whether the search pattern is handled.
         /// <returns><see langword="true" />  the search pattern  is handled; otherwise, <see langword="false" />.</returns>
@@ -1937,6 +1956,7 @@ public sealed class FileSystem : IDisposable
         public FileSystemConflictResolveDelegate ConflictResolver
         {
             get => _conflictResolver;
+            // ReSharper disable once NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract
             internal set => _conflictResolver = value ?? StandardConflictResolver;
         }
         /// <summary>
@@ -1945,6 +1965,7 @@ public sealed class FileSystem : IDisposable
         public FileSystemExceptionResolveDelegate ExceptionResolver
         {
             get => _exceptionResolver;
+            // ReSharper disable once NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract
             internal set => _exceptionResolver = value ?? StandardExceptionResolver;
         }
         /// <summary>
@@ -1953,12 +1974,13 @@ public sealed class FileSystem : IDisposable
         public FileLinkContentEqualityComparer FileContentComparer
         {
             get => _fileContentComparer;
+            // ReSharper disable once NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract
             internal set => _fileContentComparer = value ?? StandardFileContentComparer;
         }
         /// <summary>
         /// Gets a list of ignore files/directories.
         /// </summary>
-        public ICollection<string> IgnoredPaths { get; internal set; }
+        public ICollection<string>? IgnoredPaths { get; internal set; }
 
         internal TransferOptions(FileSystemLinkTransferMode mode)
         {
@@ -2002,7 +2024,7 @@ public sealed class FileSystem : IDisposable
         public DateTime? LastWriteTime => null;
         public bool IsHidden => false;
         public bool IsReadOnly => false;
-        public string ContentPath => null;
+        public string? ContentPath => null;
         public FileHash Hash => FileHash.Empty;
         public long Length => 0;
 
@@ -2033,7 +2055,7 @@ public sealed class FileSystem : IDisposable
     {
         public override bool IsDirectory => false;
 
-        public string ContentPath => null;
+        public string? ContentPath => null;
         public FileHash Hash => FileHash.Empty;
         public long Length => 0;
 
@@ -2049,7 +2071,7 @@ public sealed class FileSystem : IDisposable
         public DateTime CreationTime => ModifyTime;
         public DateTime ModifyTime { get; }
 
-        public string ContentPath => null;
+        public string? ContentPath => null;
         public FileHash Hash => FileHash.Empty;
         public long Length => 0;
 

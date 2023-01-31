@@ -1,14 +1,15 @@
-﻿namespace TagBites.IO;
+namespace TagBites.IO;
 
 /// <summary>
 /// Provides evidence about the hash value for a file.
 /// </summary>
-public struct FileHash
+[PublicAPI]
+public readonly struct FileHash
 {
     /// <summary>
     /// Represents the empty file hash. This field is read-only.
     /// </summary>
-    public static readonly FileHash Empty = new();
+    public static readonly FileHash Empty;
 
     /// <summary>
     /// Determines whether the current file hash is empty.
@@ -19,7 +20,7 @@ public struct FileHash
     /// Gets a <see cref="string"/> representing the value of current file hash.
     /// <returns>Gets a <see cref="string"/> representing the value of current file hash.</returns>
     /// </summary>
-    public string Value { get; }
+    public string? Value { get; }
     /// <summary>
     /// Gets the algorithm used for generating hash value.
     /// <returns>A <see cref="FileHashAlgorithm"/> value specifies the algorithm used for generating hash value.</returns>
@@ -54,7 +55,7 @@ public struct FileHash
     /// <returns><see langword="true" /> if the <see cref="FileHash"/> object is equals to current file hash; otherwise, <see langword="false" />.</returns>
     public bool Equals(FileHash other) => Algorithm == other.Algorithm && string.Equals(Value, other.Value, StringComparison.InvariantCultureIgnoreCase);
     /// <inheritdoc />
-    public override bool Equals(object obj) => !(obj is null) && obj is FileHash hash && Equals(hash);
+    public override bool Equals(object? obj) => obj is FileHash hash && Equals(hash);
     /// <inheritdoc />
     public override int GetHashCode()
     {

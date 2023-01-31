@@ -5,6 +5,7 @@ namespace TagBites.IO;
 /// <summary>
 /// Provides extension methods for the file system classes.
 /// </summary>
+[PublicAPI]
 public static class FileSystemExtensions
 {
     /// <summary>
@@ -44,7 +45,7 @@ public static class FileSystemExtensions
     /// Asynchronously opens a file, reads all bytes in the file into a byte[], and then closes the file.
     /// </summary>
     /// <param name="source">The link to the file/file version.</param>
-    /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains s <see cref="byte[]"/> containing all bytes in the file.</returns>
+    /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains array of <see cref="byte"/> containing all bytes in the file.</returns>
     public static async Task<byte[]> ReadAllBytesAsync(this IFileResourceLink source)
     {
         if (source == null)
@@ -239,7 +240,7 @@ public static class FileSystemExtensions
     /// <param name="destination">The link to the destination file.</param>
     /// <param name="overwrite"><see langword="true" /> if the destination file can be overwritten; otherwise, <see langword="false" />.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
-    public static void Move(this FileLink source, FileLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static void Move(this FileLink source, FileLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         Move(source, destination, GetOverwriteResolver(overwrite), exceptionResolver);
     }
@@ -250,7 +251,7 @@ public static class FileSystemExtensions
     /// <param name="destination">The link to the destination file.</param>
     /// <param name="conflictResolveMode">The file system conflict resolve mode.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
-    public static void Move(this FileLink source, FileLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static void Move(this FileLink source, FileLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         Move(source, destination, (x, y) => conflictResolveMode, exceptionResolver);
     }
@@ -261,12 +262,12 @@ public static class FileSystemExtensions
     /// <param name="destination">The link to the destination file.</param>
     /// <param name="conflictResolver">The delegate to resolve conflicts.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
-    public static void Move(this FileLink source, FileLink destination, FileSystemConflictResolveDelegate conflictResolver, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static void Move(this FileLink source, FileLink destination, FileSystemConflictResolveDelegate? conflictResolver, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var options = new FileSystem.TransferOptions(FileSystemLinkTransferMode.Move)
         {
-            ConflictResolver = conflictResolver,
-            ExceptionResolver = exceptionResolver
+            ConflictResolver = conflictResolver!,
+            ExceptionResolver = exceptionResolver!
         };
         FileSystem.Transfer(source, destination, options);
     }
@@ -277,7 +278,7 @@ public static class FileSystemExtensions
     /// <param name="destination">The link to the destination directory.</param>
     /// <param name="overwrite"><see langword="true" /> if the destination directory can be overwritten; otherwise, <see langword="false" />.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
-    public static void Move(this DirectoryLink source, DirectoryLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static void Move(this DirectoryLink source, DirectoryLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         Move(source, destination, GetOverwriteResolver(overwrite), exceptionResolver);
     }
@@ -288,7 +289,7 @@ public static class FileSystemExtensions
     /// <param name="destination">The link to the destination directory.</param>
     /// <param name="conflictResolveMode">The file system conflict resolve mode.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
-    public static void Move(this DirectoryLink source, DirectoryLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static void Move(this DirectoryLink source, DirectoryLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         Move(source, destination, (x, y) => conflictResolveMode, exceptionResolver);
     }
@@ -299,12 +300,12 @@ public static class FileSystemExtensions
     /// <param name="destination">The link to the destination directory.</param>
     /// <param name="conflictResolver">The delegate to resolve conflicts.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
-    public static void Move(this DirectoryLink source, DirectoryLink destination, FileSystemConflictResolveDelegate conflictResolver, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static void Move(this DirectoryLink source, DirectoryLink destination, FileSystemConflictResolveDelegate? conflictResolver, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var options = new FileSystem.TransferOptions(FileSystemLinkTransferMode.Move)
         {
-            ConflictResolver = conflictResolver,
-            ExceptionResolver = exceptionResolver
+            ConflictResolver = conflictResolver!,
+            ExceptionResolver = exceptionResolver!
         };
         FileSystem.Transfer(source, destination, options);
     }
@@ -316,7 +317,7 @@ public static class FileSystemExtensions
     /// <param name="overwrite"><see langword="true" /> if the destination file can be overwritten; otherwise, <see langword="false" />.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation.</returns>
-    public static Task MoveAsync(this FileLink source, FileLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task MoveAsync(this FileLink source, FileLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         return MoveAsync(source, destination, GetOverwriteResolver(overwrite), exceptionResolver);
     }
@@ -328,7 +329,7 @@ public static class FileSystemExtensions
     /// <param name="conflictResolveMode">The file system conflict resolve mode.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation.</returns>
-    public static Task MoveAsync(this FileLink source, FileLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task MoveAsync(this FileLink source, FileLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         return MoveAsync(source, destination, (x, y) => conflictResolveMode, exceptionResolver);
     }
@@ -340,12 +341,12 @@ public static class FileSystemExtensions
     /// <param name="conflictResolver">The delegate to resolve conflicts</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation.</returns>
-    public static Task MoveAsync(this FileLink source, FileLink destination, FileSystemConflictResolveDelegate conflictResolver, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task MoveAsync(this FileLink source, FileLink destination, FileSystemConflictResolveDelegate? conflictResolver, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var options = new FileSystem.TransferOptions(FileSystemLinkTransferMode.Move)
         {
-            ConflictResolver = conflictResolver,
-            ExceptionResolver = exceptionResolver
+            ConflictResolver = conflictResolver!,
+            ExceptionResolver = exceptionResolver!
         };
         return FileSystem.TransferAsync(source, destination, options);
     }
@@ -357,7 +358,7 @@ public static class FileSystemExtensions
     /// <param name="overwrite"><see langword="true" /> if the destination directory can be overwritten; otherwise, <see langword="false" />.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation.</returns>
-    public static Task MoveAsync(this DirectoryLink source, DirectoryLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task MoveAsync(this DirectoryLink source, DirectoryLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         return MoveAsync(source, destination, GetOverwriteResolver(overwrite), exceptionResolver);
     }
@@ -369,7 +370,7 @@ public static class FileSystemExtensions
     /// <param name="conflictResolveMode"></param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation.</returns>
-    public static Task MoveAsync(this DirectoryLink source, DirectoryLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task MoveAsync(this DirectoryLink source, DirectoryLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         return MoveAsync(source, destination, (x, y) => conflictResolveMode, exceptionResolver);
     }
@@ -381,12 +382,12 @@ public static class FileSystemExtensions
     /// <param name="conflictResolver">The delegate to resolve conflict</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation.</returns>
-    public static Task MoveAsync(this DirectoryLink source, DirectoryLink destination, FileSystemConflictResolveDelegate conflictResolver, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task MoveAsync(this DirectoryLink source, DirectoryLink destination, FileSystemConflictResolveDelegate? conflictResolver, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var options = new FileSystem.TransferOptions(FileSystemLinkTransferMode.Move)
         {
-            ConflictResolver = conflictResolver,
-            ExceptionResolver = exceptionResolver
+            ConflictResolver = conflictResolver!,
+            ExceptionResolver = exceptionResolver!
         };
         return FileSystem.TransferAsync(source, destination, options);
     }
@@ -399,7 +400,7 @@ public static class FileSystemExtensions
     /// <param name="overwrite"><see langword="true" /> if the file/directory in the destination directory can be overwritten; otherwise, <see langword="false" />.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>A <see cref="FileSystemStructureLink"/> object representing the link to the moved file/directory.</returns>
-    public static FileSystemStructureLink MoveTo(this FileSystemStructureLink source, DirectoryLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static FileSystemStructureLink MoveTo(this FileSystemStructureLink source, DirectoryLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         return MoveTo(source, destination, GetOverwriteResolver(overwrite), exceptionResolver);
     }
@@ -411,7 +412,7 @@ public static class FileSystemExtensions
     /// <param name="conflictResolveMode">The file system conflict resolve mode.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>A <see cref="FileSystemStructureLink"/> object representing the link to the moved file/directory.</returns>
-    public static FileSystemStructureLink MoveTo(this FileSystemStructureLink source, DirectoryLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static FileSystemStructureLink MoveTo(this FileSystemStructureLink source, DirectoryLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         return MoveTo(source, destination, (x, y) => conflictResolveMode, exceptionResolver);
     }
@@ -423,12 +424,12 @@ public static class FileSystemExtensions
     /// <param name="conflictResolver">The delegate to resolve conflicts.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>A <see cref="FileSystemStructureLink"/> object representing the link to the moved file/directory.</returns>
-    public static FileSystemStructureLink MoveTo(this FileSystemStructureLink source, DirectoryLink destination, FileSystemConflictResolveDelegate conflictResolver, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static FileSystemStructureLink MoveTo(this FileSystemStructureLink source, DirectoryLink destination, FileSystemConflictResolveDelegate? conflictResolver, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var options = new FileSystem.TransferOptions(FileSystemLinkTransferMode.Move)
         {
-            ConflictResolver = conflictResolver,
-            ExceptionResolver = exceptionResolver
+            ConflictResolver = conflictResolver!,
+            ExceptionResolver = exceptionResolver!
         };
         return FileSystem.TransferTo(source, destination, options);
     }
@@ -440,7 +441,7 @@ public static class FileSystemExtensions
     /// <param name="overwrite"><see langword="true" /> if the file/directory in the destination directory can be overwritten; otherwise, <see langword="false" />.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a link to the moved file/directory.</returns>
-    public static Task<FileSystemStructureLink> MoveToAsync(this FileSystemStructureLink source, DirectoryLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task<FileSystemStructureLink> MoveToAsync(this FileSystemStructureLink source, DirectoryLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         return MoveToAsync(source, destination, GetOverwriteResolver(overwrite), exceptionResolver);
     }
@@ -452,9 +453,9 @@ public static class FileSystemExtensions
     /// <param name="conflictResolveMode">The file system conflict resolve mode.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a link to the moved file/directory.</returns>
-    public static Task<FileSystemStructureLink> MoveToAsync(this FileSystemStructureLink source, DirectoryLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task<FileSystemStructureLink> MoveToAsync(this FileSystemStructureLink source, DirectoryLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
-        return MoveToAsync(source, destination, (x, y) => conflictResolveMode, exceptionResolver);
+        return MoveToAsync(source, destination, (_, _) => conflictResolveMode, exceptionResolver);
     }
     /// <summary>
     /// Asynchronously moves a specified file/directory to a new directory, providing the option to specify a new file name.
@@ -464,12 +465,12 @@ public static class FileSystemExtensions
     /// <param name="conflictResolver">The delegate to resolve conflicts.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a link to the moved file/directory.</returns>
-    public static Task<FileSystemStructureLink> MoveToAsync(this FileSystemStructureLink source, DirectoryLink destination, FileSystemConflictResolveDelegate conflictResolver, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task<FileSystemStructureLink> MoveToAsync(this FileSystemStructureLink source, DirectoryLink destination, FileSystemConflictResolveDelegate? conflictResolver, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var options = new FileSystem.TransferOptions(FileSystemLinkTransferMode.Move)
         {
-            ConflictResolver = conflictResolver,
-            ExceptionResolver = exceptionResolver
+            ConflictResolver = conflictResolver!,
+            ExceptionResolver = exceptionResolver!
         };
         return FileSystem.TransferToAsync(source, destination, options);
     }
@@ -481,7 +482,7 @@ public static class FileSystemExtensions
     /// <param name="destination">The link to the destination file.</param>
     /// <param name="overwrite"><see langword="true" /> if the destination file can be overwritten; otherwise, <see langword="false" />.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
-    public static void Copy(this IFileResourceLink source, FileLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static void Copy(this IFileResourceLink source, FileLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         Copy(source, destination, GetOverwriteResolver(overwrite), exceptionResolver);
     }
@@ -492,7 +493,7 @@ public static class FileSystemExtensions
     /// <param name="destination">The link to the destination file.</param>
     /// <param name="conflictResolveMode">The file system conflict resolve mode.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
-    public static void Copy(this IFileResourceLink source, FileLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static void Copy(this IFileResourceLink source, FileLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         Copy(source, destination, (x, y) => conflictResolveMode, exceptionResolver);
     }
@@ -503,12 +504,12 @@ public static class FileSystemExtensions
     /// <param name="destination">The link to the destination file.</param>
     /// <param name="conflictResolver">The delegate to resolve conflicts.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
-    public static void Copy(this IFileResourceLink source, FileLink destination, FileSystemConflictResolveDelegate conflictResolver, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static void Copy(this IFileResourceLink source, FileLink destination, FileSystemConflictResolveDelegate? conflictResolver, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var options = new FileSystem.TransferOptions(FileSystemLinkTransferMode.Copy)
         {
-            ConflictResolver = conflictResolver,
-            ExceptionResolver = exceptionResolver
+            ConflictResolver = conflictResolver!,
+            ExceptionResolver = exceptionResolver!
         };
         FileSystem.Transfer(source, destination, options);
     }
@@ -519,7 +520,7 @@ public static class FileSystemExtensions
     /// <param name="destination">The link to the destination directory.</param>
     /// <param name="overwrite"><see langword="true" /> if the destination directory can be overwritten; otherwise, <see langword="false" />.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
-    public static void Copy(this DirectoryLink source, DirectoryLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static void Copy(this DirectoryLink source, DirectoryLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         Copy(source, destination, GetOverwriteResolver(overwrite), exceptionResolver);
     }
@@ -530,7 +531,7 @@ public static class FileSystemExtensions
     /// <param name="destination">The link to the destination directory.</param>
     /// <param name="conflictResolveMode">The file system conflict resolve mode.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
-    public static void Copy(this DirectoryLink source, DirectoryLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static void Copy(this DirectoryLink source, DirectoryLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         Copy(source, destination, (x, y) => conflictResolveMode, exceptionResolver);
     }
@@ -541,12 +542,12 @@ public static class FileSystemExtensions
     /// <param name="destination">The link to the destination directory.</param>
     /// <param name="conflictResolver">The delegate to resolve conflicts.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
-    public static void Copy(this DirectoryLink source, DirectoryLink destination, FileSystemConflictResolveDelegate conflictResolver, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static void Copy(this DirectoryLink source, DirectoryLink destination, FileSystemConflictResolveDelegate? conflictResolver, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var options = new FileSystem.TransferOptions(FileSystemLinkTransferMode.Copy)
         {
-            ConflictResolver = conflictResolver,
-            ExceptionResolver = exceptionResolver
+            ConflictResolver = conflictResolver!,
+            ExceptionResolver = exceptionResolver!
         };
         FileSystem.Transfer(source, destination, options);
     }
@@ -558,7 +559,7 @@ public static class FileSystemExtensions
     /// <param name="overwrite"><see langword="true" /> if the destination file can be overwritten; otherwise, <see langword="false" />.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation.</returns>
-    public static Task CopyAsync(this IFileResourceLink source, FileLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task CopyAsync(this IFileResourceLink source, FileLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         return CopyAsync(source, destination, GetOverwriteResolver(overwrite), exceptionResolver);
     }
@@ -570,7 +571,7 @@ public static class FileSystemExtensions
     /// <param name="conflictResolveMode">The file system conflict resolve mode.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation.</returns>
-    public static Task CopyAsync(this IFileResourceLink source, FileLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task CopyAsync(this IFileResourceLink source, FileLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         return CopyAsync(source, destination, (x, y) => conflictResolveMode, exceptionResolver);
     }
@@ -582,12 +583,12 @@ public static class FileSystemExtensions
     /// <param name="conflictResolver">The delegate to resolve conflicts.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation.</returns>
-    public static Task CopyAsync(this IFileResourceLink source, FileLink destination, FileSystemConflictResolveDelegate conflictResolver, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task CopyAsync(this IFileResourceLink source, FileLink destination, FileSystemConflictResolveDelegate? conflictResolver, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var options = new FileSystem.TransferOptions(FileSystemLinkTransferMode.Copy)
         {
-            ConflictResolver = conflictResolver,
-            ExceptionResolver = exceptionResolver
+            ConflictResolver = conflictResolver!,
+            ExceptionResolver = exceptionResolver!
         };
         return FileSystem.TransferAsync(source, destination, options);
     }
@@ -599,7 +600,7 @@ public static class FileSystemExtensions
     /// <param name="overwrite"><see langword="true" /> if the destination directory can be overwritten; otherwise, <see langword="false" />.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation.</returns>
-    public static Task CopyAsync(this DirectoryLink source, DirectoryLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task CopyAsync(this DirectoryLink source, DirectoryLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         return CopyAsync(source, destination, GetOverwriteResolver(overwrite), exceptionResolver);
     }
@@ -611,7 +612,7 @@ public static class FileSystemExtensions
     /// <param name="conflictResolveMode">The file system conflict resolve mode.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns></returns>
-    public static Task CopyAsync(this DirectoryLink source, DirectoryLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task CopyAsync(this DirectoryLink source, DirectoryLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         return CopyAsync(source, destination, (x, y) => conflictResolveMode, exceptionResolver);
     }
@@ -623,12 +624,12 @@ public static class FileSystemExtensions
     /// <param name="conflictResolver">The delegate to resolve conflicts.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation.</returns>
-    public static Task CopyAsync(this DirectoryLink source, DirectoryLink destination, FileSystemConflictResolveDelegate conflictResolver, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task CopyAsync(this DirectoryLink source, DirectoryLink destination, FileSystemConflictResolveDelegate? conflictResolver, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var options = new FileSystem.TransferOptions(FileSystemLinkTransferMode.Copy)
         {
-            ConflictResolver = conflictResolver,
-            ExceptionResolver = exceptionResolver
+            ConflictResolver = conflictResolver!,
+            ExceptionResolver = exceptionResolver!
         };
         return FileSystem.TransferAsync(source, destination, options);
     }
@@ -641,7 +642,7 @@ public static class FileSystemExtensions
     /// <param name="overwrite"><see langword="true" /> if the file/directory/file version in the destination directory can be overwritten; otherwise, <see langword="false" />.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>A <see cref="FileSystemStructureLink"/> object representing the link to the moved file/directory.</returns>
-    public static FileSystemStructureLink CopyTo(this IFileSystemLink source, DirectoryLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static FileSystemStructureLink CopyTo(this IFileSystemLink source, DirectoryLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         return CopyTo(source, destination, GetOverwriteResolver(overwrite), exceptionResolver);
     }
@@ -653,7 +654,7 @@ public static class FileSystemExtensions
     /// <param name="conflictResolveMode">The file system conflict resolve mode.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>A <see cref="FileSystemStructureLink"/> object representing the link to the moved file/directory.</returns>
-    public static FileSystemStructureLink CopyTo(this IFileSystemLink source, DirectoryLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static FileSystemStructureLink CopyTo(this IFileSystemLink source, DirectoryLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         return CopyTo(source, destination, (x, y) => conflictResolveMode, exceptionResolver);
     }
@@ -665,12 +666,12 @@ public static class FileSystemExtensions
     /// <param name="conflictResolver">The delegate to resolve conflicts.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>A <see cref="FileSystemStructureLink"/> object representing the link to the moved file/directory.</returns>
-    public static FileSystemStructureLink CopyTo(this IFileSystemLink source, DirectoryLink destination, FileSystemConflictResolveDelegate conflictResolver, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static FileSystemStructureLink CopyTo(this IFileSystemLink source, DirectoryLink destination, FileSystemConflictResolveDelegate? conflictResolver, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var options = new FileSystem.TransferOptions(FileSystemLinkTransferMode.Copy)
         {
-            ConflictResolver = conflictResolver,
-            ExceptionResolver = exceptionResolver
+            ConflictResolver = conflictResolver!,
+            ExceptionResolver = exceptionResolver!
         };
         return FileSystem.TransferTo(source, destination, options);
     }
@@ -682,7 +683,7 @@ public static class FileSystemExtensions
     /// <param name="overwrite"><see langword="true" /> if the file/directory/file version in the destination directory can be overwritten; otherwise, <see langword="false" />.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a link to the moved file/directory.</returns>
-    public static Task<FileSystemStructureLink> CopyToAsync(this IFileSystemLink source, DirectoryLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task<FileSystemStructureLink> CopyToAsync(this IFileSystemLink source, DirectoryLink destination, bool overwrite = false, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         return CopyToAsync(source, destination, GetOverwriteResolver(overwrite), exceptionResolver);
     }
@@ -694,7 +695,7 @@ public static class FileSystemExtensions
     /// <param name="conflictResolveMode">The file system conflict resolve mode.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a link to the moved file/directory.</returns>
-    public static Task<FileSystemStructureLink> CopyToAsync(this IFileSystemLink source, DirectoryLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task<FileSystemStructureLink> CopyToAsync(this IFileSystemLink source, DirectoryLink destination, FileSystemConflictResolveMode conflictResolveMode, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         return CopyToAsync(source, destination, (x, y) => conflictResolveMode, exceptionResolver);
     }
@@ -706,23 +707,23 @@ public static class FileSystemExtensions
     /// <param name="conflictResolver">The delegate to resolve conflicts.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a link to the moved file/directory.</returns>
-    public static Task<FileSystemStructureLink> CopyToAsync(this IFileSystemLink source, DirectoryLink destination, FileSystemConflictResolveDelegate conflictResolver, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task<FileSystemStructureLink> CopyToAsync(this IFileSystemLink source, DirectoryLink destination, FileSystemConflictResolveDelegate? conflictResolver, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var options = new FileSystem.TransferOptions(FileSystemLinkTransferMode.Copy)
         {
-            ConflictResolver = conflictResolver,
-            ExceptionResolver = exceptionResolver
+            ConflictResolver = conflictResolver!,
+            ExceptionResolver = exceptionResolver!
         };
         return FileSystem.TransferToAsync(source, destination, options);
     }
 
-    internal static void SyncWith(this IFileSystemLink source, FileSystemStructureLink destination, FileSystemSynchronizeMode mode, FileLinkContentEqualityComparer comparer = null, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    internal static void SyncWith(this IFileSystemLink source, FileSystemStructureLink destination, FileSystemSynchronizeMode mode, FileLinkContentEqualityComparer? comparer = null, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSynch : FileSystemLinkTransferMode.Synch;
         var options = new FileSystem.TransferOptions(mode2)
         {
-            FileContentComparer = comparer,
-            ExceptionResolver = exceptionResolver
+            FileContentComparer = comparer!,
+            ExceptionResolver = exceptionResolver!
         };
 
         if (destination is DirectoryLink dd)
@@ -743,13 +744,13 @@ public static class FileSystemExtensions
     /// <param name="mode">The synchronization mode.</param>
     /// <param name="comparer">The delegate to compare two links to files/directories.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
-    public static void SyncWith(this DirectoryLink source, DirectoryLink destination, FileSystemSynchronizeMode mode, FileLinkContentEqualityComparer comparer = null, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static void SyncWith(this DirectoryLink source, DirectoryLink destination, FileSystemSynchronizeMode mode, FileLinkContentEqualityComparer? comparer = null, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSynch : FileSystemLinkTransferMode.Synch;
         var options = new FileSystem.TransferOptions(mode2)
         {
-            FileContentComparer = comparer,
-            ExceptionResolver = exceptionResolver
+            FileContentComparer = comparer!,
+            ExceptionResolver = exceptionResolver!
         };
 
         FileSystem.Transfer(source, destination, options);
@@ -763,13 +764,13 @@ public static class FileSystemExtensions
     /// <param name="ignoredPaths">List of ignored files/directories.</param>
     /// <param name="comparer">The delegate to compare two links to files/directories.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
-    public static void SyncWith(this DirectoryLink source, DirectoryLink destination, FileSystemSynchronizeMode mode, IEnumerable<string> ignoredPaths, FileLinkContentEqualityComparer comparer = null, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static void SyncWith(this DirectoryLink source, DirectoryLink destination, FileSystemSynchronizeMode mode, IEnumerable<string>? ignoredPaths, FileLinkContentEqualityComparer? comparer = null, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSynch : FileSystemLinkTransferMode.Synch;
         var options = new FileSystem.TransferOptions(mode2)
         {
-            FileContentComparer = comparer,
-            ExceptionResolver = exceptionResolver,
+            FileContentComparer = comparer!,
+            ExceptionResolver = exceptionResolver!,
             IgnoredPaths = ignoredPaths != null ? new HashSet<string>(ignoredPaths.Select(source.FileSystem.CorrectPathInternal)) : null
         };
 
@@ -783,13 +784,13 @@ public static class FileSystemExtensions
     /// <param name="mode">The synchronization mode.</param>
     /// <param name="comparer">The delegate to compare two links to files/directories.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
-    public static void SyncWith(this IFileResourceLink source, FileLink destination, FileSystemSynchronizeMode mode, FileLinkContentEqualityComparer comparer = null, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static void SyncWith(this IFileResourceLink source, FileLink destination, FileSystemSynchronizeMode mode, FileLinkContentEqualityComparer? comparer = null, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSynch : FileSystemLinkTransferMode.Synch;
         var options = new FileSystem.TransferOptions(mode2)
         {
-            FileContentComparer = comparer,
-            ExceptionResolver = exceptionResolver
+            FileContentComparer = comparer!,
+            ExceptionResolver = exceptionResolver!
         };
         FileSystem.Transfer(source, destination, options);
     }
@@ -802,13 +803,13 @@ public static class FileSystemExtensions
     /// <param name="comparer">The delegate to compare two links to files/directories.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation.</returns>
-    public static Task SyncWithAsync(this DirectoryLink source, DirectoryLink destination, FileSystemSynchronizeMode mode, FileLinkContentEqualityComparer comparer = null, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task SyncWithAsync(this DirectoryLink source, DirectoryLink destination, FileSystemSynchronizeMode mode, FileLinkContentEqualityComparer? comparer = null, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSynch : FileSystemLinkTransferMode.Synch;
         var options = new FileSystem.TransferOptions(mode2)
         {
-            FileContentComparer = comparer,
-            ExceptionResolver = exceptionResolver
+            FileContentComparer = comparer!,
+            ExceptionResolver = exceptionResolver!
         };
         return FileSystem.TransferAsync(source, destination, options);
     }
@@ -822,13 +823,13 @@ public static class FileSystemExtensions
     /// <param name="comparer">The delegate to compare two links to files/directories.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation.</returns>
-    public static Task SyncWithAsync(this DirectoryLink source, DirectoryLink destination, FileSystemSynchronizeMode mode, IEnumerable<string> ignoredPaths, FileLinkContentEqualityComparer comparer = null, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task SyncWithAsync(this DirectoryLink source, DirectoryLink destination, FileSystemSynchronizeMode mode, IEnumerable<string>? ignoredPaths, FileLinkContentEqualityComparer? comparer = null, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSynch : FileSystemLinkTransferMode.Synch;
         var options = new FileSystem.TransferOptions(mode2)
         {
-            FileContentComparer = comparer,
-            ExceptionResolver = exceptionResolver,
+            FileContentComparer = comparer!,
+            ExceptionResolver = exceptionResolver!,
             IgnoredPaths = ignoredPaths != null ? new HashSet<string>(ignoredPaths.Select(source.FileSystem.CorrectPathInternal)) : null
         };
         return FileSystem.TransferAsync(source, destination, options);
@@ -842,13 +843,13 @@ public static class FileSystemExtensions
     /// <param name="comparer">The delegate to compare two links to files/directories.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation.</returns>
-    public static Task SyncWithAsync(this IFileResourceLink source, FileLink destination, FileSystemSynchronizeMode mode, FileLinkContentEqualityComparer comparer = null, FileSystemExceptionResolveDelegate exceptionResolver = null)
+    public static Task SyncWithAsync(this IFileResourceLink source, FileLink destination, FileSystemSynchronizeMode mode, FileLinkContentEqualityComparer? comparer = null, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSynch : FileSystemLinkTransferMode.Synch;
         var options = new FileSystem.TransferOptions(mode2)
         {
-            FileContentComparer = comparer,
-            ExceptionResolver = exceptionResolver
+            FileContentComparer = comparer!,
+            ExceptionResolver = exceptionResolver!
         };
         return FileSystem.TransferAsync(source, destination, options);
     }

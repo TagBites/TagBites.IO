@@ -9,6 +9,7 @@
   <PropertyGroup>
     <RootNamespace>TagBites</RootNamespace>
     <LangVersion>11</LangVersion>
+    <Nullable>enable</Nullable>
   </PropertyGroup>
   
   <PropertyGroup>
