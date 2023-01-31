@@ -1,4 +1,5 @@
-﻿namespace TagBites.IO.Operations
+#nullable enable
+namespace TagBites.IO.Operations
 {
     /// <summary>
     /// Provides a information about supported metadata in <see cref="FileSystem"/>.

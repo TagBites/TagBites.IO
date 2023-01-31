@@ -1,124 +1,118 @@
-using System.Collections.Generic;
-using System.IO;
-using System.Threading.Tasks;
-using TagBites.Utils;
+namespace TagBites.IO;
 
-namespace TagBites.IO
+/// <summary>
+/// Provides a mechanism for linking to the file.
+/// This class cannot be inherited.
+/// </summary>
+public sealed class FileLink : FileSystemStructureLink, IFileResourceLink
 {
+    /// <inheritdoc />
+    public override FileSystemLinkType Type => FileSystemLinkType.File;
     /// <summary>
-    /// Provides a mechanism for linking to the file.
-    /// This class cannot be inherited.
+    /// Gets information about file.
+    /// <returns>A <see cref="IFileLinkInfo"/> object representing information about a file.</returns>
     /// </summary>
-    public sealed class FileLink : FileSystemStructureLink, IFileResourceLink
-    {
-        /// <inheritdoc />
-        public override FileSystemLinkType Type => FileSystemLinkType.File;
-        /// <summary>
-        /// Gets information about file.
-        /// <returns>A <see cref="IFileLinkInfo"/> object representing information about a file.</returns>
-        /// </summary>
-        public new IFileLinkInfo Info => (IFileLinkInfo)base.Info;
+    public new IFileLinkInfo Info => (IFileLinkInfo)base.Info;
 
-        /// <summary>
-        /// Gets a string representing the directory's full path.
-        /// <returns>A <see cref="string"/> representing the directory's full path.</returns>
-        /// </summary>
-        public string DirectoryName => FileSystem.CorrectPathInternal(PathHelper.GetDirectoryName(FullName));
-        /// <summary>
-        /// Gets the name without extension part of the file.
-        /// <returns>A string containing the name without extension part of the file.</returns>
-        /// </summary>
-        public string NameWithoutExtension => PathHelper.GetFileNameWithoutExtension(FullName);
-        /// <summary>
-        /// Gets the extension part of the file.
-        /// <returns>A string containing the the extension part of the file.</returns>
-        /// </summary>
-        public string Extension => PathHelper.GetExtension(FullName);
+    /// <summary>
+    /// Gets a string representing the directory's full path.
+    /// <returns>A <see cref="string"/> representing the directory's full path.</returns>
+    /// </summary>
+    public string DirectoryName => FileSystem.CorrectPathInternal(PathHelper.GetDirectoryName(FullName));
+    /// <summary>
+    /// Gets the name without extension part of the file.
+    /// <returns>A string containing the name without extension part of the file.</returns>
+    /// </summary>
+    public string NameWithoutExtension => PathHelper.GetFileNameWithoutExtension(FullName);
+    /// <summary>
+    /// Gets the extension part of the file.
+    /// <returns>A string containing the the extension part of the file.</returns>
+    /// </summary>
+    public string Extension => PathHelper.GetExtension(FullName);
 
-        /// <summary>
-        /// Gets the hash value for the file.
-        /// <returns>A <see cref="FileHash"/> object representing hash value for the file.</returns>
-        /// </summary>
-        public FileHash Hash => Info.Hash;
-        /// <summary>
-        /// Gets the size, in bytes, of the file.
-        /// </summary>
-        /// <returns>The size of the file in bytes.</returns>
-        public long Length => Info.Length;
-        /// <summary>
-        /// Gets the path to the content of the file.
-        /// </summary>
-        /// <returns>A string representing the path to the content of the file.</returns>
-        public string ContentPath => Info.ContentPath;
+    /// <summary>
+    /// Gets the hash value for the file.
+    /// <returns>A <see cref="FileHash"/> object representing hash value for the file.</returns>
+    /// </summary>
+    public FileHash Hash => Info.Hash;
+    /// <summary>
+    /// Gets the size, in bytes, of the file.
+    /// </summary>
+    /// <returns>The size of the file in bytes.</returns>
+    public long Length => Info.Length;
+    /// <summary>
+    /// Gets the path to the content of the file.
+    /// </summary>
+    /// <returns>A string representing the path to the content of the file.</returns>
+    public string ContentPath => Info.ContentPath;
 
-        internal FileLink(FileSystem fileSystem, string fullName)
-            : base(fileSystem, fullName)
-        { }
-        internal FileLink(FileSystem fileSystem, IFileLinkInfo info)
-            : base(fileSystem, info)
-        { }
+    internal FileLink(FileSystem fileSystem, string fullName)
+        : base(fileSystem, fullName)
+    { }
+    internal FileLink(FileSystem fileSystem, IFileLinkInfo info)
+        : base(fileSystem, info)
+    { }
 
 
-        /// <summary>
-        /// Reads the file.
-        /// </summary>
-        /// <returns>A read-only <see cref="Stream"/> on the specified file/file version.</returns>
-        public Stream Read() => FileSystem.ReadFileInternal(this);
-        /// <summary>
-        /// Asynchronously reads the file.
-        /// </summary>
-        /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a read-only <see cref="Stream"/> on the specified file.</returns>
-        public Task<Stream> ReadAsync() => FileSystem.ReadFileAsyncInternal(this);
+    /// <summary>
+    /// Reads the file.
+    /// </summary>
+    /// <returns>A read-only <see cref="Stream"/> on the specified file/file version.</returns>
+    public Stream Read() => FileSystem.ReadFileInternal(this);
+    /// <summary>
+    /// Asynchronously reads the file.
+    /// </summary>
+    /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a read-only <see cref="Stream"/> on the specified file.</returns>
+    public Task<Stream> ReadAsync() => FileSystem.ReadFileAsyncInternal(this);
 
-        /// <summary>
-        /// Creates or overwrites the file.
-        /// </summary>
-        /// <param name="stream">The stream to which the contents of the current file will be written.</param>
-        /// <param name="overwrite"><see langword="true" /> if the file can be overwritten; otherwise, if the file exists, an exception will be thrown.</param>
-        public void Write(Stream stream, bool overwrite = true) => FileSystem.WriteFileInternal(this, stream, overwrite);
-        /// <summary>
-        /// Asynchronously creates or overwrites the file.
-        /// </summary>
-        /// <param name="stream">The stream to which the contents of the current file will be written.</param>
-        /// <param name="overwrite"><see langword="true" /> if the file can be overwritten; otherwise, if the file exists, an exception will be thrown.</param>
-        /// <returns>The task object representing the asynchronous operation.</returns>
-        public Task WriteAsync(Stream stream, bool overwrite = true) => FileSystem.WriteFileAsyncInternal(this, stream, overwrite);
+    /// <summary>
+    /// Creates or overwrites the file.
+    /// </summary>
+    /// <param name="stream">The stream to which the contents of the current file will be written.</param>
+    /// <param name="overwrite"><see langword="true" /> if the file can be overwritten; otherwise, if the file exists, an exception will be thrown.</param>
+    public void Write(Stream stream, bool overwrite = true) => FileSystem.WriteFileInternal(this, stream, overwrite);
+    /// <summary>
+    /// Asynchronously creates or overwrites the file.
+    /// </summary>
+    /// <param name="stream">The stream to which the contents of the current file will be written.</param>
+    /// <param name="overwrite"><see langword="true" /> if the file can be overwritten; otherwise, if the file exists, an exception will be thrown.</param>
+    /// <returns>The task object representing the asynchronous operation.</returns>
+    public Task WriteAsync(Stream stream, bool overwrite = true) => FileSystem.WriteFileAsyncInternal(this, stream, overwrite);
 
-        /// <summary>
-        /// Opens direct write stream for this file.
-        /// </summary>
-        /// <param name="overwrite"><see langword="true" /> if the file can be overwritten; otherwise, if the file exists, an exception will be thrown.</param>
-        /// <returns>A stream to write content directly.</returns>
-        public Stream OpenWrite(bool overwrite = true) => FileSystem.GetFileWriteStreamInternal(this, overwrite);
+    /// <summary>
+    /// Opens direct write stream for this file.
+    /// </summary>
+    /// <param name="overwrite"><see langword="true" /> if the file can be overwritten; otherwise, if the file exists, an exception will be thrown.</param>
+    /// <returns>A stream to write content directly.</returns>
+    public Stream OpenWrite(bool overwrite = true) => FileSystem.GetFileWriteStreamInternal(this, overwrite);
 
-        /// <summary>
-        /// Retrieves a collection of the file versions.
-        /// </summary>
-        /// <returns>A collection of strongly typed <see cref="FileVersionLink"/> objects representing the file versions.</returns>
-        public IList<FileVersionLink> GetHistoryVersions() => FileSystem.GetFileVersionsInternal(this);
-        /// <summary>
-        /// Asynchronously retrieves a collection of the file versions.
-        /// </summary>
-        /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains A collection of strongly typed <see cref="FileVersionLink"/> objects representing the file versions.</returns>
-        public Task<IList<FileVersionLink>> GetHistoryVersionsAsync() => FileSystem.GetFileVersionsAsyncInternal(this);
+    /// <summary>
+    /// Retrieves a collection of the file versions.
+    /// </summary>
+    /// <returns>A collection of strongly typed <see cref="FileVersionLink"/> objects representing the file versions.</returns>
+    public IList<FileVersionLink> GetHistoryVersions() => FileSystem.GetFileVersionsInternal(this);
+    /// <summary>
+    /// Asynchronously retrieves a collection of the file versions.
+    /// </summary>
+    /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains A collection of strongly typed <see cref="FileVersionLink"/> objects representing the file versions.</returns>
+    public Task<IList<FileVersionLink>> GetHistoryVersionsAsync() => FileSystem.GetFileVersionsAsyncInternal(this);
 
-        //public bool TryLock(bool lockReadAccess = false, bool takeOver = false) => FileSystem.TryLockFileInternal(this, lockReadAccess, takeOver);
-        //public void Unlock() => FileSystem.UnlockFileInternal();
+    //public bool TryLock(bool lockReadAccess = false, bool takeOver = false) => FileSystem.TryLockFileInternal(this, lockReadAccess, takeOver);
+    //public void Unlock() => FileSystem.UnlockFileInternal();
 
-        /// <summary>
-        /// Returns a value indicating whether the file has equal content to other file/file version.
-        /// </summary>
-        /// <param name="other">The link to the file/file version to compare.</param>
-        /// <returns><see langword="true" /> if the file has equal content to other file/file version; otherwise, <see langword="false" />.</returns>
-        public bool HasEqualContent(IFileResourceLink other) => FileSystem.HasEqualContentInternal(this, other);
-        /// <summary>
-        /// Asynchronously returns a value indicating whether the file has equal content to other file/file version.
-        /// </summary>
-        /// <param name="other">The link to the file/file version to compare.</param>
-        /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a <see langword="true" /> if the file has equal content to other file/file version; otherwise, <see langword="false" />.</returns>
-        public Task<bool> HasEqualContentAsync(IFileResourceLink other) => FileSystem.HasEqualContentAsyncInternal(this, other);
+    /// <summary>
+    /// Returns a value indicating whether the file has equal content to other file/file version.
+    /// </summary>
+    /// <param name="other">The link to the file/file version to compare.</param>
+    /// <returns><see langword="true" /> if the file has equal content to other file/file version; otherwise, <see langword="false" />.</returns>
+    public bool HasEqualContent(IFileResourceLink other) => FileSystem.HasEqualContentInternal(this, other);
+    /// <summary>
+    /// Asynchronously returns a value indicating whether the file has equal content to other file/file version.
+    /// </summary>
+    /// <param name="other">The link to the file/file version to compare.</param>
+    /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a <see langword="true" /> if the file has equal content to other file/file version; otherwise, <see langword="false" />.</returns>
+    public Task<bool> HasEqualContentAsync(IFileResourceLink other) => FileSystem.HasEqualContentAsyncInternal(this, other);
 
-        private protected override IFileSystemStructureLinkInfo GetInfo() => FileSystem.GetFileInfoInternal(FullName);
-        private protected override Task<IFileSystemStructureLinkInfo> GetInfoAsync() => FileSystem.GetFileInfoAsyncInternal(FullName);
-    }
+    private protected override IFileSystemStructureLinkInfo GetInfo() => FileSystem.GetFileInfoInternal(FullName);
+    private protected override Task<IFileSystemStructureLinkInfo> GetInfoAsync() => FileSystem.GetFileInfoAsyncInternal(FullName);
 }

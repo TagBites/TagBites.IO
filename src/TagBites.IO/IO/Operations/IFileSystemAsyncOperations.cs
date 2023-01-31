@@ -1,4 +1,4 @@
-using System.Threading.Tasks;
+#nullable enable
 
 namespace TagBites.IO.Operations
 {
@@ -12,6 +12,6 @@ namespace TagBites.IO.Operations
         /// </summary>
         /// <param name="fullName">The full path of the directory or file.</param>
         /// <returns>A <see cref="Task"/> of <see cref="IFileSystemStructureLinkInfo"/> representing information about a file/directory.</returns>
-        Task<IFileSystemStructureLinkInfo> GetLinkInfoAsync(string fullName);
+        Task<IFileSystemStructureLinkInfo?> GetLinkInfoAsync(string fullName);
     }
 }

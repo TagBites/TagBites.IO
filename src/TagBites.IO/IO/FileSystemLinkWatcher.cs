@@ -1,180 +1,176 @@
-﻿using System;
-using TagBites.Utils;
+﻿namespace TagBites.IO;
 
-namespace TagBites.IO
+/// <summary>
+/// Provides the base class from which the classes that represent  mechanism for listening to the file system change notifications and raises events when a directory, or file in directory changes are derived.
+/// </summary>
+public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
 {
     /// <summary>
-    /// Provides the base class from which the classes that represent  mechanism for listening to the file system change notifications and raises events when a directory, or file in directory changes are derived.
+    /// Occurs when the file system link is created.
     /// </summary>
-    public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
+    public event EventHandler<FileSystemLinkChangeEventArgs> Created;
+    /// <summary>
+    /// Occurs when the file system link is changed.
+    /// </summary>
+    public event EventHandler<FileSystemLinkChangeEventArgs> Changed;
+    /// <summary>
+    /// Occurs when the file system link is deleted.
+    /// </summary>
+    public event EventHandler<FileSystemLinkChangeEventArgs> Deleted;
+    /// <summary>
+    /// Occurs when the file system link is moved.
+    /// </summary>
+    public event EventHandler<FileSystemLinkMoveEventArgs> Moved;
+
+    /// <summary>
+    /// Gets the link to a file/directory/file version.
+    /// <return>A <see cref="IFileSystemLink"/> object representing the link to the file/directory/file version.</return> 
+    /// </summary>
+    public IFileSystemLink Link { get; }
+    /// <summary>
+    /// Gets the file system to which the <see cref="Link"/> belongs.
+    /// <returns>A <see cref="IO.FileSystem"/>> object representing file system to which the handle belongs.</returns>
+    /// </summary>
+    protected FileSystem FileSystem => Link.FileSystem;
+    /// <summary>
+    /// Gets a value indicating whether to watch the current directory, all its subdirectories.
+    /// <returns><see langword="true" /> to watch the current directory, all its subdirectories; otherwise, <see langword="false" />.</returns>
+    /// </summary>
+    protected bool Recursive { get; }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="FileSystemLinkWatcher"/> class for a specified link system and full name.
+    /// </summary>
+    /// <param name="link">The link to a file/directory/file version.</param>
+    /// <param name="recursive"><see langword="true" /> to watch the current directory, all its subdirectories; otherwise, <see langword="false" />.</param>
+    protected FileSystemLinkWatcher(IFileSystemLink link, bool recursive)
     {
-        /// <summary>
-        /// Occurs when the file system link is created.
-        /// </summary>
-        public event EventHandler<FileSystemLinkChangeEventArgs> Created;
-        /// <summary>
-        /// Occurs when the file system link is changed.
-        /// </summary>
-        public event EventHandler<FileSystemLinkChangeEventArgs> Changed;
-        /// <summary>
-        /// Occurs when the file system link is deleted.
-        /// </summary>
-        public event EventHandler<FileSystemLinkChangeEventArgs> Deleted;
-        /// <summary>
-        /// Occurs when the file system link is moved.
-        /// </summary>
-        public event EventHandler<FileSystemLinkMoveEventArgs> Moved;
+        Link = link ?? throw new ArgumentNullException(nameof(link));
+        Recursive = recursive;
+    }
+    /// <summary>
+    /// 
+    /// </summary>
+    ~FileSystemLinkWatcher()
+    {
+        Dispose(false);
+    }
 
-        /// <summary>
-        /// Gets the link to a file/directory/file version.
-        /// <return>A <see cref="IFileSystemLink"/> object representing the link to the file/directory/file version.</return> 
-        /// </summary>
-        public IFileSystemLink Link { get; }
-        /// <summary>
-        /// Gets the file system to which the <see cref="Link"/> belongs.
-        /// <returns>A <see cref="IO.FileSystem"/>> object representing file system to which the handle belongs.</returns>
-        /// </summary>
-        protected FileSystem FileSystem => Link.FileSystem;
-        /// <summary>
-        /// Gets a value indicating whether to watch the current directory, all its subdirectories.
-        /// <returns><see langword="true" /> to watch the current directory, all its subdirectories; otherwise, <see langword="false" />.</returns>
-        /// </summary>
-        protected bool Recursive { get; }
 
-        /// <summary>
-        /// Initializes a new instance of the <see cref="FileSystemLinkWatcher"/> class for a specified link system and full name.
-        /// </summary>
-        /// <param name="link">The link to a file/directory/file version.</param>
-        /// <param name="recursive"><see langword="true" /> to watch the current directory, all its subdirectories; otherwise, <see langword="false" />.</param>
-        protected FileSystemLinkWatcher(IFileSystemLink link, bool recursive)
+    /// <summary>
+    /// Raises the <see cref="Created"/> event.
+    /// </summary>
+    /// <param name="fullName">The full path of the directory or file.</param>
+    protected void OnCreated(string fullName)
+    {
+        var eh = Created;
+        if (eh == null)
+            return;
+
+        var link = GetLink(fullName);
+        if (link == null)
+            return;
+
+        eh(this, new FileSystemLinkChangeEventArgs(link, FileSystemLinkEventType.Create));
+    }
+    /// <summary>
+    /// Raises the <see cref="Changed"/> event.
+    /// </summary>
+    /// <param name="fullName">The full path of the directory or file.</param>
+    protected void OnChanged(string fullName)
+    {
+        var eh = Changed;
+        if (eh == null)
+            return;
+
+        var link = GetLink(fullName);
+        if (link == null)
+            return;
+
+        eh(this, new FileSystemLinkChangeEventArgs(GetLink(fullName), FileSystemLinkEventType.Change));
+    }
+    /// <summary>
+    /// Raises the <see cref="Deleted"/> event.
+    /// </summary>
+    /// <param name="fullName">The full path of the directory or file.</param>
+    protected void OnDeleted(string fullName)
+    {
+        var eh = Deleted;
+        if (eh == null)
+            return;
+
+        var link = GetLink(fullName);
+        if (link == null)
+            return;
+
+        eh(this, new FileSystemLinkChangeEventArgs(GetLink(fullName, true), FileSystemLinkEventType.Delete));
+    }
+    /// <summary>
+    /// Raises the <see cref="Moved"/> event.
+    /// </summary>
+    /// <param name="sourceFullName">The full path of the source directory or file.</param>
+    /// <param name="destinationFullName">The full path of the destination directory or file.</param>
+    protected void OnMoved(string sourceFullName, string destinationFullName)
+    {
+        var eh = Moved;
+        if (eh == null)
+            return;
+
+        var source = GetLink(sourceFullName);
+        var destination = GetLink(destinationFullName);
+        if (source == null && destination == null)
+            return;
+
+        eh(this, new FileSystemLinkMoveEventArgs(source ?? GetLink(sourceFullName, filterToLinkRelated: false), destination ?? GetLink(destinationFullName, filterToLinkRelated: false)));
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        Dispose(true);
+        GC.SuppressFinalize(this);
+    }
+    /// <summary>
+    /// Releases all resources used by this.
+    /// </summary>
+    /// <param name="disposing"><see langword="true" /> to release both managed and unmanaged resources; <see langword="false" /> to release only unmanaged resources.</param>
+    protected virtual void Dispose(bool disposing)
+    { }
+
+    private IFileSystemLink GetLink(string fullName, bool forDelete = false, bool filterToLinkRelated = true)
+    {
+        var correctPath = FileSystem.CorrectPathInternal(fullName);
+        if (Link.FullName == correctPath)
+            return Link;
+
+        if (filterToLinkRelated)
         {
-            Link = link ?? throw new ArgumentNullException(nameof(link));
-            Recursive = recursive;
-        }
-        /// <summary>
-        /// 
-        /// </summary>
-        ~FileSystemLinkWatcher()
-        {
-            Dispose(false);
-        }
+            if (Link.Type != FileSystemLinkType.Directory)
+                return null;
 
+            var prefix = !Link.FullName.EndsWith("/") ? Link.FullName + "/" : Link.FullName;
+            if (!correctPath.StartsWith(prefix))
+                return null;
 
-        /// <summary>
-        /// Raises the <see cref="Created"/> event.
-        /// </summary>
-        /// <param name="fullName">The full path of the directory or file.</param>
-        protected void OnCreated(string fullName)
-        {
-            var eh = Created;
-            if (eh == null)
-                return;
-
-            var link = GetLink(fullName);
-            if (link == null)
-                return;
-
-            eh(this, new FileSystemLinkChangeEventArgs(link, FileSystemLinkEventType.Create));
-        }
-        /// <summary>
-        /// Raises the <see cref="Changed"/> event.
-        /// </summary>
-        /// <param name="fullName">The full path of the directory or file.</param>
-        protected void OnChanged(string fullName)
-        {
-            var eh = Changed;
-            if (eh == null)
-                return;
-
-            var link = GetLink(fullName);
-            if (link == null)
-                return;
-
-            eh(this, new FileSystemLinkChangeEventArgs(GetLink(fullName), FileSystemLinkEventType.Change));
-        }
-        /// <summary>
-        /// Raises the <see cref="Deleted"/> event.
-        /// </summary>
-        /// <param name="fullName">The full path of the directory or file.</param>
-        protected void OnDeleted(string fullName)
-        {
-            var eh = Deleted;
-            if (eh == null)
-                return;
-
-            var link = GetLink(fullName);
-            if (link == null)
-                return;
-
-            eh(this, new FileSystemLinkChangeEventArgs(GetLink(fullName, true), FileSystemLinkEventType.Delete));
-        }
-        /// <summary>
-        /// Raises the <see cref="Moved"/> event.
-        /// </summary>
-        /// <param name="sourceFullName">The full path of the source directory or file.</param>
-        /// <param name="destinationFullName">The full path of the destination directory or file.</param>
-        protected void OnMoved(string sourceFullName, string destinationFullName)
-        {
-            var eh = Moved;
-            if (eh == null)
-                return;
-
-            var source = GetLink(sourceFullName);
-            var destination = GetLink(destinationFullName);
-            if (source == null && destination == null)
-                return;
-
-            eh(this, new FileSystemLinkMoveEventArgs(source ?? GetLink(sourceFullName, filterToLinkRelated: false), destination ?? GetLink(destinationFullName, filterToLinkRelated: false)));
-        }
-
-        /// <inheritdoc />
-        public void Dispose()
-        {
-            Dispose(true);
-            GC.SuppressFinalize(this);
-        }
-        /// <summary>
-        /// Releases all resources used by this.
-        /// </summary>
-        /// <param name="disposing"><see langword="true" /> to release both managed and unmanaged resources; <see langword="false" /> to release only unmanaged resources.</param>
-        protected virtual void Dispose(bool disposing)
-        { }
-
-        private IFileSystemLink GetLink(string fullName, bool forDelete = false, bool filterToLinkRelated = true)
-        {
-            var correctPath = FileSystem.CorrectPathInternal(fullName);
-            if (Link.FullName == correctPath)
-                return Link;
-
-            if (filterToLinkRelated)
+            if (!Recursive)
             {
-                if (Link.Type != FileSystemLinkType.Directory)
+                if (!string.IsNullOrEmpty(PathHelper.GetDirectoryName(correctPath.Remove(0, prefix.Length))))
                     return null;
-
-                var prefix = !Link.FullName.EndsWith("/") ? Link.FullName + "/" : Link.FullName;
-                if (!correctPath.StartsWith(prefix))
-                    return null;
-
-                if (!Recursive)
-                {
-                    if (!string.IsNullOrEmpty(PathHelper.GetDirectoryName(correctPath.Remove(0, prefix.Length))))
-                        return null;
-                }
             }
-
-            FileSystemStructureLink link = null;
-            if (!forDelete)
-                link = FileSystem.GetExisting(correctPath);
-
-            if (link == null)
-            {
-                var isDirectory = correctPath.EndsWith("/") || string.IsNullOrEmpty(PathHelper.GetExtension(correctPath));
-                link = isDirectory
-                    ? FileSystem.GetDirectory(correctPath)
-                    : FileSystem.GetFile(correctPath);
-            }
-
-            return link;
         }
+
+        FileSystemStructureLink link = null;
+        if (!forDelete)
+            link = FileSystem.GetExisting(correctPath);
+
+        if (link == null)
+        {
+            var isDirectory = correctPath.EndsWith("/") || string.IsNullOrEmpty(PathHelper.GetExtension(correctPath));
+            link = isDirectory
+                ? FileSystem.GetDirectory(correctPath)
+                : FileSystem.GetFile(correctPath);
+        }
+
+        return link;
     }
 }

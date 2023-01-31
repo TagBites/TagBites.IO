@@ -1,28 +1,24 @@
-﻿using System;
-using System.IO;
+namespace TagBites.IO.Streams;
 
-namespace TagBites.IO.Streams
+internal class NotifyOnCloseStream : ProxyStream
 {
-    internal class NotifyOnCloseStream : ProxyStream
+    private Action _onDisposed;
+
+    public NotifyOnCloseStream(Stream stream, Action onDisposed)
+        : base(stream)
     {
-        private Action _onDisposed;
+        _onDisposed = onDisposed;
+    }
 
-        public NotifyOnCloseStream(Stream stream, Action onDisposed)
-            : base(stream)
+
+    public override void Close()
+    {
+        base.Close();
+
+        if (_onDisposed != null)
         {
-            _onDisposed = onDisposed;
-        }
-
-
-        public override void Close()
-        {
-            base.Close();
-
-            if (_onDisposed != null)
-            {
-                _onDisposed();
-                _onDisposed = null;
-            }
+            _onDisposed();
+            _onDisposed = null;
         }
     }
 }

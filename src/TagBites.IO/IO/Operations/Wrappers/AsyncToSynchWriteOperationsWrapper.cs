@@ -1,26 +1,24 @@
-﻿using System.IO;
-using System.Threading.Tasks;
+﻿#nullable enable
 
-namespace TagBites.IO.Operations
+namespace TagBites.IO.Operations;
+
+internal class AsyncToSynchWriteOperationsWrapper : AsyncToSynchReadOperationsWrapper, IFileSystemWriteOperations
 {
-    internal class AsyncToSynchWriteOperationsWrapper : AsyncToSynchReadOperationsWrapper, IFileSystemWriteOperations
+    private IFileSystemAsyncWriteOperations Proxy { get; }
+
+    public AsyncToSynchWriteOperationsWrapper(IFileSystemAsyncWriteOperations operations)
+        : base(operations)
     {
-        private IFileSystemAsyncWriteOperations Proxy { get; }
-
-        public AsyncToSynchWriteOperationsWrapper(IFileSystemAsyncWriteOperations operations)
-            : base(operations)
-        {
-            Proxy = operations;
-        }
-
-
-        public IFileLinkInfo WriteFile(FileLink file, Stream stream, bool overwrite) => Task.Run(() => Proxy.WriteFileAsync(file, stream, overwrite)).GetAwaiter().GetResult();
-        public IFileLinkInfo MoveFile(FileLink source, FileLink destination, bool overwrite) => Task.Run(() => Proxy.MoveFileAsync(source, destination, overwrite)).GetAwaiter().GetResult();
-        public void DeleteFile(FileLink file) => Task.Run(() => Proxy.DeleteFileAsync(file)).GetAwaiter().GetResult();
-
-        public IFileSystemStructureLinkInfo CreateDirectory(DirectoryLink directory) => Task.Run(() => Proxy.CreateDirectoryAsync(directory)).GetAwaiter().GetResult();
-        public IFileSystemStructureLinkInfo MoveDirectory(DirectoryLink source, DirectoryLink destination) => Task.Run(() => Proxy.MoveDirectoryAsync(source, destination)).GetAwaiter().GetResult();
-        public void DeleteDirectory(DirectoryLink directory, bool recursive) => Task.Run(() => Proxy.DeleteDirectoryAsync(directory, recursive)).GetAwaiter().GetResult();
-        public IFileSystemStructureLinkInfo UpdateMetadata(FileSystemStructureLink link, IFileSystemLinkMetadata metadata) => Task.Run(() => Proxy.UpdateMetadataAsync(link, metadata)).GetAwaiter().GetResult();
+        Proxy = operations;
     }
+
+
+    public IFileLinkInfo WriteFile(FileLink file, Stream stream, bool overwrite) => Proxy.WriteFileAsync(file, stream, overwrite).GetAwaiter().GetResult();
+    public IFileLinkInfo MoveFile(FileLink source, FileLink destination, bool overwrite) => Proxy.MoveFileAsync(source, destination, overwrite).GetAwaiter().GetResult();
+    public void DeleteFile(FileLink file) => Proxy.DeleteFileAsync(file).GetAwaiter().GetResult();
+
+    public IFileSystemStructureLinkInfo CreateDirectory(DirectoryLink directory) => Proxy.CreateDirectoryAsync(directory).GetAwaiter().GetResult();
+    public IFileSystemStructureLinkInfo MoveDirectory(DirectoryLink source, DirectoryLink destination) => Proxy.MoveDirectoryAsync(source, destination).GetAwaiter().GetResult();
+    public void DeleteDirectory(DirectoryLink directory, bool recursive) => Proxy.DeleteDirectoryAsync(directory, recursive).GetAwaiter().GetResult();
+    public IFileSystemStructureLinkInfo UpdateMetadata(FileSystemStructureLink link, IFileSystemLinkMetadata metadata) => Proxy.UpdateMetadataAsync(link, metadata).GetAwaiter().GetResult();
 }
