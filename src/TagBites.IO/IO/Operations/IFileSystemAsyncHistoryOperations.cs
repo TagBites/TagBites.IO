@@ -3,6 +3,7 @@ namespace TagBites.IO.Operations;
 /// <summary>
 /// Provides a mechanism for file history asynchronous operations for <see cref="FileSystem"/>.
 /// </summary>
+[PublicAPI]
 public interface IFileSystemAsyncHistoryOperations
 {
     /// <summary>

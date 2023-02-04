@@ -3,6 +3,7 @@ namespace TagBites.IO.Operations;
 /// <summary>
 /// Provides an asynchronous operations mechanism for <see cref="FileSystem"/>.
 /// </summary>
+[PublicAPI]
 public interface IFileSystemAsyncWriteOperations : IFileSystemAsyncReadOperations
 {
     /// <summary>

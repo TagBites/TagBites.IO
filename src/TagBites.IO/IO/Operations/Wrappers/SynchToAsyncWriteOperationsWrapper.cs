@@ -2,13 +2,11 @@ namespace TagBites.IO.Operations;
 
 internal class SynchToAsyncWriteOperationsWrapper : SynchToAsyncReadOperationsWrapper, IFileSystemAsyncWriteOperations
 {
-    private IFileSystemWriteOperations Proxy { get; }
+    private new IFileSystemWriteOperations Proxy => (IFileSystemWriteOperations)base.Proxy;
 
     public SynchToAsyncWriteOperationsWrapper(IFileSystemWriteOperations operations)
         : base(operations)
-    {
-        Proxy = operations;
-    }
+    { }
 
 
     public Task<IFileLinkInfo> WriteFileAsync(FileLink file, Stream stream, bool overwrite) => Task.FromResult(Proxy.WriteFile(file, stream, overwrite));

@@ -1,13 +1,18 @@
+#pragma warning disable CS1591
+using System.ComponentModel;
+
 namespace TagBites.IO.Streams;
 
-internal class NotifyOnCloseStream : ProxyStream
+[EditorBrowsable(EditorBrowsableState.Never)]
+[PublicAPI]
+public class NotifyOnCloseStream : ProxyStream
 {
-    private Action? _onDisposed;
+    private Action? _onClosed;
 
-    public NotifyOnCloseStream(Stream stream, Action? onDisposed)
+    public NotifyOnCloseStream(Stream stream, Action? onClosed)
         : base(stream)
     {
-        _onDisposed = onDisposed;
+        _onClosed = onClosed;
     }
 
 
@@ -15,10 +20,10 @@ internal class NotifyOnCloseStream : ProxyStream
     {
         base.Close();
 
-        if (_onDisposed != null)
+        if (_onClosed != null)
         {
-            _onDisposed();
-            _onDisposed = null;
+            _onClosed();
+            _onClosed = null;
         }
     }
 }

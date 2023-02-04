@@ -3,6 +3,7 @@ namespace TagBites.IO.Operations;
 /// <summary>
 /// Provides a information about supported metadata in <see cref="FileSystem"/>.
 /// </summary>
+[PublicAPI]
 public interface IFileSystemMetadataSupport
 {
     /// <summary>

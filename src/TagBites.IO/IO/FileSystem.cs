@@ -129,12 +129,12 @@ public sealed class FileSystem : IDisposable
     /// </summary>
     public event EventHandler<FileSystemLinkChangeEventArgs>? Deleted;
 
-    internal IFileSystemOperations Operations { get; }
-    internal IFileSystemAsyncOperations? OperationsAsync { get; }
+    internal IFileSystemOperations Operations => ReadOperations;
     internal IFileSystemReadOperations ReadOperations { get; }
     internal IFileSystemAsyncReadOperations ReadOperationsAsync { get; }
     internal IFileSystemWriteOperations? WriteOperations { get; }
-    internal IFileSystemDirectWriteOperations? DirectWriteOperations { get; }
+    internal IFileSystemDirectReadWriteOperations? DirectReadWriteOperations { get; }
+    internal IFileSystemAsyncDirectReadWriteOperations? DirectReadWriteOperationsAsync { get; }
     internal IFileSystemAsyncWriteOperations? WriteOperationsAsync { get; }
     internal IFileSystemHistoryOperations? HistoryOperations { get; }
     internal IFileSystemAsyncHistoryOperations? HistoryOperationsAsync { get; }
@@ -176,15 +176,14 @@ public sealed class FileSystem : IDisposable
     {
         if (operations is ProxyFileSystemOperations proxy)
         {
-            Operations = proxy;
-            OperationsAsync = proxy.System.OperationsAsync != null ? proxy : null;
-
             ReadOperations = proxy;
             ReadOperationsAsync = proxy;
 
-            DirectWriteOperations = proxy.System.DirectWriteOperations != null ? proxy : null;
-            WriteOperationsAsync = proxy.System.WriteOperationsAsync != null ? proxy : null;
             WriteOperations = proxy.System.WriteOperations != null ? proxy : null;
+            WriteOperationsAsync = proxy.System.WriteOperationsAsync != null ? proxy : null;
+
+            DirectReadWriteOperations = proxy.System.DirectReadWriteOperations != null ? proxy : null;
+            DirectReadWriteOperationsAsync = proxy.System.DirectReadWriteOperationsAsync != null ? proxy : null;
 
             HistoryOperations = proxy.System.HistoryOperations != null ? proxy : null;
             HistoryOperationsAsync = proxy.System.HistoryOperationsAsync != null ? proxy : null;
@@ -196,15 +195,14 @@ public sealed class FileSystem : IDisposable
         }
         else
         {
-            Operations = operations ?? throw new ArgumentNullException(nameof(operations));
-            OperationsAsync = operations as IFileSystemAsyncOperations;
-
             ReadOperations = operations as IFileSystemReadOperations ?? new AsyncToSynchReadOperationsWrapper((IFileSystemAsyncReadOperations)operations);
             ReadOperationsAsync = operations as IFileSystemAsyncReadOperations ?? new SynchToAsyncReadOperationsWrapper((IFileSystemReadOperations)operations);
 
-            DirectWriteOperations = operations as IFileSystemDirectWriteOperations;
-            WriteOperationsAsync = operations as IFileSystemAsyncWriteOperations ?? (operations is IFileSystemWriteOperations sw ? new SynchToAsyncWriteOperationsWrapper(sw) : null);
             WriteOperations = operations as IFileSystemWriteOperations ?? (operations is IFileSystemAsyncWriteOperations aw ? new AsyncToSynchWriteOperationsWrapper(aw) : null);
+            WriteOperationsAsync = operations as IFileSystemAsyncWriteOperations ?? (operations is IFileSystemWriteOperations sw ? new SynchToAsyncWriteOperationsWrapper(sw) : null);
+
+            DirectReadWriteOperations = operations as IFileSystemDirectReadWriteOperations ?? (operations is IFileSystemAsyncDirectReadWriteOperations ad ? new AsyncToSynchDirectReadWriteOperationsWrapper(ad) : null);
+            DirectReadWriteOperationsAsync = operations as IFileSystemAsyncDirectReadWriteOperations ?? (operations is IFileSystemDirectReadWriteOperations sd ? new SynchToAsyncDirectReadWriteOperationsWrapper(sd) : null);
 
             HistoryOperations = operations as IFileSystemHistoryOperations ?? (operations is IFileSystemAsyncHistoryOperations ah ? new AsyncToSynchHistoryOperationsWrapper(ah) : null);
             HistoryOperationsAsync = operations as IFileSystemAsyncHistoryOperations ?? (operations is IFileSystemHistoryOperations sh ? new SynchToAsyncHistoryOperationsWrapper(sh) : null);
@@ -244,7 +242,7 @@ public sealed class FileSystem : IDisposable
     {
         PathHelper.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
 
-        var info = Operations.GetLinkInfo(CorrectPathInternal(fullName));
+        var info = ReadOperations.GetLinkInfo(CorrectPathInternal(fullName));
         return GetExistingCore(info);
     }
     /// <summary>
@@ -256,9 +254,7 @@ public sealed class FileSystem : IDisposable
         PathHelper.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
 
         fullName = CorrectPathInternal(fullName);
-        var info = OperationsAsync == null
-            ? Operations.GetLinkInfo(fullName)
-            : await OperationsAsync.GetLinkInfoAsync(fullName).ConfigureAwait(false);
+        var info = await ReadOperationsAsync.GetLinkInfoAsync(fullName).ConfigureAwait(false);
         return GetExistingCore(info);
     }
     private FileSystemStructureLink? GetExistingCore(IFileSystemStructureLinkInfo? info)
@@ -347,14 +343,12 @@ public sealed class FileSystem : IDisposable
 
     internal IFileSystemStructureLinkInfo GetFileInfoInternal(string fullName)
     {
-        var info = Operations.GetLinkInfo(fullName);
+        var info = ReadOperations.GetLinkInfo(fullName);
         return GetFileInfoCore(fullName, info);
     }
     internal async Task<IFileSystemStructureLinkInfo> GetFileInfoAsyncInternal(string fullName)
     {
-        var info = OperationsAsync == null
-            ? Operations.GetLinkInfo(fullName)
-            : await OperationsAsync.GetLinkInfoAsync(fullName).ConfigureAwait(false);
+        var info = await ReadOperationsAsync.GetLinkInfoAsync(fullName).ConfigureAwait(false);
         return GetFileInfoCore(fullName, info);
     }
     private static IFileSystemStructureLinkInfo GetFileInfoCore(string fullName, IFileSystemStructureLinkInfo? info)
@@ -372,13 +366,13 @@ public sealed class FileSystem : IDisposable
         return new NotFoundFileLinkInfo(fullName);
     }
 
-    internal Stream ReadFileInternal(FileLink fileLink)
+    internal void ReadFileInternal(FileLink fileLink, Stream stream)
     {
         fileLink.DemandReadAccess();
 
         try
         {
-            return ReadOperations.ReadFile(fileLink);
+            ReadOperations.ReadFile(fileLink, stream);
         }
         catch
         {
@@ -386,100 +380,20 @@ public sealed class FileSystem : IDisposable
             throw;
         }
     }
-    internal async Task<Stream> ReadFileAsyncInternal(FileLink fileLink)
+    internal async Task ReadFileAsyncInternal(FileLink fileLink, Stream stream)
     {
         await fileLink.LoadInfoAsync().ConfigureAwait(false);
         fileLink.DemandReadAccess();
 
         try
         {
-            return await ReadOperationsAsync.ReadFileAsync(fileLink).ConfigureAwait(false);
+            await ReadOperationsAsync.ReadFileAsync(fileLink, stream).ConfigureAwait(false);
         }
         catch
         {
             fileLink.NeedRefresh();
             throw;
         }
-    }
-
-    internal Stream GetFileWriteStreamInternal(FileLink fileLink, bool overwrite) => GetFileWriteStreamCore(fileLink, true, overwrite);
-    internal Stream GetFileReadWriteStreamInternal(FileLink fileLink) => GetFileWriteStreamCore(fileLink, false, false);
-    internal Stream GetFileWriteStreamCore(FileLink fileLink, bool writeOnly, bool overwrite)
-    {
-        if (DirectWriteOperations == null)
-        {
-            if (!SupportsSyncOperations)
-                throw new InvalidOperationException("OpenWrite or OpenReadWrite is unsupported in this file system (sync operations is missing).");
-
-            if (writeOnly || !fileLink.Exists)
-                return new DelayWriteStream(x => WriteFileInternal(fileLink, x, overwrite));
-
-            // Use memory
-            if (IsBrowserEnvironment)
-            {
-                var ms = new MemoryStream();
-
-                using (var fs = fileLink.Read())
-                    fs.CopyTo(ms);
-
-                return new DelayWriteStream(ms, x => WriteFileInternal(fileLink, x, overwrite));
-            }
-
-            // Use file
-            var tmp = Path.GetTempPath();
-            var tmpStream = File.Create(tmp);
-
-            using (var fs = fileLink.Read())
-                fs.CopyTo(tmpStream);
-
-            return new DelayWriteStream(tmpStream, x =>
-            {
-                try
-                {
-                    WriteFileInternal(fileLink, x, overwrite);
-                }
-                finally
-                {
-                    File.Delete(tmp);
-                }
-            });
-        }
-
-        var parent = fileLink.Parent;
-        var exists = fileLink.Exists;
-
-        if (exists)
-        {
-            if (!overwrite)
-                throw new IOException("File with the same name already exists.");
-        }
-        else
-        {
-            if (fileLink.ExistsAsDifferentResource)
-                throw new IOException("Can not save file, because directory with the same name already exists.");
-
-            if (parent?.Exists == false)
-                parent.Create();
-        }
-
-        parent?.DemandWriteAccess();
-        fileLink.DemandWriteAccess();
-
-        // Write
-        var e = new FileSystemLinkChangeEventArgs(fileLink, exists ? FileSystemLinkEventType.Change : FileSystemLinkEventType.Create);
-        (exists ? Changing : Creating)?.Invoke(this, e);
-
-        var stream = writeOnly
-            ? DirectWriteOperations.OpenFileWrite(fileLink, overwrite)
-            : DirectWriteOperations.OpenFileReadWrite(fileLink);
-
-        var notifyStream = new NotifyOnCloseStream(stream, () =>
-        {
-            fileLink.NeedRefresh();
-            (exists ? Changed : Created)?.Invoke(this, e);
-        });
-
-        return notifyStream;
     }
 
     internal void WriteFileInternal(FileLink fileLink, Stream stream, bool overwrite)
@@ -601,6 +515,184 @@ public sealed class FileSystem : IDisposable
         }
         (exists ? Changed : Created)?.Invoke(this, e);
     }
+
+    internal Stream OpenFileStreamInternal(FileLink fileLink, FileAccess access, bool overwrite)
+    {
+        if (DirectReadWriteOperations == null || (DirectReadWriteOperations.GetSupportedDirectAccess(fileLink) & access) != access)
+        {
+            if (!SupportsSyncOperations)
+                throw new InvalidOperationException("OpenWrite or OpenReadWrite is unsupported in this file system (sync operations is missing).");
+
+            if (access == FileAccess.Write || access == FileAccess.ReadWrite && !fileLink.Exists)
+                return new DelayWriteStream(x => WriteFileInternal(fileLink, x, overwrite));
+
+            // Use memory
+            if (IsBrowserEnvironment)
+            {
+                var ms = new MemoryStream();
+                fileLink.Read(ms);
+
+                if (access == FileAccess.Read)
+                    return ms;
+
+                return new DelayWriteStream(ms, x => WriteFileInternal(fileLink, x, overwrite));
+            }
+
+            // Use file
+            return access == FileAccess.Read
+                ? DelayWriteStream.CreateUsingTempFile(fileLink.Read)
+                : DelayWriteStream.CreateUsingTempFile(fileLink.Read, x => WriteFileInternal(fileLink, x, overwrite));
+        }
+
+        // Checks
+        var read = access != FileAccess.Write;
+        var write = access != FileAccess.Read;
+        var parent = fileLink.Parent;
+        var exists = fileLink.Exists;
+
+        if (exists)
+        {
+            if (write && !overwrite)
+                throw new IOException("File with the same name already exists.");
+        }
+        else
+        {
+            if (fileLink.ExistsAsDifferentResource)
+                throw new IOException("Can not read or write into a file, because directory with the same name already exists.");
+
+            if (write && parent?.Exists == false)
+                parent.Create();
+        }
+
+        // Read
+        if (read)
+        {
+            if (!write || fileLink.Exists)
+                fileLink.DemandReadAccess();
+
+            if (!write)
+            {
+                try
+                {
+                    return DirectReadWriteOperations.OpenFileStream(fileLink, access, overwrite);
+                }
+                catch
+                {
+                    fileLink.NeedRefresh();
+                    throw;
+                }
+            }
+        }
+
+        // Write or ReadWrite
+        if (write)
+        {
+            parent?.DemandWriteAccess();
+            fileLink.DemandWriteAccess();
+        }
+
+        // Write
+        var e = new FileSystemLinkChangeEventArgs(fileLink, exists ? FileSystemLinkEventType.Change : FileSystemLinkEventType.Create);
+        (exists ? Changing : Creating)?.Invoke(this, e);
+
+        var stream = DirectReadWriteOperations.OpenFileStream(fileLink, access, overwrite);
+
+        var notifyStream = new NotifyOnCloseStream(stream, () =>
+        {
+            fileLink.NeedRefresh();
+            (exists ? Changed : Created)?.Invoke(this, e);
+        });
+
+        return notifyStream;
+    }
+    internal async Task<Stream> OpenFileStreamAsyncInternal(FileLink fileLink, FileAccess access, bool overwrite)
+    {
+        if (DirectReadWriteOperationsAsync == null || (DirectReadWriteOperationsAsync.GetSupportedDirectAccess(fileLink) & access) != access)
+        {
+            if (access == FileAccess.Write || access == FileAccess.ReadWrite && !fileLink.Exists)
+                return new DelayWriteStream(x => WriteFileInternal(fileLink, x, overwrite));
+
+            // Use memory
+            if (IsBrowserEnvironment)
+            {
+                var ms = new MemoryStream();
+                await fileLink.ReadAsync(ms).ConfigureAwait(false);
+
+                if (access == FileAccess.Read)
+                    return ms;
+
+                return new DelayWriteStream(ms, x => WriteFileInternal(fileLink, x, overwrite));
+            }
+
+            // Use file
+            var streamTask = access == FileAccess.Read
+                ? DelayWriteStream.CreateUsingTempFileAsync(fileLink.ReadAsync)
+                : DelayWriteStream.CreateUsingTempFileAsync(fileLink.ReadAsync, x => WriteFileAsyncInternal(fileLink, x, overwrite));
+            return await streamTask.ConfigureAwait(false);
+        }
+
+        // Checks
+        var read = access != FileAccess.Write;
+        var write = access != FileAccess.Read;
+        var parent = fileLink.Parent;
+        var exists = fileLink.Exists;
+
+        if (exists)
+        {
+            if (write && !overwrite)
+                throw new IOException("File with the same name already exists.");
+        }
+        else
+        {
+            if (fileLink.ExistsAsDifferentResource)
+                throw new IOException("Can not read or write into a file, because directory with the same name already exists.");
+
+            if (write && parent?.Exists == false)
+                await parent.CreateAsync().ConfigureAwait(false);
+        }
+
+        // Read
+        if (read)
+        {
+            if (!write || fileLink.Exists)
+                fileLink.DemandReadAccess();
+
+            if (!write)
+            {
+                try
+                {
+                    return await DirectReadWriteOperationsAsync.OpenFileStreamAsync(fileLink, access, overwrite).ConfigureAwait(false);
+                }
+                catch
+                {
+                    fileLink.NeedRefresh();
+                    throw;
+                }
+            }
+        }
+
+        // Write or ReadWrite
+        if (write)
+        {
+            parent?.DemandWriteAccess();
+            fileLink.DemandWriteAccess();
+        }
+
+        // Write
+        var e = new FileSystemLinkChangeEventArgs(fileLink, exists ? FileSystemLinkEventType.Change : FileSystemLinkEventType.Create);
+        (exists ? Changing : Creating)?.Invoke(this, e);
+
+        var stream = await DirectReadWriteOperationsAsync.OpenFileStreamAsync(fileLink, access, overwrite).ConfigureAwait(false);
+
+        var notifyStream = new NotifyOnCloseStream(stream, () =>
+        {
+            fileLink.NeedRefresh();
+            (exists ? Changed : Created)?.Invoke(this, e);
+        });
+
+        return notifyStream;
+    }
+
     internal void DeleteFileInternal(FileLink fileLink)
     {
         if (!fileLink.Exists)
@@ -662,14 +754,12 @@ public sealed class FileSystem : IDisposable
 
     internal IFileSystemStructureLinkInfo GetDirectoryInfoInternal(string fullName)
     {
-        var info = Operations.GetLinkInfo(fullName);
+        var info = ReadOperations.GetLinkInfo(fullName);
         return GetDirectoryInfoCore(fullName, info);
     }
     internal async Task<IFileSystemStructureLinkInfo> GetDirectoryInfoAsyncInternal(string fullName)
     {
-        var info = OperationsAsync == null
-            ? Operations.GetLinkInfo(fullName)
-            : await OperationsAsync.GetLinkInfoAsync(fullName).ConfigureAwait(false);
+        var info = await ReadOperationsAsync.GetLinkInfoAsync(fullName).ConfigureAwait(false);
         return GetDirectoryInfoCore(fullName, info);
     }
     private static IFileSystemStructureLinkInfo GetDirectoryInfoCore(string fullName, IFileSystemStructureLinkInfo? info)
@@ -851,7 +941,7 @@ public sealed class FileSystem : IDisposable
                     // Search Pattern
                     if (options is { SearchPatternHandled: false, HasSearchPattern: true })
                     {
-                        if (!WildcardHelper.EqualsWildcard(PathHelper.GetFileName(item.FullName), options.SearchPattern!, true))
+                        if (!WildcardHelper.EqualsWildcard(PathHelper.GetFileName(item.FullName)!, options.SearchPattern!, true))
                             continue;
                     }
 
@@ -908,7 +998,7 @@ public sealed class FileSystem : IDisposable
                     // Search Pattern
                     if (options is { SearchPatternHandled: false, HasSearchPattern: true })
                     {
-                        if (!WildcardHelper.EqualsWildcard(PathHelper.GetFileName(item.FullName), options.SearchPattern!, true))
+                        if (!WildcardHelper.EqualsWildcard(PathHelper.GetFileName(item.FullName)!, options.SearchPattern!, true))
                             continue;
                     }
 
@@ -1199,6 +1289,9 @@ public sealed class FileSystem : IDisposable
 
     internal bool HasEqualContentInternal(IFileResourceLink item1, IFileResourceLink item2)
     {
+        if (ReferenceEquals(item1, item2) || item1.FileSystem == item2.FileSystem && item1.FullName == item2.FullName)
+            return true;
+
         if (item1.Length != item2.Length)
             return false;
 
@@ -1208,6 +1301,9 @@ public sealed class FileSystem : IDisposable
     }
     internal async Task<bool> HasEqualContentAsyncInternal(IFileResourceLink item1, IFileResourceLink item2)
     {
+        if (ReferenceEquals(item1, item2) || item1.FileSystem == item2.FileSystem && item1.FullName == item2.FullName)
+            return true;
+
         await item1.LoadInfoAsync().ConfigureAwait(false);
         await item2.LoadInfoAsync().ConfigureAwait(false);
 
@@ -2174,26 +2270,17 @@ public sealed class FileSystem : IDisposable
         }
 
 
-        private void FileSystem_Created(object sender, FileSystemLinkChangeEventArgs e)
-        {
-            OnCreated(e.Link.FullName);
-        }
-        private void FileSystem_Changed(object sender, FileSystemLinkChangeEventArgs e)
-        {
-            OnChanged(e.Link.FullName);
-        }
-        private void FileSystem_Deleted(object sender, FileSystemLinkChangeEventArgs e)
-        {
-            OnDeleted(e.Link.FullName);
-        }
+        private void FileSystem_Created(object sender, FileSystemLinkChangeEventArgs e) => OnCreated(e.Link);
+        private void FileSystem_Changed(object sender, FileSystemLinkChangeEventArgs e) => OnChanged(e.Link);
+        private void FileSystem_Deleted(object sender, FileSystemLinkChangeEventArgs e) => OnDeleted(e.Link);
         private void FileSystem_Moved(object sender, FileSystemLinkMoveEventArgs e)
         {
             if (e.Link.FileSystem == e.Destination.FileSystem)
-                OnMoved(e.Link.FullName, e.Destination.FullName);
+                OnMoved(e.Link, e.Destination);
             else if (e.Link.FileSystem == FileSystem)
-                OnDeleted(e.Link.FullName);
+                OnDeleted(e.Link);
             else if (e.Destination.FileSystem == FileSystem)
-                OnCreated(e.Link.FullName);
+                OnCreated(e.Link);
         }
 
         protected override void Dispose(bool disposing)

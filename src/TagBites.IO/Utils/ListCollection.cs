@@ -1,4 +1,4 @@
-﻿namespace TagBites.Utils;
+namespace TagBites.Utils;
 
 internal class ListCollection<T> : IList<T>, IList
 {
@@ -207,7 +207,7 @@ internal class ListCollection<T> : IList<T>, IList
 
     object IList.this[int index]
     {
-        get => this[index];
+        get => this[index]!;
         set => this[index] = (T)value;
     }
 

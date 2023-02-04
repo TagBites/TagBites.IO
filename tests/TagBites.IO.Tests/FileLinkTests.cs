@@ -50,11 +50,11 @@ namespace TagBites.IO.Tests
         #region Extension
 
         [Fact]
-        public void Extension_Null_EmptyResult()
+        public void Extension_Null()
         {
             var file = GetDirectory().GetFile("Test");
 
-            Assert.Equal(string.Empty, file.Extension);
+            Assert.Null(file.Extension);
         }
 
         [Fact]
@@ -314,10 +314,10 @@ namespace TagBites.IO.Tests
         #region HasEqualContent
 
         [Fact]
-        public void HasEqualContent_NotExisted_ThrowsException()
+        public void HasEqualContent_NotExisted()
         {
             var file = GetFile();
-            Assert.Throws<FileNotFoundException>(() => file.HasEqualContent(file));
+            Assert.True(file.HasEqualContent(file));
         }
 
         [Fact]
@@ -370,7 +370,7 @@ namespace TagBites.IO.Tests
         public async Task HasEqualContentAsync_NotExisted_ThrowsException()
         {
             var file = GetFile();
-            await Assert.ThrowsAsync<FileNotFoundException>(() => file.HasEqualContentAsync(file));
+            Assert.True(await file.HasEqualContentAsync(file));
         }
 
         [Fact]

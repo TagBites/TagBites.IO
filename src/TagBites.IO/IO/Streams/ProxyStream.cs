@@ -1,8 +1,16 @@
+#pragma warning disable CS1591
+using System.ComponentModel;
+
 namespace TagBites.IO.Streams;
 
-internal class ProxyStream : Stream
+[EditorBrowsable(EditorBrowsableState.Never)]
+[PublicAPI]
+public class ProxyStream : Stream
 {
-    protected readonly Stream _stream;
+    private readonly Stream _stream;
+
+    // ReSharper disable once ConvertToAutoPropertyWhenPossible
+    protected Stream Stream => _stream;
 
     public override bool CanRead => _stream.CanRead;
     public override bool CanSeek => _stream.CanSeek;
@@ -14,10 +22,7 @@ internal class ProxyStream : Stream
     public override int ReadTimeout { get => _stream.ReadTimeout; set => _stream.ReadTimeout = value; }
     public override int WriteTimeout { get => _stream.WriteTimeout; set => _stream.WriteTimeout = value; }
 
-    protected ProxyStream(Stream stream)
-    {
-        _stream = stream ?? throw new ArgumentNullException(nameof(stream));
-    }
+    protected ProxyStream(Stream stream) => _stream = stream ?? throw new ArgumentNullException(nameof(stream));
 
 
     public override int Read(byte[] buffer, int offset, int count) => _stream.Read(buffer, offset, count);
@@ -41,8 +46,14 @@ internal class ProxyStream : Stream
 
     public override object? InitializeLifetimeService() => _stream.InitializeLifetimeService();
 
-    public override void Close() => _stream.Close();
-    protected sealed override void Dispose(bool disposing) { }
+    /// <summary>
+    /// Execution order: DisposeAsync() => Dispose() => Close(), Dispose is called as first instruction in Close.
+    /// </summary>
+    public override void Close()
+    {
+        base.Close();
+        _stream.Close();
+    }
 
     public override bool Equals(object? obj) => _stream.Equals(obj);
     public override int GetHashCode() => _stream.GetHashCode();

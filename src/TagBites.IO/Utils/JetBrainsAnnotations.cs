@@ -9,6 +9,8 @@
 // ReSharper disable InconsistentNaming
 // ReSharper disable CheckNamespace
 
+using System.Diagnostics.Contracts;
+
 namespace JetBrains.Annotations;
 
 /// <summary>

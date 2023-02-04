@@ -2,7 +2,12 @@ using TagBites.IO.Operations;
 
 namespace TagBites.IO.Systems;
 
-internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSystemDirectWriteOperations, IFileSystemWatchOperations, IFileSystemPermissionsOperations
+internal class LocalFileSystemOperations :
+    IFileSystemWriteOperations,
+    IFileSystemAsyncWriteOperations,
+    IFileSystemDirectReadWriteOperations,
+    IFileSystemAsyncDirectReadWriteOperations,
+    IFileSystemWatchOperations
 {
     public IFileSystemStructureLinkInfo? GetLinkInfo(string fullName)
     {
@@ -16,22 +21,25 @@ internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSyst
 
         return null;
     }
-    public string CorrectPath(string path) => path;
+    public Task<IFileSystemStructureLinkInfo?> GetLinkInfoAsync(string fullName) => Task.FromResult(GetLinkInfo(fullName));
 
-    public Stream ReadFile(FileLink fileLink)
+    public void ReadFile(FileLink file, Stream stream)
     {
-        return File.OpenRead(fileLink.FullName);
+        using var fileStream = File.OpenRead(file.FullName);
+        fileStream.CopyTo(stream);
     }
-    public Stream OpenFileWrite(FileLink file, bool overwrite)
+    public async Task ReadFileAsync(FileLink file, Stream stream)
     {
-        return overwrite
-            ? File.Create(file.FullName)
-            : File.Open(file.FullName, FileMode.CreateNew);
+        var fileStream = File.OpenRead(file.FullName);
+
+#if NETSTANDARD2_1
+        await using (fileStream.ConfigureAwait(false))
+#else
+        using (fileStream)
+#endif
+            await fileStream.CopyToAsync(stream).ConfigureAwait(false);
     }
-    public Stream OpenFileReadWrite(FileLink file)
-    {
-        return File.Open(file.FullName, FileMode.OpenOrCreate, FileAccess.ReadWrite);
-    }
+
     public IFileLinkInfo WriteFile(FileLink file, Stream stream, bool overwrite)
     {
         using (var fileStream = overwrite ? File.Create(file.FullName) : File.Open(file.FullName, FileMode.CreateNew))
@@ -39,10 +47,40 @@ internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSyst
 
         return (IFileLinkInfo)GetLinkInfo(file.FullName)!;
     }
+    public async Task<IFileLinkInfo> WriteFileAsync(FileLink file, Stream stream, bool overwrite)
+    {
+        var fileStream = overwrite
+            ? File.Create(file.FullName)
+            : File.Open(file.FullName, FileMode.CreateNew);
+
+#if NETSTANDARD2_1
+        await using (fileStream.ConfigureAwait(false))
+#else
+        using (fileStream)
+#endif
+            await stream.CopyToAsync(fileStream).ConfigureAwait(false);
+
+        return (IFileLinkInfo)await GetLinkInfoAsync(file.FullName).ConfigureAwait(false)!;
+    }
+
+    public FileAccess GetSupportedDirectAccess(FileLink file) => FileAccess.ReadWrite;
+    public Stream OpenFileStream(FileLink file, FileAccess access, bool overwrite)
+    {
+        return access switch
+        {
+            FileAccess.Read => File.Open(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read),
+            FileAccess.Write when overwrite => File.Create(file.FullName),
+            FileAccess.Write => File.Open(file.FullName, FileMode.CreateNew, FileAccess.Write, FileShare.Read),
+            FileAccess.ReadWrite => File.Open(file.FullName, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read),
+            _ => throw new ArgumentOutOfRangeException(nameof(access), access, null)
+        };
+    }
+    public Task<Stream> OpenFileStreamAsync(FileLink file, FileAccess access, bool overwrite) => Task.FromResult(OpenFileStream(file, access, overwrite));
+
     public IFileLinkInfo MoveFile(FileLink source, FileLink destination, bool overwrite)
     {
 #if NET5_0_OR_GREATER
-            File.Move(source.FullName, destination.FullName, overwrite);
+        File.Move(source.FullName, destination.FullName, overwrite);
 #else
         if (overwrite && File.Exists(destination.FullName))
             File.Delete(destination.FullName);
@@ -52,28 +90,36 @@ internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSyst
 
         return new LocalFileInfo(new FileInfo(destination.FullName));
     }
+    public Task<IFileLinkInfo> MoveFileAsync(FileLink source, FileLink destination, bool overwrite) => Task.FromResult(MoveFile(source, destination, overwrite));
+
     public void DeleteFile(FileLink file)
     {
+        File.SetAttributes(file.FullName, FileAttributes.Normal);
         File.Delete(file.FullName);
     }
-
-    public IFileSystemStructureLinkInfo CreateDirectory(DirectoryLink directory)
+    public Task DeleteFileAsync(FileLink file)
     {
-        return new LocalDirectoryInfo(Directory.CreateDirectory(directory.FullName));
+        DeleteFile(file);
+        return Task.CompletedTask;
     }
+
+    public IFileSystemStructureLinkInfo CreateDirectory(DirectoryLink directory) => new LocalDirectoryInfo(Directory.CreateDirectory(directory.FullName));
+    public Task<IFileSystemStructureLinkInfo> CreateDirectoryAsync(DirectoryLink directory) => Task.FromResult(CreateDirectory(directory));
+
     public IFileSystemStructureLinkInfo MoveDirectory(DirectoryLink source, DirectoryLink destination)
     {
         Directory.Move(source.FullName, destination.FullName);
         return new LocalDirectoryInfo(new DirectoryInfo(destination.FullName));
     }
-    public void DeleteDirectory(DirectoryLink directory, bool recursive)
-    {
-        Directory.Delete(directory.FullName, recursive);
-    }
+    public Task<IFileSystemStructureLinkInfo> MoveDirectoryAsync(DirectoryLink source, DirectoryLink destination) => Task.FromResult(MoveDirectory(source, destination));
+
+    public void DeleteDirectory(DirectoryLink directory, bool recursive) => Directory.Delete(directory.FullName, recursive);
     public Task DeleteDirectoryAsync(DirectoryLink directory, bool recursive)
     {
-        return Task.Run(() => DeleteDirectory(directory, recursive));
+        DeleteDirectory(directory, recursive);
+        return Task.CompletedTask;
     }
+
     public IList<IFileSystemStructureLinkInfo> GetLinks(DirectoryLink directory, FileSystem.ListingOptions options)
     {
         options.SearchPatternHandled = true;
@@ -86,9 +132,13 @@ internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSyst
             .Select(x => x is FileInfo fs ? (IFileSystemStructureLinkInfo)new LocalFileInfo(fs) : new LocalDirectoryInfo((DirectoryInfo)x))
             .ToList();
     }
+    public Task<IList<IFileSystemStructureLinkInfo>> GetLinksAsync(DirectoryLink directory, FileSystem.ListingOptions options) => Task.FromResult(GetLinks(directory, options));
 
     public IFileSystemStructureLinkInfo UpdateMetadata(FileSystemStructureLink link, IFileSystemLinkMetadata metadata)
     {
+        if (metadata.LastWriteTime.HasValue)
+            File.SetLastWriteTime(link.FullName, metadata.LastWriteTime.Value);
+
         var info = ToLocalInfo(link)!;
         var attributes = info.Attributes;
 
@@ -114,11 +164,10 @@ internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSyst
             info.Attributes = attributes;
         }
 
+
         return link.Info;
     }
-
-    public bool HasReadAccess(FileSystemStructureLink link) => true;
-    public bool HasWriteAccess(FileSystemStructureLink link) => true;
+    public Task<IFileSystemStructureLinkInfo> UpdateMetadataAsync(FileSystemStructureLink link, IFileSystemLinkMetadata metadata) => Task.FromResult(UpdateMetadata(link, metadata));
 
     public IFileSystemLinkWatcher CreateFileWatcher(FileLink file, Func<IFileSystemLinkWatcher> localWatcherCreator) => new LocalWatcher(file);
     public IFileSystemLinkWatcher CreateDirectoryWatcher(DirectoryLink directory, bool recursive, Func<IFileSystemLinkWatcher> localWatcherCreator) => new LocalWatcher(directory, recursive);
@@ -131,6 +180,8 @@ internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSyst
     }
     private static FileInfo? ToLocalInfo(FileLink link) => (link.Info as LocalFileInfo)?.Info;
     private static DirectoryInfo ToLocalInfo(DirectoryLink link) => ((LocalDirectoryInfo)link.Info).Info;
+
+    public string CorrectPath(string path) => path;
 
     private class LocalFileInfo : IFileLinkInfo
     {

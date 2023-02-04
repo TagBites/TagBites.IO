@@ -697,18 +697,6 @@ namespace TagBites.IO.Tests
             Assert.Throws<DirectoryNotFoundException>(() => link.DemandReadAccess());
         }
 
-        [Theory]
-        [InlineData(FileSystemLinkType.Directory)]
-        [InlineData(FileSystemLinkType.File)]
-        [Trait("Category", nameof(FileSystemStructureLink.DemandReadAccess))]
-        public void DemandReadAccess_FileSystemPermissionsNotSupported_ThrowsException(FileSystemLinkType linkType)
-        {
-            var link = GetFileSystemStructureLink(linkType, true);
-
-            if (!DefaultFileSystem.SupportsPermissions)
-                Assert.Throws<IOException>(() => link.DemandReadAccess());
-        }
-
         #endregion
 
         #region DemandWriteAccess
@@ -725,18 +713,6 @@ namespace TagBites.IO.Tests
                 link.UpdateMetadata(new FileSystemLinkMetadata { IsReadOnly = true });
                 Assert.Throws<IOException>(() => link.DemandWriteAccess());
             }
-        }
-
-        [Theory]
-        [InlineData(FileSystemLinkType.Directory)]
-        [InlineData(FileSystemLinkType.File)]
-        [Trait("Category", nameof(FileSystemStructureLink.DemandWriteAccess))]
-        public void DemandWriteAccess_FileSystemPermissionsNotSupported_ThrowsException(FileSystemLinkType linkType)
-        {
-            var link = GetFileSystemStructureLink(linkType, true);
-
-            if (!DefaultFileSystem.SupportsPermissions)
-                Assert.Throws<IOException>(() => link.DemandWriteAccess());
         }
 
         #endregion

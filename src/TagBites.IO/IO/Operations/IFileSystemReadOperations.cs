@@ -3,14 +3,22 @@ namespace TagBites.IO.Operations;
 /// <summary>
 /// Provides an read operations mechanism for <see cref="FileSystem"/>.
 /// </summary>
+[PublicAPI]
 public interface IFileSystemReadOperations : IFileSystemOperations
 {
     /// <summary>
-    /// Opens an existing file to read.
+    /// Returns information about a file/directory for the specified full name.
+    /// </summary>
+    /// <param name="fullName">The full path of the directory or file.</param>
+    /// <returns>A <see cref="IFileSystemStructureLinkInfo"/> representing information about a file/directory.</returns>
+    IFileSystemStructureLinkInfo? GetLinkInfo(string fullName);
+
+    /// <summary>
+    /// Reads an existing file to stream
     /// </summary>
     /// <param name="file">The link to the file to be opened for reading.</param>
-    /// <returns>A <see cref="Stream"/> object representing a read-only stream for specified file.</returns>
-    Stream ReadFile(FileLink file);
+    /// <param name="stream">Stream to copy file content into.</param>
+    void ReadFile(FileLink file, Stream stream);
 
     /// <summary>
     /// Retrieves a collection of information about files and subdirectories that match the specified search options.

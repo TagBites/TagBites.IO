@@ -4,10 +4,10 @@ namespace TagBites.IO.Operations;
 
 [PublicAPI]
 public abstract class ProxyFileSystemOperations :
-    IFileSystemAsyncOperations,
     IFileSystemWriteOperations,
-    IFileSystemDirectWriteOperations,
     IFileSystemAsyncWriteOperations,
+    IFileSystemDirectReadWriteOperations,
+    IFileSystemAsyncDirectReadWriteOperations,
     IFileSystemHistoryOperations,
     IFileSystemAsyncHistoryOperations,
     IFileSystemWatchOperations,
@@ -23,16 +23,18 @@ public abstract class ProxyFileSystemOperations :
     protected ProxyFileSystemOperations(FileSystem system) => System = system;
 
 
-    public virtual IFileSystemStructureLinkInfo? GetLinkInfo(string fullName) => System.Operations.GetLinkInfo(fullName);
-    public virtual Task<IFileSystemStructureLinkInfo?> GetLinkInfoAsync(string fullName) => System.OperationsAsync!.GetLinkInfoAsync(fullName);
+    public virtual IFileSystemStructureLinkInfo? GetLinkInfo(string fullName) => System.ReadOperations.GetLinkInfo(fullName);
+    public virtual Task<IFileSystemStructureLinkInfo?> GetLinkInfoAsync(string fullName) => System.ReadOperationsAsync!.GetLinkInfoAsync(fullName);
 
-    public virtual Stream ReadFile(FileLink file) => System.ReadOperations.ReadFile(file);
-    public virtual Task<Stream> ReadFileAsync(FileLink file) => System.ReadOperationsAsync.ReadFileAsync(file);
+    public virtual void ReadFile(FileLink file, Stream stream) => System.ReadOperations.ReadFile(file, stream);
+    public virtual Task ReadFileAsync(FileLink file, Stream stream) => System.ReadOperationsAsync.ReadFileAsync(file, stream);
 
     public virtual IFileLinkInfo WriteFile(FileLink file, Stream stream, bool overwrite) => System.WriteOperations!.WriteFile(file, stream, overwrite);
     public virtual Task<IFileLinkInfo> WriteFileAsync(FileLink file, Stream stream, bool overwrite) => System.WriteOperationsAsync!.WriteFileAsync(file, stream, overwrite);
-    public virtual Stream OpenFileWrite(FileLink file, bool overwrite) => System.DirectWriteOperations!.OpenFileWrite(file, overwrite);
-    public virtual Stream OpenFileReadWrite(FileLink file) => System.DirectWriteOperations!.OpenFileReadWrite(file);
+
+    public virtual FileAccess GetSupportedDirectAccess(FileLink file) => System.DirectReadWriteOperations!.GetSupportedDirectAccess(file);
+    public virtual Stream OpenFileStream(FileLink file, FileAccess access, bool overwrite) => System.DirectReadWriteOperations!.OpenFileStream(file, access, overwrite);
+    public virtual Task<Stream> OpenFileStreamAsync(FileLink file, FileAccess access, bool overwrite) => System.DirectReadWriteOperationsAsync!.OpenFileStreamAsync(file, access, overwrite);
 
     public virtual IFileLinkInfo MoveFile(FileLink source, FileLink destination, bool overwrite) => System.WriteOperations!.MoveFile(source, destination, overwrite);
     public virtual Task<IFileLinkInfo> MoveFileAsync(FileLink source, FileLink destination, bool overwrite) => System.WriteOperationsAsync!.MoveFileAsync(source, destination, overwrite);

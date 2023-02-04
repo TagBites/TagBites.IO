@@ -123,6 +123,9 @@ public class BinaryDataStorageManager
     }
     private BinaryDataStorageInfo? GetCurrentStorage(IFileResourceLink resource, bool throwException)
     {
+        if (string.IsNullOrEmpty(resource.ContentPath))
+            return null;
+
         var contentPath = CheckContentPath(resource.ContentPath);
 
         if (!string.IsNullOrEmpty(contentPath))

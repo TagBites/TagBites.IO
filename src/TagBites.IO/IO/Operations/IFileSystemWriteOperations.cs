@@ -3,6 +3,7 @@ namespace TagBites.IO.Operations;
 /// <summary>
 /// Provides write operations for <see cref="FileSystem"/>.
 /// </summary>
+[PublicAPI]
 public interface IFileSystemWriteOperations : IFileSystemReadOperations
 {
     /// <summary>

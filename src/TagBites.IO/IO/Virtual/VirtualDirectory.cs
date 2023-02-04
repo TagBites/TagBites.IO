@@ -9,6 +9,7 @@ public class VirtualDirectory
 {
     private bool _isUpToDate;
     private EntryCollection _entries;
+    private readonly SemaphoreSlim _semaphore = new(1);
 
     public event EventHandler<VirtualDirectoryIsUpToDateEventArgs>? IsUpToDateResolve;
     public event EventHandler<VirtualDirectoryEntriesResolveEventArgs>? EntriesResolve;
@@ -32,36 +33,43 @@ public class VirtualDirectory
 
     public void NeedRefresh() => _isUpToDate = false;
 
-    internal Task ResolveAsync()
+    internal async Task ResolveAsync()
     {
-        if (_isUpToDate)
+        if (IsUpToDateResolve == null && (EntriesResolve == null || _isUpToDate))
+            return;
+
+        await _semaphore.WaitAsync().ConfigureAwait(false);
+        try
         {
-            if (IsUpToDateResolve is not { } eh)
-                return Task.CompletedTask;
+            if (_isUpToDate)
+            {
+                if (IsUpToDateResolve is not { } uh)
+                    return;
 
-            var e = new VirtualDirectoryIsUpToDateEventArgs();
-            eh(this, e);
+                var e = new VirtualDirectoryIsUpToDateEventArgs();
+                uh(this, e);
 
-            if (e.IsUpToDate)
-                return Task.CompletedTask;
+                if (e.IsUpToDate)
+                    return;
+            }
+
+            if (EntriesResolve is { } eh)
+            {
+                var e = new VirtualDirectoryEntriesResolveEventArgs { Entries = new EntryCollection() };
+                eh(this, e);
+
+                if (e.WaitForTask is { } task)
+                    await task.ConfigureAwait(false);
+
+                _entries = (EntryCollection)e.Entries;
+            }
+
+            _isUpToDate = true;
         }
-
-        return ResolveCoreAsync();
-    }
-    private async Task ResolveCoreAsync()
-    {
-        if (EntriesResolve is { } eh)
+        finally
         {
-            var e = new VirtualDirectoryEntriesResolveEventArgs { Entries = new EntryCollection() };
-            eh(this, e);
-
-            if (e.WaitForTask is { } task)
-                await task.ConfigureAwait(false);
-
-            _entries = (EntryCollection)e.Entries;
+            _semaphore.Release();
         }
-
-        _isUpToDate = true;
     }
 
     internal object? Find(string name) => _entries.Find(name);
@@ -79,51 +87,28 @@ public class VirtualDirectory
 
     internal class EntryCollection : ListCollection<VirtualDirectoryEntry>
     {
-        private int _findCount;
-        private Dictionary<string, object>? _entriesMap;
+        private readonly Dictionary<string, object> _entriesMap = new();
 
         public override bool IsReadOnly => IsReadOnlyInternal;
 
         public bool IsReadOnlyInternal { get; set; }
 
 
-        public object? Find(string name)
+        public object? Find(string name) => _entriesMap.TryGetValue(name.ToLower(), out var v) ? v : null;
+
+        protected override void OnItemInserted(int index, VirtualDirectoryEntry item)
         {
-            var entries = this;
+            _entriesMap.Add(item.Name.ToLower(), item.Value);
 
-            if (_entriesMap == null && entries.Count > 10 && _findCount++ >= 2)
-            {
-                var map = new Dictionary<string, object>();
+            foreach (var alias in item.Aliases)
+                _entriesMap.Add(alias.ToLower(), item.Value);
 
-                foreach (var entry in entries)
-                    if (!map.ContainsKey(entry.Name))
-                        map.Add(entry.Name, entry.Value!);
-
-                _entriesMap = map;
-            }
-
-            if (_entriesMap != null)
-                return _entriesMap.TryGetValue(name, out var v) ? v : null;
-
-            // ReSharper disable once LoopCanBeConvertedToQuery
-            // ReSharper disable once ForCanBeConvertedToForeach
-            for (var i = 0; i < entries.Count; i++)
-                if (entries[i].Name == name)
-                    return entries[i].Value;
-
-            return null;
+            base.OnItemInserted(index, item);
         }
-
-        protected override void OnItemInserting(int index, VirtualDirectoryEntry item)
+        protected override void OnItemRemoved(int index, VirtualDirectoryEntry item)
         {
-            base.OnItemInserting(index, item);
-
-            // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
-            if (item.Value == null)
-                throw new ArgumentNullException(nameof(item));
-
-            //if(item.Value is VirtualDirectory { Parent: {} })
-            //    throw new ArgumentException("", nameof(item));
+            base.OnItemRemoved(index, item);
+            _entriesMap.Remove(item.Name.ToLower());
         }
     }
 }

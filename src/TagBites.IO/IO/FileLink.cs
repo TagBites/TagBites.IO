@@ -54,17 +54,16 @@ public sealed class FileLink : FileSystemStructureLink, IFileResourceLink
         : base(fileSystem, info)
     { }
 
-
     /// <summary>
-    /// Reads the file.
+    /// Reads the file to a stream.
     /// </summary>
     /// <returns>A read-only <see cref="Stream"/> on the specified file/file version.</returns>
-    public Stream Read() => FileSystem.ReadFileInternal(this);
+    public void Read(Stream stream) => FileSystem.ReadFileInternal(this, stream);
     /// <summary>
-    /// Asynchronously reads the file.
+    /// Asynchronously reads the file to a stream.
     /// </summary>
-    /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a read-only <see cref="Stream"/> on the specified file.</returns>
-    public Task<Stream> ReadAsync() => FileSystem.ReadFileAsyncInternal(this);
+    /// <returns>The task object representing the asynchronous operation.</returns>
+    public Task ReadAsync(Stream stream) => FileSystem.ReadFileAsyncInternal(this, stream);
 
     /// <summary>
     /// Creates or overwrites the file.
@@ -81,16 +80,50 @@ public sealed class FileLink : FileSystemStructureLink, IFileResourceLink
     public Task WriteAsync(Stream stream, bool overwrite = true) => FileSystem.WriteFileAsyncInternal(this, stream, overwrite);
 
     /// <summary>
+    /// Opens direct stream for this file.
+    /// </summary>
+    /// <returns>A direct stream to content.</returns>
+    public Stream Open(FileAccess mode) => FileSystem.OpenFileStreamInternal(this, mode, false);
+    /// <summary>
+    /// Asynchronously opens direct stream for this file.
+    /// </summary>
+    /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a direct stream to content.</returns>
+    public Task<Stream> OpenAsync(FileAccess mode) => FileSystem.OpenFileStreamAsyncInternal(this, mode, false);
+
+    /// <summary>
+    /// Opens direct read stream for this file.
+    /// </summary>
+    /// <returns>A stream to read content directly.</returns>
+    public Stream OpenRead() => FileSystem.OpenFileStreamInternal(this, FileAccess.Read, false);
+    /// <summary>
+    /// Asynchronously opens direct read stream for this file.
+    /// </summary>
+    /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a read-only <see cref="Stream"/> on the specified file.</returns>
+    public Task<Stream> OpenReadAsync() => FileSystem.OpenFileStreamAsyncInternal(this, FileAccess.Read, false);
+
+    /// <summary>
     /// Opens direct write stream for this file.
     /// </summary>
     /// <param name="overwrite"><see langword="true" /> if the file can be overwritten; otherwise, if the file exists, an exception will be thrown.</param>
     /// <returns>A stream to write content directly.</returns>
-    public Stream OpenWrite(bool overwrite = true) => FileSystem.GetFileWriteStreamInternal(this, overwrite);
+    public Stream OpenWrite(bool overwrite = true) => FileSystem.OpenFileStreamInternal(this, FileAccess.Write, overwrite);
+    /// <summary>
+    /// Asynchronously opens direct write stream for this file.
+    /// </summary>
+    /// <param name="overwrite"><see langword="true" /> if the file can be overwritten; otherwise, if the file exists, an exception will be thrown.</param>
+    /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a direct stream to write file's content.</returns>
+    public Task<Stream> OpenWriteAsync(bool overwrite = true) => FileSystem.OpenFileStreamAsyncInternal(this, FileAccess.Write, overwrite);
+
     /// <summary>
     /// Opens direct read/write stream for this file.
     /// </summary>
     /// <returns>A stream to read/write content directly.</returns>
-    public Stream OpenReadWrite() => FileSystem.GetFileReadWriteStreamInternal(this);
+    public Stream OpenReadWrite() => FileSystem.OpenFileStreamInternal(this, FileAccess.ReadWrite, true);
+    /// <summary>
+    /// Asynchronously opens direct read/write stream for this file.
+    /// </summary>
+    /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a direct stream to read/write file's content.</returns>
+    public Task<Stream> OpenReadWriteAsync() => FileSystem.OpenFileStreamAsyncInternal(this, FileAccess.ReadWrite, true);
 
     /// <summary>
     /// Retrieves a collection of the file versions.
@@ -121,4 +154,17 @@ public sealed class FileLink : FileSystemStructureLink, IFileResourceLink
 
     private protected override IFileSystemStructureLinkInfo GetInfo() => FileSystem.GetFileInfoInternal(FullName);
     private protected override Task<IFileSystemStructureLinkInfo> GetInfoAsync() => FileSystem.GetFileInfoAsyncInternal(FullName);
+
+    /// <summary>
+    /// Reads the file.
+    /// </summary>
+    /// <returns>A read-only <see cref="Stream"/> on the specified file/file version.</returns>
+    [Obsolete("Please use OpenRead instead.")]
+    public Stream Read() => OpenRead();
+    /// <summary>
+    /// Asynchronously reads the file.
+    /// </summary>
+    /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a read-only <see cref="Stream"/> on the specified file.</returns>
+    [Obsolete("Please use OpenReadAsync instead.")]
+    public Task<Stream> ReadAsync() => OpenReadAsync();
 }

@@ -4,23 +4,23 @@ using TagBites.IO.Virtual;
 namespace TagBites.IO.Systems;
 
 internal sealed class VirtualFileSystemOperations :
-    IFileSystemAsyncOperations,
     IFileSystemWriteOperations,
-    IFileSystemDirectWriteOperations,
     IFileSystemAsyncWriteOperations,
+    IFileSystemDirectReadWriteOperations,
+    IFileSystemAsyncDirectReadWriteOperations,
     IFileSystemHistoryOperations,
     IFileSystemAsyncHistoryOperations,
     IFileSystemWatchOperations,
     IFileSystemPermissionsOperations,
     IFileSystemMetadataSupport
 {
-    public VirtualDirectory Root { get; }
+    private VirtualDirectory Root { get; }
 
     public bool SupportsIsHiddenMetadata => true;
     public bool SupportsIsReadOnlyMetadata => true;
     public bool SupportsLastWriteTimeMetadata => true;
 
-    public VirtualFileSystemOperations(VirtualDirectory root) => Root = root;
+    private VirtualFileSystemOperations(VirtualDirectory root) => Root = root;
 
 
     public IFileSystemStructureLinkInfo? GetLinkInfo(string fullName) => GetLinkInfoAsync(fullName).GetAwaiter().GetResult();
@@ -64,8 +64,8 @@ internal sealed class VirtualFileSystemOperations :
         return new VirtualDirectoryInfo(fullName, current);
     }
 
-    public Stream ReadFile(FileLink file) => ToRealFile(file).Read();
-    public Task<Stream> ReadFileAsync(FileLink file) => ToRealFile(file).ReadAsync();
+    public void ReadFile(FileLink file, Stream stream) => ToRealFile(file).Read(stream);
+    public Task ReadFileAsync(FileLink file, Stream stream) => ToRealFile(file).ReadAsync(stream);
 
     public IFileLinkInfo WriteFile(FileLink file, Stream stream, bool overwrite)
     {
@@ -79,8 +79,22 @@ internal sealed class VirtualFileSystemOperations :
         await realFile.WriteAsync(stream, overwrite).ConfigureAwait(false);
         return new RealLinkInfo(file.FullName, realFile);
     }
-    public Stream OpenFileWrite(FileLink file, bool overwrite) => ToRealFile(file).OpenWrite(overwrite);
-    public Stream OpenFileReadWrite(FileLink file) => ToRealFile(file).OpenReadWrite();
+
+    public FileAccess GetSupportedDirectAccess(FileLink file)
+    {
+        var realFile = ToRealFile(file);
+        return realFile.FileSystem.DirectReadWriteOperations?.GetSupportedDirectAccess(realFile) ?? 0;
+    }
+    public Stream OpenFileStream(FileLink file, FileAccess access, bool overwrite)
+    {
+        var realFile = ToRealFile(file);
+        return realFile.FileSystem.OpenFileStreamInternal(realFile, access, overwrite);
+    }
+    public Task<Stream> OpenFileStreamAsync(FileLink file, FileAccess access, bool overwrite)
+    {
+        var realFile = ToRealFile(file);
+        return realFile.FileSystem.OpenFileStreamAsyncInternal(realFile, access, overwrite);
+    }
 
     public IFileLinkInfo MoveFile(FileLink source, FileLink destination, bool overwrite)
     {
@@ -449,7 +463,7 @@ internal sealed class VirtualFileSystemOperations :
 
         public bool MoveNext()
         {
-            if (_end > _fullName.Length)
+            if (_end >= _fullName.Length)
                 return false;
 
             _start = _end + 1;
@@ -489,7 +503,7 @@ internal sealed class VirtualFileSystemOperations :
         private void OnCreated(object sender, FileSystemLinkChangeEventArgs e) => Created?.Invoke(this, new FileSystemLinkChangeEventArgs(Link, e.EventType));
         private void OnChanged(object sender, FileSystemLinkChangeEventArgs e) => Changed?.Invoke(this, new FileSystemLinkChangeEventArgs(Link, e.EventType));
         private void OnDeleted(object sender, FileSystemLinkChangeEventArgs e) => Deleted?.Invoke(this, new FileSystemLinkChangeEventArgs(Link, e.EventType));
-        private void OnMoved(object sender, FileSystemLinkMoveEventArgs e) => Deleted?.Invoke(this, new FileSystemLinkMoveEventArgs(Link, e.Destination)); // TODO change destination
+        private void OnMoved(object sender, FileSystemLinkMoveEventArgs e) => Moved?.Invoke(this, new FileSystemLinkMoveEventArgs(Link, e.Destination)); // TODO change destination
 
         public void Dispose() => _watcher.Dispose();
     }

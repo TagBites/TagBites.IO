@@ -1,26 +1,27 @@
-﻿namespace TagBites.IO;
+namespace TagBites.IO;
 
 /// <summary>
 /// Provides the base class from which the classes that represent  mechanism for listening to the file system change notifications and raises events when a directory, or file in directory changes are derived.
 /// </summary>
+[PublicAPI]
 public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
 {
     /// <summary>
     /// Occurs when the file system link is created.
     /// </summary>
-    public event EventHandler<FileSystemLinkChangeEventArgs> Created;
+    public event EventHandler<FileSystemLinkChangeEventArgs>? Created;
     /// <summary>
     /// Occurs when the file system link is changed.
     /// </summary>
-    public event EventHandler<FileSystemLinkChangeEventArgs> Changed;
+    public event EventHandler<FileSystemLinkChangeEventArgs>? Changed;
     /// <summary>
     /// Occurs when the file system link is deleted.
     /// </summary>
-    public event EventHandler<FileSystemLinkChangeEventArgs> Deleted;
+    public event EventHandler<FileSystemLinkChangeEventArgs>? Deleted;
     /// <summary>
     /// Occurs when the file system link is moved.
     /// </summary>
-    public event EventHandler<FileSystemLinkMoveEventArgs> Moved;
+    public event EventHandler<FileSystemLinkMoveEventArgs>? Moved;
 
     /// <summary>
     /// Gets the link to a file/directory/file version.
@@ -74,6 +75,12 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
         eh(this, new FileSystemLinkChangeEventArgs(link, FileSystemLinkEventType.Create));
     }
     /// <summary>
+    /// Raises the <see cref="Created"/> event.
+    /// </summary>
+    /// <param name="link">The link.</param>
+    protected void OnCreated(IFileSystemLink link) => Created?.Invoke(this, new FileSystemLinkChangeEventArgs(link, FileSystemLinkEventType.Create));
+
+    /// <summary>
     /// Raises the <see cref="Changed"/> event.
     /// </summary>
     /// <param name="fullName">The full path of the directory or file.</param>
@@ -87,8 +94,14 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
         if (link == null)
             return;
 
-        eh(this, new FileSystemLinkChangeEventArgs(GetLink(fullName), FileSystemLinkEventType.Change));
+        eh(this, new FileSystemLinkChangeEventArgs(link, FileSystemLinkEventType.Change));
     }
+    /// <summary>
+    /// Raises the <see cref="Changed"/> event.
+    /// </summary>
+    /// <param name="link">The link.</param>
+    protected void OnChanged(IFileSystemLink link) => Changed?.Invoke(this, new FileSystemLinkChangeEventArgs(link, FileSystemLinkEventType.Change));
+
     /// <summary>
     /// Raises the <see cref="Deleted"/> event.
     /// </summary>
@@ -103,8 +116,14 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
         if (link == null)
             return;
 
-        eh(this, new FileSystemLinkChangeEventArgs(GetLink(fullName, true), FileSystemLinkEventType.Delete));
+        eh(this, new FileSystemLinkChangeEventArgs(link, FileSystemLinkEventType.Delete));
     }
+    /// <summary>
+    /// Raises the <see cref="Deleted"/> event.
+    /// </summary>
+    /// <param name="link">The link.</param>
+    protected void OnDeleted(IFileSystemLink link) => Deleted?.Invoke(this, new FileSystemLinkChangeEventArgs(link, FileSystemLinkEventType.Delete));
+
     /// <summary>
     /// Raises the <see cref="Moved"/> event.
     /// </summary>
@@ -116,28 +135,21 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
         if (eh == null)
             return;
 
-        var source = GetLink(sourceFullName);
-        var destination = GetLink(destinationFullName);
-        if (source == null && destination == null)
+        var source = GetLink(sourceFullName, filterToLinkRelated: false);
+        var destination = GetLink(destinationFullName, filterToLinkRelated: false);
+        if (source == null || destination == null)
             return;
 
-        eh(this, new FileSystemLinkMoveEventArgs(source ?? GetLink(sourceFullName, filterToLinkRelated: false), destination ?? GetLink(destinationFullName, filterToLinkRelated: false)));
-    }
-
-    /// <inheritdoc />
-    public void Dispose()
-    {
-        Dispose(true);
-        GC.SuppressFinalize(this);
+        eh(this, new FileSystemLinkMoveEventArgs(source, destination));
     }
     /// <summary>
-    /// Releases all resources used by this.
+    /// Raises the <see cref="Moved"/> event.
     /// </summary>
-    /// <param name="disposing"><see langword="true" /> to release both managed and unmanaged resources; <see langword="false" /> to release only unmanaged resources.</param>
-    protected virtual void Dispose(bool disposing)
-    { }
+    /// <param name="source">A source link.</param>
+    /// <param name="destination">A destination link.</param>
+    protected void OnMoved(IFileSystemLink source, IFileSystemLink destination) => Moved?.Invoke(this, new FileSystemLinkMoveEventArgs(source, destination));
 
-    private IFileSystemLink GetLink(string fullName, bool forDelete = false, bool filterToLinkRelated = true)
+    private IFileSystemLink? GetLink(string fullName, bool forDelete = false, bool filterToLinkRelated = true)
     {
         var correctPath = FileSystem.CorrectPathInternal(fullName);
         if (Link.FullName == correctPath)
@@ -159,7 +171,7 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
             }
         }
 
-        FileSystemStructureLink link = null;
+        FileSystemStructureLink? link = null;
         if (!forDelete)
             link = FileSystem.GetExisting(correctPath);
 
@@ -173,4 +185,17 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
 
         return link;
     }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        Dispose(true);
+        GC.SuppressFinalize(this);
+    }
+    /// <summary>
+    /// Releases all resources used by this.
+    /// </summary>
+    /// <param name="disposing"><see langword="true" /> to release both managed and unmanaged resources; <see langword="false" /> to release only unmanaged resources.</param>
+    protected virtual void Dispose(bool disposing)
+    { }
 }
