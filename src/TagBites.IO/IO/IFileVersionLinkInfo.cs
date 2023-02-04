@@ -7,11 +7,6 @@ namespace TagBites.IO;
 public interface IFileVersionLinkInfo
 {
     /// <summary>
-    /// Gets the full path of file version.
-    /// <returns>A <see cref="string"/> containing the full path.</returns>
-    /// </summary>
-    string FullName { get; }
-    /// <summary>
     /// Gets a value indicating whether the file version.
     /// </summary>
     /// <returns><see langword="true" /> if the file version exists; otherwise, <see langword="false" />.</returns>

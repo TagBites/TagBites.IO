@@ -129,17 +129,17 @@ public sealed class FileSystem : IDisposable
     /// </summary>
     public event EventHandler<FileSystemLinkChangeEventArgs>? Deleted;
 
-    private IFileSystemOperations Operations { get; }
-    private IFileSystemAsyncOperations? OperationsAsync { get; }
-    private IFileSystemReadOperations ReadOperations { get; }
-    private IFileSystemAsyncReadOperations ReadOperationsAsync { get; }
-    private IFileSystemWriteOperations? WriteOperations { get; }
-    private IFileSystemDirectWriteOperations? DirectWriteOperations { get; }
-    private IFileSystemAsyncWriteOperations? WriteOperationsAsync { get; }
-    private IFileSystemHistoryOperations? HistoryOperations { get; }
-    private IFileSystemAsyncHistoryOperations? HistoryOperationsAsync { get; }
-    private IFileSystemWatchOperations? WatchOperations { get; }
-    private IFileSystemPermissionsOperations? PermissionsOperations { get; }
+    internal IFileSystemOperations Operations { get; }
+    internal IFileSystemAsyncOperations? OperationsAsync { get; }
+    internal IFileSystemReadOperations ReadOperations { get; }
+    internal IFileSystemAsyncReadOperations ReadOperationsAsync { get; }
+    internal IFileSystemWriteOperations? WriteOperations { get; }
+    internal IFileSystemDirectWriteOperations? DirectWriteOperations { get; }
+    internal IFileSystemAsyncWriteOperations? WriteOperationsAsync { get; }
+    internal IFileSystemHistoryOperations? HistoryOperations { get; }
+    internal IFileSystemAsyncHistoryOperations? HistoryOperationsAsync { get; }
+    internal IFileSystemWatchOperations? WatchOperations { get; }
+    internal IFileSystemPermissionsOperations? PermissionsOperations { get; }
 
     /// <summary>
     /// Gets whether file system supports permissions. 
@@ -153,60 +153,86 @@ public sealed class FileSystem : IDisposable
     /// <summary>
     /// Gets whether file system supports hidden metadata. 
     /// </summary>
-    public bool SupportsIsHiddenMetadata { get; } = true;
+    public bool SupportsIsHiddenMetadata { get; }
     /// <summary>
     /// Gets whether file system supports readonly metadata. 
     /// </summary>
-    public bool SupportsIsReadOnlyMetadata { get; } = true;
+    public bool SupportsIsReadOnlyMetadata { get; }
     /// <summary>
     /// Gets whether file system supports last write time metadata. 
     /// </summary>
-    public bool SupportsLastWriteTimeMetadata { get; } = true;
-
+    public bool SupportsLastWriteTimeMetadata { get; }
     /// <summary>
-    /// Initializes a new instance of the <see cref="FileSystem"/> class for a specified file system read operations.
+    /// Gets whether file system supports sync operations (including when sync over async is possible).
     /// </summary>
-    /// <param name="operations">The read operations for file system.</param>
-    public FileSystem(IFileSystemReadOperations operations)
-        : this((IFileSystemOperations)operations)
-    { }
+    public bool SupportsSyncOperations { get; }
+    internal bool IsBrowserEnvironment { get; }
+
     /// <summary>
     /// Initializes a new instance of the <see cref="FileSystem"/> class for a specified file system operations.
     /// </summary>
     /// <param name="operations">The operations for file system.</param>
-    public FileSystem(IFileSystemAsyncReadOperations operations)
-        : this((IFileSystemOperations)operations)
-    { }
-    private FileSystem(IFileSystemOperations operations)
+    public FileSystem(IFileSystemOperations operations)
     {
-        Operations = operations ?? throw new ArgumentNullException(nameof(operations));
-        OperationsAsync = operations as IFileSystemAsyncOperations;
+        if (operations is ProxyFileSystemOperations proxy)
+        {
+            Operations = proxy;
+            OperationsAsync = proxy.System.OperationsAsync != null ? proxy : null;
 
-        ReadOperations = operations as IFileSystemReadOperations ?? new AsyncToSynchReadOperationsWrapper((IFileSystemAsyncReadOperations)operations);
-        ReadOperationsAsync = operations as IFileSystemAsyncReadOperations ?? new SynchToAsyncReadOperationsWrapper((IFileSystemReadOperations)operations);
+            ReadOperations = proxy;
+            ReadOperationsAsync = proxy;
 
-        DirectWriteOperations = operations as IFileSystemDirectWriteOperations;
-        WriteOperationsAsync = operations as IFileSystemAsyncWriteOperations ?? (operations is IFileSystemWriteOperations sw ? new SynchToAsyncWriteOperationsWrapper(sw) : null);
-        WriteOperations = operations as IFileSystemWriteOperations ?? (operations is IFileSystemAsyncWriteOperations aw ? new AsyncToSynchWriteOperationsWrapper(aw) : null);
+            DirectWriteOperations = proxy.System.DirectWriteOperations != null ? proxy : null;
+            WriteOperationsAsync = proxy.System.WriteOperationsAsync != null ? proxy : null;
+            WriteOperations = proxy.System.WriteOperations != null ? proxy : null;
 
-        // ReSharper disable SuspiciousTypeConversion.Global
-        HistoryOperations = operations as IFileSystemHistoryOperations ?? (operations is IFileSystemAsyncHistoryOperations ah ? new AsyncToSynchHistoryOperationsWrapper(ah) : null);
-        HistoryOperationsAsync = operations as IFileSystemAsyncHistoryOperations ?? (operations is IFileSystemHistoryOperations sh ? new SynchToAsyncHistoryOperationsWrapper(sh) : null);
-        // ReSharper restore SuspiciousTypeConversion.Global
+            HistoryOperations = proxy.System.HistoryOperations != null ? proxy : null;
+            HistoryOperationsAsync = proxy.System.HistoryOperationsAsync != null ? proxy : null;
 
-        WatchOperations = operations as IFileSystemWatchOperations;
-        PermissionsOperations = operations as IFileSystemPermissionsOperations;
+            WatchOperations = proxy.System.WatchOperations != null ? proxy : null;
+            PermissionsOperations = proxy.System.PermissionsOperations != null ? proxy : null;
+
+            SupportsSyncOperations = proxy.System.SupportsSyncOperations;
+        }
+        else
+        {
+            Operations = operations ?? throw new ArgumentNullException(nameof(operations));
+            OperationsAsync = operations as IFileSystemAsyncOperations;
+
+            ReadOperations = operations as IFileSystemReadOperations ?? new AsyncToSynchReadOperationsWrapper((IFileSystemAsyncReadOperations)operations);
+            ReadOperationsAsync = operations as IFileSystemAsyncReadOperations ?? new SynchToAsyncReadOperationsWrapper((IFileSystemReadOperations)operations);
+
+            DirectWriteOperations = operations as IFileSystemDirectWriteOperations;
+            WriteOperationsAsync = operations as IFileSystemAsyncWriteOperations ?? (operations is IFileSystemWriteOperations sw ? new SynchToAsyncWriteOperationsWrapper(sw) : null);
+            WriteOperations = operations as IFileSystemWriteOperations ?? (operations is IFileSystemAsyncWriteOperations aw ? new AsyncToSynchWriteOperationsWrapper(aw) : null);
+
+            HistoryOperations = operations as IFileSystemHistoryOperations ?? (operations is IFileSystemAsyncHistoryOperations ah ? new AsyncToSynchHistoryOperationsWrapper(ah) : null);
+            HistoryOperationsAsync = operations as IFileSystemAsyncHistoryOperations ?? (operations is IFileSystemHistoryOperations sh ? new SynchToAsyncHistoryOperationsWrapper(sh) : null);
+
+            WatchOperations = operations as IFileSystemWatchOperations;
+            PermissionsOperations = operations as IFileSystemPermissionsOperations;
+
+            SupportsSyncOperations = operations is IFileSystemReadOperations;
+        }
 
         // Metadata
-        // ReSharper disable once SuspiciousTypeConversion.Global
         if (operations is IFileSystemMetadataSupport metadataOperations)
         {
             SupportsIsHiddenMetadata = metadataOperations.SupportsIsHiddenMetadata;
             SupportsIsReadOnlyMetadata = metadataOperations.SupportsIsReadOnlyMetadata;
             SupportsLastWriteTimeMetadata = metadataOperations.SupportsLastWriteTimeMetadata;
         }
+        else
+        {
+            SupportsIsHiddenMetadata = true;
+            SupportsIsReadOnlyMetadata = true;
+            SupportsLastWriteTimeMetadata = true;
+        }
 
-        //StartEvaluation();
+#if NET5_0_OR_GREATER
+        IsBrowserEnvironment = OperatingSystem.IsBrowser();
+#endif
+        SupportsSyncOperations |= !IsBrowserEnvironment;
     }
 
 
@@ -237,10 +263,14 @@ public sealed class FileSystem : IDisposable
     }
     private FileSystemStructureLink? GetExistingCore(IFileSystemStructureLinkInfo? info)
     {
-        if (info is not { Exists: true } || info.IsDirectory && info is not IFileLinkInfo)
+        if (info is not { Exists: true }
+            || info.IsDirectory is not { } isDirectory
+            || !isDirectory && info is not IFileLinkInfo)
+        {
             return null;
+        }
 
-        if (info.IsDirectory)
+        if (isDirectory)
             return new DirectoryLink(this, info);
 
         return new FileLink(this, (IFileLinkInfo)info);
@@ -331,11 +361,12 @@ public sealed class FileSystem : IDisposable
     {
         if (info != null)
         {
-            if (info.IsDirectory || info is not IFileLinkInfo file)
+            var isDirectory = info.IsDirectory;
+            if (info.Exists && isDirectory == null || isDirectory == true || info is not IFileLinkInfo file)
                 return new ExistsAsDifferentFileSystemLinkInfo(fullName, true);
 
-            if (file.Exists)
-                return file;
+            //if (file.Exists)
+            return file;
         }
 
         return new NotFoundFileLinkInfo(fullName);
@@ -371,10 +402,48 @@ public sealed class FileSystem : IDisposable
         }
     }
 
-    internal Stream GetFileWriteStreamInternal(FileLink fileLink, bool overwrite)
+    internal Stream GetFileWriteStreamInternal(FileLink fileLink, bool overwrite) => GetFileWriteStreamCore(fileLink, true, overwrite);
+    internal Stream GetFileReadWriteStreamInternal(FileLink fileLink) => GetFileWriteStreamCore(fileLink, false, false);
+    internal Stream GetFileWriteStreamCore(FileLink fileLink, bool writeOnly, bool overwrite)
     {
         if (DirectWriteOperations == null)
-            return new DelayWriteStream(x => WriteFileInternal(fileLink, x, overwrite));
+        {
+            if (!SupportsSyncOperations)
+                throw new InvalidOperationException("OpenWrite or OpenReadWrite is unsupported in this file system (sync operations is missing).");
+
+            if (writeOnly || !fileLink.Exists)
+                return new DelayWriteStream(x => WriteFileInternal(fileLink, x, overwrite));
+
+            // Use memory
+            if (IsBrowserEnvironment)
+            {
+                var ms = new MemoryStream();
+
+                using (var fs = fileLink.Read())
+                    fs.CopyTo(ms);
+
+                return new DelayWriteStream(ms, x => WriteFileInternal(fileLink, x, overwrite));
+            }
+
+            // Use file
+            var tmp = Path.GetTempPath();
+            var tmpStream = File.Create(tmp);
+
+            using (var fs = fileLink.Read())
+                fs.CopyTo(tmpStream);
+
+            return new DelayWriteStream(tmpStream, x =>
+            {
+                try
+                {
+                    WriteFileInternal(fileLink, x, overwrite);
+                }
+                finally
+                {
+                    File.Delete(tmp);
+                }
+            });
+        }
 
         var parent = fileLink.Parent;
         var exists = fileLink.Exists;
@@ -400,7 +469,10 @@ public sealed class FileSystem : IDisposable
         var e = new FileSystemLinkChangeEventArgs(fileLink, exists ? FileSystemLinkEventType.Change : FileSystemLinkEventType.Create);
         (exists ? Changing : Creating)?.Invoke(this, e);
 
-        var stream = DirectWriteOperations.OpenFileWrite(fileLink, overwrite);
+        var stream = writeOnly
+            ? DirectWriteOperations.OpenFileWrite(fileLink, overwrite)
+            : DirectWriteOperations.OpenFileReadWrite(fileLink);
+
         var notifyStream = new NotifyOnCloseStream(stream, () =>
         {
             fileLink.NeedRefresh();
@@ -409,6 +481,7 @@ public sealed class FileSystem : IDisposable
 
         return notifyStream;
     }
+
     internal void WriteFileInternal(FileLink fileLink, Stream stream, bool overwrite)
     {
         if (stream == null)
@@ -603,11 +676,12 @@ public sealed class FileSystem : IDisposable
     {
         if (info != null)
         {
-            if (!info.IsDirectory)
+            var isDirectory = info.IsDirectory;
+            if (info.Exists && isDirectory == null || isDirectory == false)
                 return new ExistsAsDifferentFileSystemLinkInfo(fullName, true);
 
-            if (info.Exists)
-                return info;
+            //if (info.Exists)
+            return info;
         }
 
         return new NotFoundFileLinkInfo(fullName);
@@ -851,7 +925,7 @@ public sealed class FileSystem : IDisposable
             throw;
         }
     }
-    private List<TR> GetLinksCore<TR>(IList<IFileSystemStructureLinkInfo> sources, DirectoryLink directoryLink, bool recursive)
+    internal List<TR> GetLinksCore<TR>(IList<IFileSystemStructureLinkInfo> sources, DirectoryLink directoryLink, bool recursive)
         where TR : FileSystemStructureLink
     {
         var items = sources
@@ -886,19 +960,23 @@ public sealed class FileSystem : IDisposable
         return items;
     }
     // ReSharper disable once ParameterOnlyUsedForPreconditionCheck.Local
-    private FileSystemStructureLink? GetLinkCore<TR>(DirectoryLink directoryLink, IFileSystemStructureLinkInfo info, bool recursive)
-        where TR : FileSystemStructureLink
+    private FileSystemStructureLink? GetLinkCore<TResult>(DirectoryLink directoryLink, IFileSystemStructureLinkInfo info, bool recursive)
+        where TResult : FileSystemStructureLink
     {
         FileSystemStructureLink item;
+        var isDirectory = info.IsDirectory;
 
-        if (info.IsDirectory)
+        if (isDirectory == null)
+            throw new Exception("IFileSystemStructureLinkInfo.IsDirectory == null.");
+
+        if (isDirectory == true)
             item = new DirectoryLink(this, info);
         else if (info is not IFileLinkInfo fileInfo)
-            throw new Exception("IFileSystemStructureLinkInfo.IsDirectory = false and is not type of IFileLinkInfo.");
+            throw new Exception("IFileSystemStructureLinkInfo.IsDirectory == false and is not type of IFileLinkInfo.");
         else
             item = new FileLink(this, fileInfo);
 
-        if (item is not TR link)
+        if (item is not TResult link)
             return null; // throw new Exception($"Invalid type, expected {typeof(TR).Name}.");
 
         var prefix = !directoryLink.FullName.EndsWith("/") ? directoryLink.FullName + "/" : directoryLink.FullName;
@@ -917,16 +995,16 @@ public sealed class FileSystem : IDisposable
     {
         CheckFileHistorySupport();
 
-        var info = HistoryOperations!.GetFileVersionInfo(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime)
-                   ?? new NotFoundFileVersionLinkInfo(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime);
+        var info = HistoryOperations!.GetFileVersionInfo(fileVersionLink.Source, fileVersionLink.ModifyTime)
+                   ?? new NotFoundFileVersionLinkInfo(fileVersionLink.ModifyTime);
         return info;
     }
     internal async Task<IFileVersionLinkInfo> GetFileVersionInfoAsyncInternal(FileVersionLink fileVersionLink)
     {
         CheckFileHistorySupport();
 
-        var info = await HistoryOperationsAsync!.GetFileVersionInfoAsync(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime).ConfigureAwait(false)
-                   ?? new NotFoundFileVersionLinkInfo(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime);
+        var info = await HistoryOperationsAsync!.GetFileVersionInfoAsync(fileVersionLink.Source, fileVersionLink.ModifyTime).ConfigureAwait(false)
+                   ?? new NotFoundFileVersionLinkInfo(fileVersionLink.ModifyTime);
         return info;
     }
 
@@ -975,7 +1053,7 @@ public sealed class FileSystem : IDisposable
             try
             {
                 HistoryOperations!.DeleteFileVersion(fileVersionLink);
-                fileVersionLink.Update(new NotFoundFileVersionLinkInfo(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime));
+                fileVersionLink.Update(new NotFoundFileVersionLinkInfo(fileVersionLink.ModifyTime));
             }
             catch
             {
@@ -1000,7 +1078,7 @@ public sealed class FileSystem : IDisposable
             try
             {
                 await HistoryOperationsAsync!.DeleteFileVersionAsync(fileVersionLink).ConfigureAwait(false);
-                fileVersionLink.Update(new NotFoundFileVersionLinkInfo(fileVersionLink.Source.FullName, fileVersionLink.ModifyTime));
+                fileVersionLink.Update(new NotFoundFileVersionLinkInfo(fileVersionLink.ModifyTime));
             }
             catch
             {
@@ -1245,12 +1323,12 @@ public sealed class FileSystem : IDisposable
             throw new IOException($"No write access to history file from {link.ModifyTime} ('{link.FullName}').");
     }
 
-    private void CheckWriteSupport()
+    internal void CheckWriteSupport()
     {
         if (WriteOperations == null)
             throw new NotSupportedException("This file system is read only.");
     }
-    private void CheckFileHistorySupport()
+    internal void CheckFileHistorySupport()
     {
         if (HistoryOperations == null)
             throw new NotSupportedException("File history is not supported.");
@@ -2018,7 +2096,7 @@ public sealed class FileSystem : IDisposable
     internal class ExistsAsDifferentFileSystemLinkInfo : IFileLinkInfo
     {
         public string FullName { get; }
-        public bool IsDirectory { get; }
+        public bool? IsDirectory { get; }
         public bool Exists => true;
         public DateTime? CreationTime => null;
         public DateTime? LastWriteTime => null;
@@ -2038,7 +2116,7 @@ public sealed class FileSystem : IDisposable
     {
         public string FullName { get; }
         public bool Exists => false;
-        public virtual bool IsDirectory => true;
+        public virtual bool? IsDirectory => true;
 
         public DateTime? CreationTime => null;
         public DateTime? LastWriteTime => null;
@@ -2053,7 +2131,7 @@ public sealed class FileSystem : IDisposable
     }
     internal class NotFoundFileLinkInfo : NotFoundFileSystemLinkInfo, IFileLinkInfo
     {
-        public override bool IsDirectory => false;
+        public override bool? IsDirectory => false;
 
         public string? ContentPath => null;
         public FileHash Hash => FileHash.Empty;
@@ -2065,7 +2143,6 @@ public sealed class FileSystem : IDisposable
     }
     internal class NotFoundFileVersionLinkInfo : IFileVersionLinkInfo
     {
-        public string FullName { get; }
         public bool Exists => false;
 
         public DateTime CreationTime => ModifyTime;
@@ -2075,9 +2152,8 @@ public sealed class FileSystem : IDisposable
         public FileHash Hash => FileHash.Empty;
         public long Length => 0;
 
-        public NotFoundFileVersionLinkInfo(string fullName, DateTime modifyTime)
+        public NotFoundFileVersionLinkInfo(DateTime modifyTime)
         {
-            FullName = fullName;
             ModifyTime = modifyTime;
         }
     }

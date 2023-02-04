@@ -104,11 +104,6 @@ public sealed class FileVersionLink : IFileResourceLink
     DateTime? IFileSystemLink.CreationTime => ModifyTime;
     DateTime? IFileSystemLink.ModifyTime => ModifyTime;
 
-    internal FileVersionLink(FileLink source, DateTime modifyTime)
-    {
-        Source = source ?? throw new ArgumentNullException(nameof(source));
-        ModifyTime = modifyTime;
-    }
     internal FileVersionLink(FileLink source, IFileVersionLinkInfo info)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));

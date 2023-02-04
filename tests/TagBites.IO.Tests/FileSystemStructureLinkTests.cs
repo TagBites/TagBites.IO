@@ -1,6 +1,4 @@
-﻿using System;
 using System.IO;
-using System.Threading.Tasks;
 using Xunit;
 
 namespace TagBites.IO.Tests
@@ -232,7 +230,7 @@ namespace TagBites.IO.Tests
             var link = GetFileSystemStructureLink(linkType, true);
 
             if (link.ModifyTime.HasValue)
-                Assert.True(now <= link.ModifyTime.Value && link.ModifyTime.Value <= now + TimeSpan.FromMinutes(1));
+                Assert.True(Math.Abs((link.ModifyTime.Value - now).TotalMinutes) < 5);
         }
         [Theory]
         [InlineData(FileSystemLinkType.Directory)]

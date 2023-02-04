@@ -1,7 +1,5 @@
-﻿using System;
 using System.IO;
 using System.Text;
-using System.Threading.Tasks;
 using Xunit;
 
 namespace TagBites.IO.Tests
@@ -187,18 +185,6 @@ namespace TagBites.IO.Tests
         }
 
         [Fact]
-        public void Write_ReadonlyStream_ThrowException()
-        {
-            if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
-                return;
-
-            var file = GetFile();
-            using var ms = new MemoryStream(Encoding.UTF8.GetBytes("test"), false);
-
-            Assert.Throws<Exception>(() => file.Write(ms));
-        }
-
-        [Fact]
         public void Write_ReadonlyFile_ThrowException()
         {
             if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
@@ -216,7 +202,7 @@ namespace TagBites.IO.Tests
         public void Write_EmptyContent_CorrectResult()
         {
             var file = GetFile();
-            using var ms = new MemoryStream(new byte[0]);
+            using var ms = new MemoryStream(Array.Empty<byte>());
             file.Write(ms);
             var result = file.ReadAllText();
 

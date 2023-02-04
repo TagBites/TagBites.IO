@@ -5,9 +5,12 @@ internal class DelayWriteStream : ProxyStream
     private Action<Stream>? _onDisposed;
 
     public DelayWriteStream(Action<Stream> onDisposed)
-        : base(new MemoryStream())
+        : this(new MemoryStream(), onDisposed)
+    { }
+    public DelayWriteStream(Stream stream, Action<Stream>? onDisposed)
+        : base(stream)
     {
-        _onDisposed = onDisposed ?? throw new ArgumentNullException(nameof(onDisposed));
+        _onDisposed = onDisposed;
     }
 
 

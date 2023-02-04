@@ -23,39 +23,75 @@ public sealed class DirectoryLink : FileSystemStructureLink
     /// </summary>
     /// <param name="relativeFullName"></param>
     /// <returns>A <see cref="FileSystemStructureLink"/> object representing a link to the file/directory.</returns>
-    public FileSystemStructureLink? GetExistingLink(string relativeFullName) => FileSystem.GetExisting(PathHelper.Combine(FullName, relativeFullName));
+    public FileSystemStructureLink? GetExistingLink(string relativeFullName)
+    {
+        var fullName = FileSystem.CorrectPathInternal(PathHelper.Combine(FullName, relativeFullName));
+        return fullName == FullName
+            ? this
+            : FileSystem.GetExisting(fullName);
+    }
     /// <summary>
     /// Returns a link to the file/directory with specified relative full name.
     /// </summary>
     /// <param name="relativeFullName"></param>
     /// <returns>A <see cref="Task"/> of <see cref="FileSystemStructureLink"/> object representing a link to the file/directory.</returns>
-    public Task<FileSystemStructureLink?> GetExistingLinkAsync(string relativeFullName) => FileSystem.GetExistingAsync(PathHelper.Combine(FullName, relativeFullName));
+    public Task<FileSystemStructureLink?> GetExistingLinkAsync(string relativeFullName)
+    {
+        var fullName = FileSystem.CorrectPathInternal(PathHelper.Combine(FullName, relativeFullName));
+        return fullName == FullName
+            ? Task.FromResult((FileSystemStructureLink?)this)
+            : FileSystem.GetExistingAsync(fullName);
+    }
 
     /// <summary>
     /// Returns a link to the file with specified relative full name.
     /// </summary>
     /// <param name="relativeFileName">The name of file under the <see cref="FileSystemStructureLink.FullName"/>.</param>
     /// <returns>A <see cref="FileLink"/> object representing a link to a file.</returns>
-    public FileLink GetFile(string relativeFileName) => FileSystem.GetFile(PathHelper.Combine(FullName, relativeFileName));
+    public FileLink GetFile(string relativeFileName)
+    {
+        var fullName = FileSystem.CorrectPathInternal(PathHelper.Combine(FullName, relativeFileName));
+        return fullName == FullName
+            ? new FileLink(FileSystem, new FileSystem.ExistsAsDifferentFileSystemLinkInfo(fullName, true))
+            : FileSystem.GetFile(fullName);
+    }
     /// <summary>
     /// Returns a link to the file with specified relative full name.
     /// </summary>
     /// <param name="relativeFileName">The name of file under the <see cref="FileSystemStructureLink.FullName"/>.</param>
     /// <returns>A <see cref="Task"/> of <see cref="FileLink"/> object representing a link to a file.</returns>
-    public Task<FileLink> GetFileAsync(string relativeFileName) => FileSystem.GetFileAsync(PathHelper.Combine(FullName, relativeFileName));
+    public Task<FileLink> GetFileAsync(string relativeFileName)
+    {
+        var fullName = FileSystem.CorrectPathInternal(PathHelper.Combine(FullName, relativeFileName));
+        return fullName == FullName
+            ? Task.FromResult(new FileLink(FileSystem, new FileSystem.ExistsAsDifferentFileSystemLinkInfo(fullName, true)))
+            : FileSystem.GetFileAsync(fullName);
+    }
 
     /// <summary>
     /// Returns a link to the directory with specified relative full name.
     /// </summary>
     /// <param name="relativeDirectoryName">The path under the <see cref="FileSystemStructureLink.FullName"/>.</param>
     /// <returns>A <see cref="DirectoryLink"/> object representing a link to the directory.</returns>
-    public DirectoryLink GetDirectory(string relativeDirectoryName) => FileSystem.GetDirectory(PathHelper.Combine(FullName, relativeDirectoryName));
+    public DirectoryLink GetDirectory(string relativeDirectoryName)
+    {
+        var fullName = FileSystem.CorrectPathInternal(PathHelper.Combine(FullName, relativeDirectoryName));
+        return fullName == FullName
+            ? this
+            : FileSystem.GetDirectory(fullName);
+    }
     /// <summary>
     /// Returns a link to the directory with specified relative full name.
     /// </summary>
     /// <param name="relativeDirectoryName">The path under the <see cref="FileSystemStructureLink.FullName"/>.</param>
     /// <returns>A <see cref="Task"/> of <see cref="DirectoryLink"/> object representing a link to the directory.</returns>
-    public Task<DirectoryLink> GetDirectoryAsync(string relativeDirectoryName) => FileSystem.GetDirectoryAsync(PathHelper.Combine(FullName, relativeDirectoryName));
+    public Task<DirectoryLink> GetDirectoryAsync(string relativeDirectoryName)
+    {
+        var fullName = FileSystem.CorrectPathInternal(PathHelper.Combine(FullName, relativeDirectoryName));
+        return fullName == FullName
+            ? Task.FromResult(this)
+            : FileSystem.GetDirectoryAsync(fullName);
+    }
 
     /// <summary>
     /// Creates all directories and subdirectories in the specified path unless they already exist. 

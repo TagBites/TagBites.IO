@@ -1,5 +1,4 @@
-﻿using System.IO;
-using System.Threading.Tasks;
+using System.IO;
 using Xunit;
 
 namespace TagBites.IO.Tests
@@ -33,11 +32,14 @@ namespace TagBites.IO.Tests
         [Theory]
         [InlineData(null)]
         [InlineData("")]
-        public void GetExistingLink_NullOrEmptyRelativeFullName_ReturnNull(string relativeName)
+        [InlineData("/")]
+        [InlineData("\\")]
+        public void GetExistingLink_ReturnSelf(string relativeName)
         {
-            var result = GetDirectory().GetExistingLink(relativeName);
+            var directory = GetDirectory();
+            var result = directory.GetExistingLink(relativeName);
 
-            Assert.Null(result);
+            Assert.Equal(directory, result);
         }
 
         [Fact]
@@ -52,16 +54,6 @@ namespace TagBites.IO.Tests
         #endregion
 
         #region GetFile
-
-        [Theory]
-        [InlineData(null)]
-        [InlineData("")]
-        public void GetFile_NullOrEmptyRelativeFullName_ReturnNull(string relativeName)
-        {
-            var result = GetDirectory().GetExistingLink(relativeName);
-
-            Assert.Null(result);
-        }
 
         [Fact]
         public void GetFile_CorrectResult()
@@ -78,11 +70,14 @@ namespace TagBites.IO.Tests
         [Theory]
         [InlineData(null)]
         [InlineData("")]
-        public void GetDirectory_NullOrEmptyRelativeFullName_CorrectResult(string relativeName)
+        [InlineData("/")]
+        [InlineData("\\")]
+        public void GetDirectory_ReturnSelf(string relativeName)
         {
-            var result = GetDirectory().GetDirectory(relativeName);
+            var directory = GetDirectory();
+            var result = directory.GetDirectory(relativeName);
 
-            Assert.NotNull(result);
+            Assert.Equal(directory, result);
         }
 
         #endregion

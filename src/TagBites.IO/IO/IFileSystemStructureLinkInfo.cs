@@ -19,7 +19,7 @@ public interface IFileSystemStructureLinkInfo
     /// Gets a value indicating whether it is directory information.
     /// </summary>
     /// <returns><see langword="true" /> if it is directory information; otherwise, <see langword="false" />.</returns>
-    bool IsDirectory { get; }
+    bool? IsDirectory { get; }
 
     /// <summary>
     /// Gets the creation time of the current file/directory.

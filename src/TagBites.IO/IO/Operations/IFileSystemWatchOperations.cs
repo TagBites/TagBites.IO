@@ -3,6 +3,7 @@ namespace TagBites.IO.Operations;
 /// <summary>
 /// Provides a watch operations mechanism for <see cref="FileSystem"/>.
 /// </summary>
+[PublicAPI]
 public interface IFileSystemWatchOperations
 {
     /// <summary>

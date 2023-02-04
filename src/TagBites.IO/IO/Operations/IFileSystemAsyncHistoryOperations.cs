@@ -8,10 +8,10 @@ public interface IFileSystemAsyncHistoryOperations
     /// <summary>
     /// Returns information about a file version for the specified file and modification date.
     /// </summary>
-    /// <param name="fullName">The full path of the fle.</param>
+    /// <param name="file">The file.</param>
     /// <param name="modifyTime">The <see cref="DateTime"/> of a file modification.</param>
     /// <returns>A <see cref="Task"/> of <see cref="IFileVersionLinkInfo"/> object representing a file version.</returns>
-    Task<IFileVersionLinkInfo?> GetFileVersionInfoAsync(string fullName, DateTime modifyTime);
+    Task<IFileVersionLinkInfo?> GetFileVersionInfoAsync(FileLink file, DateTime modifyTime);
 
     /// <summary>
     /// Determines whether a file version has access to read.

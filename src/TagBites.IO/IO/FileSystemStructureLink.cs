@@ -35,6 +35,7 @@ public abstract class FileSystemStructureLink : IFileSystemLink
         }
         internal set => _parent = value;
     }
+    public DirectoryLink? ParentInternal => _parent;
     /// <summary>
     /// Gets a full name of a directory being parent of file/directory associated with current link.
     /// <returns>A <see cref="string"/> representing a full name of a directory being parent of file/directory associated with current link.</returns>

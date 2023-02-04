@@ -22,12 +22,15 @@ internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSyst
     {
         return File.OpenRead(fileLink.FullName);
     }
-
     public Stream OpenFileWrite(FileLink file, bool overwrite)
     {
         return overwrite
             ? File.Create(file.FullName)
             : File.Open(file.FullName, FileMode.CreateNew);
+    }
+    public Stream OpenFileReadWrite(FileLink file)
+    {
+        return File.Open(file.FullName, FileMode.OpenOrCreate, FileAccess.ReadWrite);
     }
     public IFileLinkInfo WriteFile(FileLink file, Stream stream, bool overwrite)
     {
@@ -137,7 +140,7 @@ internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSyst
         public FileInfo Info => _info ??= new FileInfo(FullName);
         public string FullName { get; }
         public bool Exists => Info.Exists;
-        public bool IsDirectory => false;
+        public bool? IsDirectory => false;
 
         public DateTime? CreationTime => Info.Exists ? Info.CreationTime : null;
         public DateTime? LastWriteTime => Info.Exists ? Info.LastWriteTime : null;
@@ -176,7 +179,7 @@ internal class LocalFileSystemOperations : IFileSystemWriteOperations, IFileSyst
         public DirectoryInfo Info => _info ??= new DirectoryInfo(FullName);
         public string FullName { get; }
         public bool Exists => Info.Exists;
-        public bool IsDirectory => true;
+        public bool? IsDirectory => true;
 
         public DateTime? CreationTime => Info.Exists ? Info.CreationTime : null;
         public DateTime? LastWriteTime => Info.Exists ? Info.LastWriteTime : null;

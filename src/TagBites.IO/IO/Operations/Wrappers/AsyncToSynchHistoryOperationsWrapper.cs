@@ -10,7 +10,7 @@ internal class AsyncToSynchHistoryOperationsWrapper : IFileSystemHistoryOperatio
     }
 
 
-    public IFileVersionLinkInfo? GetFileVersionInfo(string fullName, DateTime modifyTime) => Proxy.GetFileVersionInfoAsync(fullName, modifyTime).GetAwaiter().GetResult();
+    public IFileVersionLinkInfo? GetFileVersionInfo(FileLink file, DateTime modifyTime) => Proxy.GetFileVersionInfoAsync(file, modifyTime).GetAwaiter().GetResult();
     public bool HasReadAccess(FileVersionLink link) => Proxy.HasReadAccess(link);
     public bool HasWriteAccess(FileVersionLink link) => Proxy.HasWriteAccess(link);
 

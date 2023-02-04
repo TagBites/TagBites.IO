@@ -1,0 +1,496 @@
+using TagBites.IO.Operations;
+using TagBites.IO.Virtual;
+
+namespace TagBites.IO.Systems;
+
+internal sealed class VirtualFileSystemOperations :
+    IFileSystemAsyncOperations,
+    IFileSystemWriteOperations,
+    IFileSystemDirectWriteOperations,
+    IFileSystemAsyncWriteOperations,
+    IFileSystemHistoryOperations,
+    IFileSystemAsyncHistoryOperations,
+    IFileSystemWatchOperations,
+    IFileSystemPermissionsOperations,
+    IFileSystemMetadataSupport
+{
+    public VirtualDirectory Root { get; }
+
+    public bool SupportsIsHiddenMetadata => true;
+    public bool SupportsIsReadOnlyMetadata => true;
+    public bool SupportsLastWriteTimeMetadata => true;
+
+    public VirtualFileSystemOperations(VirtualDirectory root) => Root = root;
+
+
+    public IFileSystemStructureLinkInfo? GetLinkInfo(string fullName) => GetLinkInfoAsync(fullName).GetAwaiter().GetResult();
+    public async Task<IFileSystemStructureLinkInfo?> GetLinkInfoAsync(string fullName)
+    {
+        if (fullName == "/")
+            return Root.Root!.Info;
+
+        var current = Root;
+        var enumerator = new PathEnumerator(fullName);
+
+        foreach (var part in enumerator)
+        {
+            await current.ResolveAsync().ConfigureAwait(false);
+
+            switch (current.Find(part))
+            {
+                case VirtualDirectory d:
+                    current = d;
+                    break;
+
+                case DirectoryLink d:
+                    if (enumerator.Rest is { } relativePath)
+                    {
+                        var relative = await d.GetExistingLinkAsync(relativePath).ConfigureAwait(false);
+                        return relative != null
+                            ? new RealLinkInfo(fullName, relative)
+                            : new RealNotFoundInfo(fullName, d, relativePath);
+                    }
+
+                    return new RealLinkInfo(fullName, d);
+
+                case FileLink file when enumerator.Rest == null:
+                    return new RealLinkInfo(fullName, file);
+
+                default:
+                    return null;
+            }
+        }
+
+        return new VirtualDirectoryInfo(fullName, current);
+    }
+
+    public Stream ReadFile(FileLink file) => ToRealFile(file).Read();
+    public Task<Stream> ReadFileAsync(FileLink file) => ToRealFile(file).ReadAsync();
+
+    public IFileLinkInfo WriteFile(FileLink file, Stream stream, bool overwrite)
+    {
+        var realFile = ToRealFile(file);
+        realFile.Write(stream, overwrite);
+        return new RealLinkInfo(file.FullName, realFile);
+    }
+    public async Task<IFileLinkInfo> WriteFileAsync(FileLink file, Stream stream, bool overwrite)
+    {
+        var realFile = ToRealFile(file);
+        await realFile.WriteAsync(stream, overwrite).ConfigureAwait(false);
+        return new RealLinkInfo(file.FullName, realFile);
+    }
+    public Stream OpenFileWrite(FileLink file, bool overwrite) => ToRealFile(file).OpenWrite(overwrite);
+    public Stream OpenFileReadWrite(FileLink file) => ToRealFile(file).OpenReadWrite();
+
+    public IFileLinkInfo MoveFile(FileLink source, FileLink destination, bool overwrite)
+    {
+        var realSource = ToRealFile(source);
+        var realDestination = ToRealFile(destination);
+        realSource.Move(realDestination, overwrite);
+        return new RealLinkInfo(destination.FullName, realDestination);
+    }
+    public async Task<IFileLinkInfo> MoveFileAsync(FileLink source, FileLink destination, bool overwrite)
+    {
+        var realSource = ToRealFile(source);
+        var realDestination = ToRealFile(destination);
+        await realSource.MoveAsync(realDestination, overwrite).ConfigureAwait(false);
+        return new RealLinkInfo(destination.FullName, realDestination);
+    }
+
+    public IFileSystemStructureLinkInfo UpdateMetadata(FileSystemStructureLink link, IFileSystemLinkMetadata metadata)
+    {
+        var realLink = ToRealLink(link);
+        realLink.UpdateMetadata(metadata);
+        return new RealLinkInfo(link.FullName, realLink);
+    }
+    public async Task<IFileSystemStructureLinkInfo> UpdateMetadataAsync(FileSystemStructureLink link, IFileSystemLinkMetadata metadata)
+    {
+        var realLink = ToRealLink(link);
+        await realLink.UpdateMetadataAsync(metadata).ConfigureAwait(false);
+        return new RealLinkInfo(link.FullName, realLink);
+    }
+
+    public void DeleteFile(FileLink file) => ToRealFile(file).Delete();
+    public Task DeleteFileAsync(FileLink file) => ToRealFile(file).DeleteAsync();
+
+    public IFileSystemStructureLinkInfo CreateDirectory(DirectoryLink directory)
+    {
+        var realDirectory = ToRealDirectory(directory);
+        realDirectory.Create();
+        return new RealLinkInfo(directory.FullName, realDirectory);
+    }
+    public async Task<IFileSystemStructureLinkInfo> CreateDirectoryAsync(DirectoryLink directory)
+    {
+        var realDirectory = ToRealDirectory(directory);
+        await realDirectory.CreateAsync().ConfigureAwait(false);
+        return new RealLinkInfo(directory.FullName, realDirectory);
+    }
+
+    public IList<IFileSystemStructureLinkInfo> GetLinks(DirectoryLink directory, FileSystem.ListingOptions options)
+    {
+        var fullName = directory.FullName;
+
+        if (TryToVirtualDirectory(directory) is { } virtualDir)
+        {
+            virtualDir.ResolveAsync().GetAwaiter().GetResult();
+
+            return virtualDir.Entries
+                .Select(x => ToLinkInfo(fullName, x))
+                .ToList();
+        }
+
+        var link = ToRealDirectory(directory);
+        var links = link.FileSystem.GetLinksCore<FileSystemStructureLink>(
+            link.FileSystem.ReadOperations.GetLinks(link, options),
+            link,
+            options.Recursive);
+        return links
+            .Select(x => ToLinkInfo(fullName, x))
+            .ToList();
+    }
+    public async Task<IList<IFileSystemStructureLinkInfo>> GetLinksAsync(DirectoryLink directory, FileSystem.ListingOptions options)
+    {
+        var fullName = directory.FullName;
+
+        if (TryToVirtualDirectory(directory) is { } virtualDir)
+        {
+            await virtualDir.ResolveAsync().ConfigureAwait(false);
+
+            return virtualDir.Entries
+                .Select(x => ToLinkInfo(fullName, x))
+                .ToList();
+        }
+
+        var link = ToRealDirectory(directory);
+        var links = link.FileSystem.GetLinksCore<FileSystemStructureLink>(
+            await link.FileSystem.ReadOperationsAsync.GetLinksAsync(link, options).ConfigureAwait(false),
+            link,
+            options.Recursive);
+        return links
+            .Select(x => ToLinkInfo(fullName, x))
+            .ToList();
+    }
+
+    public IFileSystemStructureLinkInfo MoveDirectory(DirectoryLink source, DirectoryLink destination)
+    {
+        var realSource = ToRealDirectory(source);
+        var realDestination = ToRealDirectory(destination);
+        realSource.Move(realDestination);
+        return new RealLinkInfo(destination.FullName, realDestination);
+    }
+    public async Task<IFileSystemStructureLinkInfo> MoveDirectoryAsync(DirectoryLink source, DirectoryLink destination)
+    {
+        var realSource = ToRealDirectory(source);
+        var realDestination = ToRealDirectory(destination);
+        await realSource.MoveAsync(realDestination).ConfigureAwait(false);
+        return new RealLinkInfo(destination.FullName, realDestination);
+    }
+
+    public void DeleteDirectory(DirectoryLink directory, bool recursive) => ToRealDirectory(directory).Delete(recursive);
+    public Task DeleteDirectoryAsync(DirectoryLink directory, bool recursive) => ToRealDirectory(directory).DeleteAsync(recursive);
+
+    public IFileVersionLinkInfo? GetFileVersionInfo(FileLink file, DateTime modifyTime)
+    {
+        var realFile = ToRealFile(file);
+        realFile.FileSystem.CheckFileHistorySupport();
+
+        var realInfo = realFile.FileSystem.HistoryOperations!.GetFileVersionInfo(realFile, modifyTime);
+        if (realInfo == null)
+            return null;
+
+        var realVersionLink = new FileVersionLink(realFile, realInfo);
+        return new RealFileVersionInfo(realVersionLink);
+    }
+    public async Task<IFileVersionLinkInfo?> GetFileVersionInfoAsync(FileLink file, DateTime modifyTime)
+    {
+        var realFile = ToRealFile(file);
+        realFile.FileSystem.CheckFileHistorySupport();
+
+        var realInfo = await realFile.FileSystem.HistoryOperationsAsync!.GetFileVersionInfoAsync(realFile, modifyTime).ConfigureAwait(false);
+        if (realInfo == null)
+            return null;
+
+        var realVersionLink = new FileVersionLink(realFile, realInfo);
+        return new RealFileVersionInfo(realVersionLink);
+    }
+
+    public Stream ReadFileVersion(FileVersionLink file) => ToRealFileVersion(file).Read();
+    public Task<Stream> ReadFileVersionAsync(FileVersionLink file) => ToRealFileVersion(file).ReadAsync();
+
+    public void DeleteFileVersion(FileVersionLink file) => ToRealFileVersion(file).Delete();
+    public Task DeleteFileVersionAsync(FileVersionLink file) => ToRealFileVersion(file).DeleteAsync();
+
+    public IList<IFileVersionLinkInfo> GetFileVersions(FileLink file)
+    {
+        var link = ToRealFile(file);
+        var versions = link.GetHistoryVersions();
+        return versions
+            .Select(x => (IFileVersionLinkInfo)new RealFileVersionInfo(x))
+            .ToList();
+    }
+    public async Task<IList<IFileVersionLinkInfo>> GetFileVersionsAsync(FileLink file)
+    {
+        var link = ToRealFile(file);
+        var versions = await link.GetHistoryVersionsAsync().ConfigureAwait(false);
+        return versions
+            .Select(x => (IFileVersionLinkInfo)new RealFileVersionInfo(x))
+            .ToList();
+    }
+
+    public IFileSystemLinkWatcher CreateFileWatcher(FileLink file, Func<IFileSystemLinkWatcher> localWatcherCreator)
+    {
+        var realFile = ToRealFile(file);
+        var watcher = realFile.CreateWatcher();
+        return new ProxyWatcher(file, watcher);
+    }
+    public IFileSystemLinkWatcher CreateDirectoryWatcher(DirectoryLink directory, bool recursive, Func<IFileSystemLinkWatcher> localWatcherCreator)
+    {
+        if (TryToVirtualDirectory(directory) is { })
+            return localWatcherCreator();
+
+        var realDirectory = ToRealDirectory(directory);
+        var watcher = realDirectory.CreateWatcher(recursive);
+        return new ProxyWatcher(directory, watcher);
+    }
+
+    public bool HasReadAccess(FileSystemStructureLink link) => HasAccessCore(link, true);
+    public bool HasWriteAccess(FileSystemStructureLink link) => HasAccessCore(link, false);
+    private static bool HasAccessCore(FileSystemStructureLink link, bool read)
+    {
+        switch (link)
+        {
+            case FileLink f:
+                {
+                    var rf = ToRealFile(f);
+                    return rf.FileSystem.PermissionsOperations is not { } access
+                           || (read ? access.HasReadAccess(rf) : access.HasWriteAccess(rf));
+                }
+
+            case DirectoryLink d:
+                {
+                    if (TryToVirtualDirectory(d) is { })
+                        return true;
+
+                    var rd = ToRealDirectory(d);
+                    return rd.FileSystem.PermissionsOperations is not { } access
+                           || (read ? access.HasReadAccess(rd) : access.HasWriteAccess(rd));
+                }
+        }
+
+        return read;
+    }
+
+    public bool HasReadAccess(FileVersionLink link)
+    {
+        var real = ToRealFileVersion(link);
+        return real.FileSystem.HistoryOperations!.HasReadAccess(real);
+    }
+    public bool HasWriteAccess(FileVersionLink link)
+    {
+        var real = ToRealFileVersion(link);
+        return real.FileSystem.HistoryOperations!.HasWriteAccess(real);
+    }
+
+    public string CorrectPath(string path) => path;
+
+    private static IFileSystemStructureLinkInfo ToLinkInfo(string directory, VirtualDirectoryEntry x)
+    {
+        return x.Value is FileSystemStructureLink sl
+            ? new RealLinkInfo(PathHelper.Combine(directory, x.Name), sl)
+            : new VirtualDirectoryInfo(PathHelper.Combine(directory, x.Name), (VirtualDirectory)x.Value);
+    }
+    private static IFileSystemStructureLinkInfo ToLinkInfo(string directory, FileSystemStructureLink sl)
+    {
+        return new RealLinkInfo(PathHelper.Combine(directory, sl.Name), sl);
+    }
+
+    private static FileSystemStructureLink ToRealLink(FileSystemStructureLink link)
+    {
+        return link.Info switch
+        {
+            RealLinkInfo info => info.Link,
+            _ => throw new InvalidOperationException()
+        };
+    }
+    private static FileLink ToRealFile(FileLink file)
+    {
+        return file.Info switch
+        {
+            RealLinkInfo { Link: FileLink f } => f,
+            RealNotFoundInfo info => info.Directory.GetFile(info.DirectoryRelativePath),
+            _ => throw new InvalidOperationException()
+        };
+    }
+    private static DirectoryLink ToRealDirectory(DirectoryLink file)
+    {
+        return file.Info switch
+        {
+            RealLinkInfo { Link: DirectoryLink d } => d,
+            RealNotFoundInfo info => info.Directory.GetDirectory(info.DirectoryRelativePath),
+            _ => throw new InvalidOperationException()
+        };
+    }
+    private static FileVersionLink ToRealFileVersion(FileVersionLink file)
+    {
+        return file.Info switch
+        {
+            RealFileVersionInfo info => info.Version,
+            _ => throw new InvalidOperationException()
+        };
+    }
+    private static VirtualDirectory? TryToVirtualDirectory(DirectoryLink directory) => (directory.Info as VirtualDirectoryInfo)?.Directory;
+
+    public static DirectoryLink CreateRoot(VirtualDirectory directory)
+    {
+        var operations = new VirtualFileSystemOperations(directory);
+        var fs = new FileSystem(operations);
+
+        return new DirectoryLink(fs, new VirtualDirectoryInfo("/", directory));
+    }
+
+    private sealed class VirtualDirectoryInfo : IFileSystemStructureLinkInfo
+    {
+        public VirtualDirectory Directory { get; }
+
+        public string FullName { get; }
+        public bool Exists => true;
+        public bool? IsDirectory => true;
+
+        public DateTime? CreationTime => Directory.CreateTime;
+        public DateTime? LastWriteTime => Directory.ModifyTime;
+
+        public bool IsHidden => Directory.IsHidden;
+        public bool IsReadOnly => Directory.IsReadOnly;
+
+        public VirtualDirectoryInfo(string fullName, VirtualDirectory directory)
+        {
+            FullName = fullName;
+            Directory = directory;
+        }
+    }
+    private sealed class RealLinkInfo : IFileLinkInfo
+    {
+        public FileSystemStructureLink Link { get; }
+
+        public string FullName { get; }
+        public bool Exists => Link.Exists;
+        public bool? IsDirectory => Link.Type == FileSystemLinkType.Directory;
+
+        public DateTime? CreationTime => Link.CreationTime;
+        public DateTime? LastWriteTime => Link.ModifyTime;
+
+        public bool IsHidden => Link.IsHidden;
+        public bool IsReadOnly => Link.IsReadOnly;
+
+        public string? ContentPath => ((FileLink)Link).ContentPath;
+        public FileHash Hash => ((FileLink)Link).Hash;
+        public long Length => ((FileLink)Link).Length;
+
+        public RealLinkInfo(string fullName, FileSystemStructureLink link)
+        {
+            FullName = fullName;
+            Link = link;
+        }
+    }
+    private sealed class RealNotFoundInfo : IFileLinkInfo
+    {
+        public DirectoryLink Directory { get; }
+        public string DirectoryRelativePath { get; }
+
+        public string FullName { get; }
+        public bool Exists => false;
+        public bool? IsDirectory => null;
+
+        public DateTime? CreationTime => null;
+        public DateTime? LastWriteTime => null;
+
+        public bool IsHidden => false;
+        public bool IsReadOnly => false;
+
+        public string? ContentPath => null;
+        public FileHash Hash => FileHash.Empty;
+        public long Length => 0;
+
+        public RealNotFoundInfo(string fullName, DirectoryLink directory, string directoryRelativePath)
+        {
+            FullName = fullName;
+            Directory = directory;
+            DirectoryRelativePath = directoryRelativePath;
+        }
+
+    }
+    private sealed class RealFileVersionInfo : IFileVersionLinkInfo
+    {
+        public FileVersionLink Version { get; }
+
+        public bool Exists => Version.Exists;
+
+        public DateTime CreationTime => Version.CreationTime;
+        public DateTime ModifyTime => Version.ModifyTime;
+
+        public string? ContentPath => Version.ContentPath;
+        public FileHash Hash => Version.Hash;
+        public long Length => Version.Length;
+
+        public RealFileVersionInfo(FileVersionLink version) => Version = version;
+    }
+
+    private sealed class PathEnumerator
+    {
+        private readonly string _fullName;
+        private int _start;
+        private int _end;
+
+        public string Current => _fullName.Substring(_start, _end - _start);
+        public string? Rest => _end < _fullName.Length ? _fullName.Substring(_end + 1) : null;
+
+        public PathEnumerator(string fullName) => _fullName = fullName;
+
+
+        public bool MoveNext()
+        {
+            if (_end > _fullName.Length)
+                return false;
+
+            _start = _end + 1;
+            _end = _fullName.IndexOf('/', _start);
+            if (_end < 0)
+                _end = _fullName.Length;
+
+            return _end >= _start;
+        }
+
+        public PathEnumerator GetEnumerator() => this;
+    }
+
+    internal class ProxyWatcher : IFileSystemLinkWatcher
+    {
+        private readonly IFileSystemLinkWatcher _watcher;
+
+        public event EventHandler<FileSystemLinkChangeEventArgs>? Created;
+        public event EventHandler<FileSystemLinkChangeEventArgs>? Changed;
+        public event EventHandler<FileSystemLinkChangeEventArgs>? Deleted;
+        public event EventHandler<FileSystemLinkMoveEventArgs>? Moved;
+
+        public IFileSystemLink Link { get; }
+
+        public ProxyWatcher(IFileSystemLink link, IFileSystemLinkWatcher watcher)
+        {
+            Link = link;
+
+            _watcher = watcher;
+            _watcher.Created += OnCreated;
+            _watcher.Changed += OnChanged;
+            _watcher.Deleted += OnDeleted;
+            _watcher.Moved += OnMoved;
+        }
+
+
+        private void OnCreated(object sender, FileSystemLinkChangeEventArgs e) => Created?.Invoke(this, new FileSystemLinkChangeEventArgs(Link, e.EventType));
+        private void OnChanged(object sender, FileSystemLinkChangeEventArgs e) => Changed?.Invoke(this, new FileSystemLinkChangeEventArgs(Link, e.EventType));
+        private void OnDeleted(object sender, FileSystemLinkChangeEventArgs e) => Deleted?.Invoke(this, new FileSystemLinkChangeEventArgs(Link, e.EventType));
+        private void OnMoved(object sender, FileSystemLinkMoveEventArgs e) => Deleted?.Invoke(this, new FileSystemLinkMoveEventArgs(Link, e.Destination)); // TODO change destination
+
+        public void Dispose() => _watcher.Dispose();
+    }
+}

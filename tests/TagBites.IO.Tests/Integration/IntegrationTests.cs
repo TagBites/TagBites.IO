@@ -1,4 +1,4 @@
-﻿using Xunit;
+using Xunit;
 
 namespace TagBites.IO.Tests
 {
@@ -8,7 +8,7 @@ namespace TagBites.IO.Tests
         public void CopyFileBetweenSystem_CorrectResult()
         {
             var name = "test.txt";
-            var file = Local.GetFile(name);
+            var file = GetDirectory().GetFile(name);
             var localText = "test";
             file.WriteAllText(localText);
 

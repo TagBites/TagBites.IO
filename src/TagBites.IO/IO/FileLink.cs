@@ -86,6 +86,11 @@ public sealed class FileLink : FileSystemStructureLink, IFileResourceLink
     /// <param name="overwrite"><see langword="true" /> if the file can be overwritten; otherwise, if the file exists, an exception will be thrown.</param>
     /// <returns>A stream to write content directly.</returns>
     public Stream OpenWrite(bool overwrite = true) => FileSystem.GetFileWriteStreamInternal(this, overwrite);
+    /// <summary>
+    /// Opens direct read/write stream for this file.
+    /// </summary>
+    /// <returns>A stream to read/write content directly.</returns>
+    public Stream OpenReadWrite() => FileSystem.GetFileReadWriteStreamInternal(this);
 
     /// <summary>
     /// Retrieves a collection of the file versions.
