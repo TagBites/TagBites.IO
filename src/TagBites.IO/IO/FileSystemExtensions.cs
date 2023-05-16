@@ -22,25 +22,44 @@ public static class FileSystemExtensions
             return Array.Empty<byte>();
 
         using var stream = source.Read();
-
-        var length = stream.Length;
-        if (length > int.MaxValue)
-            throw new IOException("To large file.");
-
-        var offset = 0;
-        var count = (int)length;
-        var buffer = new byte[count];
-
-        for (int num; count > 0; count -= num)
+        if (stream.CanSeek)
         {
-            num = stream.Read(buffer, offset, count);
-            if (num == 0)
-                throw new IOException("End of file.");
-            offset += num;
-        }
+            var length = stream.Length;
+            if (length > int.MaxValue)
+                throw new IOException("To large file.");
 
-        return buffer;
+            var offset = 0;
+            var count = (int)length;
+            var buffer = new byte[count];
+
+            for (int num; count > 0; count -= num)
+            {
+                num = stream.Read(buffer, offset, count);
+                if (num == 0)
+                    throw new IOException("End of file.");
+                offset += num;
+            }
+
+            return buffer;
+        }
+        else
+        {
+            const int bufferSize = 4096;
+            var buffer = new byte[bufferSize];
+            var result = Array.Empty<byte>();
+            int bytesRead;
+
+            while ((bytesRead = stream.Read(buffer, 0, bufferSize)) > 0)
+            {
+                var originalResultLength = result.Length;
+                Array.Resize(ref result, originalResultLength + bytesRead);
+                Array.Copy(buffer, 0, result, originalResultLength, bytesRead);
+            }
+
+            return result;
+        }
     }
+
     /// <summary>
     /// Asynchronously opens a file, reads all bytes in the file into a byte[], and then closes the file.
     /// </summary>
@@ -55,23 +74,43 @@ public static class FileSystemExtensions
             return Array.Empty<byte>();
 
         using var stream = await source.ReadAsync().ConfigureAwait(false);
-        var length = stream.Length;
-        if (length > int.MaxValue)
-            throw new IOException("To large file.");
-
-        var offset = 0;
-        var count = (int)length;
-        var buffer = new byte[count];
-
-        for (int num; count > 0; count -= num)
+        if (stream.CanSeek)
         {
-            num = await stream.ReadAsync(buffer, offset, count).ConfigureAwait(false);
-            if (num == 0)
-                throw new IOException("End of file.");
-            offset += num;
-        }
+            var length = stream.Length;
 
-        return buffer;
+            if (length > int.MaxValue)
+                throw new IOException("To large file.");
+
+            var offset = 0;
+            var count = (int)length;
+            var buffer = new byte[count];
+
+            for (int num; count > 0; count -= num)
+            {
+                num = await stream.ReadAsync(buffer, offset, count).ConfigureAwait(false);
+                if (num == 0)
+                    throw new IOException("End of file.");
+                offset += num;
+            }
+
+            return buffer;
+        }
+        else
+        {
+            const int bufferSize = 4096;
+            var buffer = new byte[bufferSize];
+            var result = Array.Empty<byte>();
+            int bytesRead;
+
+            while ((bytesRead = await stream.ReadAsync(buffer, 0, bufferSize).ConfigureAwait(false)) > 0)
+            {
+                var originalResultLength = result.Length;
+                Array.Resize(ref result, originalResultLength + bytesRead);
+                Array.Copy(buffer, 0, result, originalResultLength, bytesRead);
+            }
+
+            return result;
+        }
     }
 
     /// <summary>
