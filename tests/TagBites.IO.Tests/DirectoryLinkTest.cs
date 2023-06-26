@@ -150,7 +150,7 @@ namespace TagBites.IO.Tests
         public async Task CreateAsync_ContainsFiles_PositiveResult()
         {
             var directory = GetDirectory();
-            var file = directory.GetFile("test.txt");
+            var file = await directory.GetFileAsync("test.txt");
             await directory.CreateAsync();
 
             Assert.True(directory.Exists);
@@ -161,7 +161,7 @@ namespace TagBites.IO.Tests
         public async Task CreateAsync_ContainsSubdirectories_PositiveResult()
         {
             var directory = GetDirectory();
-            var subDirectory = directory.GetDirectory("test");
+            var subDirectory = await directory.GetDirectoryAsync("test");
             await directory.CreateAsync();
 
             Assert.True(directory.Exists);
@@ -197,6 +197,7 @@ namespace TagBites.IO.Tests
             var file = GetExistedFile();
             var directory = file.Parent;
 
+            Assert.NotNull(directory);
             Assert.Throws<IOException>(() => directory.Delete());
             Assert.True(directory.Exists);
         }
@@ -298,6 +299,7 @@ namespace TagBites.IO.Tests
             var file = GetExistedFile();
             var directory = file.Parent;
 
+            Assert.NotNull(directory);
             await Assert.ThrowsAsync<IOException>(() => directory.DeleteAsync());
             Assert.True(directory.Exists);
         }
@@ -306,7 +308,7 @@ namespace TagBites.IO.Tests
         public async Task DeleteAsync_ContainsSubdirectories_ThrowIOException()
         {
             var directory = GetExistedDirectory();
-            await directory.GetDirectory("test").CreateAsync();
+            await (await directory.GetDirectoryAsync("test")).CreateAsync();
 
             await Assert.ThrowsAsync<IOException>(() => directory.DeleteAsync());
             Assert.True(directory.Exists);
@@ -364,7 +366,7 @@ namespace TagBites.IO.Tests
         public async Task DeleteAsync_Recursive_ContainsSubdirectories_PositiveResult()
         {
             var directory = GetExistedDirectory();
-            await directory.GetDirectory("test").CreateAsync();
+            await (await directory.GetDirectoryAsync("test")).CreateAsync();
             await directory.DeleteAsync(true);
 
             Assert.False(directory.Exists);
@@ -448,20 +450,20 @@ namespace TagBites.IO.Tests
         {
             var directory = GetExistedDirectory();
             // Level 0
-            await directory.GetFile("a").WriteAllTextAsync("test");
-            await directory.GetFile("ab").WriteAllTextAsync("test");
-            await directory.GetFile("abc").WriteAllTextAsync("test");
+            await (await directory.GetFileAsync("a")).WriteAllTextAsync("test");
+            await (await directory.GetFileAsync("ab")).WriteAllTextAsync("test");
+            await (await directory.GetFileAsync("abc")).WriteAllTextAsync("test");
             // Level 1
-            var directory1 = directory.GetDirectory("1");
+            var directory1 = await directory.GetDirectoryAsync("1");
             await directory1.CreateAsync();
-            await directory1.GetFile("a").WriteAllTextAsync("test");
-            await directory1.GetFile("ab").WriteAllTextAsync("test");
-            var directory2 = directory.GetDirectory("2");
+            await (await directory1.GetFileAsync("a")).WriteAllTextAsync("test");
+            await (await directory1.GetFileAsync("ab")).WriteAllTextAsync("test");
+            var directory2 = await directory.GetDirectoryAsync("2");
             await directory2.CreateAsync();
             // Level 2
-            var directory11 = directory1.GetDirectory("11");
+            var directory11 = await directory1.GetDirectoryAsync("11");
             await directory11.CreateAsync();
-            await directory11.GetFile("abc").WriteAllTextAsync("test");
+            await (await directory11.GetFileAsync("abc")).WriteAllTextAsync("test");
 
             var files = await directory.GetFilesAsync(searchPattern, recursive);
 
@@ -548,21 +550,21 @@ namespace TagBites.IO.Tests
         {
             var directory = GetDirectory();
             // Level 0
-            await directory.GetFile("a").WriteAllTextAsync("test");
+            await (await directory.GetFileAsync("a")).WriteAllTextAsync("test");
             // Level 1
-            var directory1 = directory.GetDirectory("1");
+            var directory1 = await directory.GetDirectoryAsync("1");
             await directory1.CreateAsync();
-            await directory1.GetFile("a").WriteAllTextAsync("test");
-            await directory1.GetFile("ab").WriteAllTextAsync("test");
-            var directory2 = directory.GetDirectory("2");
+            await (await directory1.GetFileAsync("a")).WriteAllTextAsync("test");
+            await (await directory1.GetFileAsync("ab")).WriteAllTextAsync("test");
+            var directory2 = await directory.GetDirectoryAsync("2");
             await directory2.CreateAsync();
-            var directory3 = directory.GetDirectory("3");
-            var directory4 = directory.GetDirectory("4");
+            var directory3 = await directory.GetDirectoryAsync("3");
+            var directory4 = await directory.GetDirectoryAsync("4");
             // Level 2
-            var directory11 = directory1.GetDirectory("11");
+            var directory11 = await directory1.GetDirectoryAsync("11");
             await directory11.CreateAsync();
-            await directory11.GetFile("abc").WriteAllTextAsync("test");
-            var directory12 = directory1.GetDirectory("12");
+            await (await directory11.GetFileAsync("abc")).WriteAllTextAsync("test");
+            var directory12 = await directory1.GetDirectoryAsync("12");
             await directory12.CreateAsync();
 
             var directories = await directory.GetDirectoriesAsync(searchPattern, recursive);
@@ -597,26 +599,26 @@ namespace TagBites.IO.Tests
         [InlineData("*2", true, 3)]
         public void GetLinks_CorrectResult(string searchPattern, bool recursive, int expectedDirectoriesCount)
         {
-            //var directory = GetDirectory();
-            //// Level 0
-            //directory.GetFile("a1").WriteAllText("test");
-            //directory.GetFile("ab").WriteAllText("test");
-            //directory.GetFile("abc").WriteAllText("test");
-            //// Level 1
-            //var directory1 = directory.GetDirectory("1");
-            //directory1.Create();
-            //directory1.GetFile("a2").WriteAllText("test");
-            //directory1.GetFile("ab1").WriteAllText("test");
-            //var directory2 = directory.GetDirectory("2");
-            //directory2.Create();
-            //// Level 2
-            //var directory11 = directory1.GetDirectory("11");
-            //directory11.Create();
-            //directory11.GetFile("abc2").WriteAllText("test");
+            var directory = GetDirectory();
+            //Level 0
+            directory.GetFile("a1").WriteAllText("test");
+            directory.GetFile("ab").WriteAllText("test");
+            directory.GetFile("abc").WriteAllText("test");
+            // Level 1
+            var directory1 = directory.GetDirectory("1");
+            directory1.Create();
+            directory1.GetFile("a2").WriteAllText("test");
+            directory1.GetFile("ab1").WriteAllText("test");
+            var directory2 = directory.GetDirectory("2");
+            directory2.Create();
+            // Level 2
+            var directory11 = directory1.GetDirectory("11");
+            directory11.Create();
+            directory11.GetFile("abc2").WriteAllText("test");
 
-            //var files = DefaultFileSystem.GetDirectory("/").GetLinks(searchPattern, recursive);
+            var files = directory.GetLinks(searchPattern, recursive);
 
-            //Assert.Equal(expectedDirectoriesCount, files.Count);
+            Assert.Equal(expectedDirectoriesCount, files.Count);
         }
 
         #endregion
@@ -648,20 +650,20 @@ namespace TagBites.IO.Tests
         {
             var directory = GetDirectory();
             // Level 0
-            await directory.GetFile("a1").WriteAllTextAsync("test");
-            await directory.GetFile("ab").WriteAllTextAsync("test");
-            await directory.GetFile("abc").WriteAllTextAsync("test");
+            await (await directory.GetFileAsync("a1")).WriteAllTextAsync("test");
+            await (await directory.GetFileAsync("ab")).WriteAllTextAsync("test");
+            await (await directory.GetFileAsync("abc")).WriteAllTextAsync("test");
             // Level 1
-            var directory1 = directory.GetDirectory("1");
+            var directory1 = await directory.GetDirectoryAsync("1");
             await directory1.CreateAsync();
-            await directory1.GetFile("a2").WriteAllTextAsync("test");
-            await directory1.GetFile("ab1").WriteAllTextAsync("test");
-            var directory2 = directory.GetDirectory("2");
+            await (await directory1.GetFileAsync("a2")).WriteAllTextAsync("test");
+            await (await directory1.GetFileAsync("ab1")).WriteAllTextAsync("test");
+            var directory2 = await directory.GetDirectoryAsync("2");
             await directory2.CreateAsync();
             // Level 2
-            var directory11 = directory1.GetDirectory("11");
+            var directory11 = await directory1.GetDirectoryAsync("11");
             await directory11.CreateAsync();
-            await directory11.GetFile("abc2").WriteAllTextAsync("test");
+            await (await directory11.GetFileAsync("abc2")).WriteAllTextAsync("test");
 
             var files = await directory.GetLinksAsync(searchPattern, recursive);
 

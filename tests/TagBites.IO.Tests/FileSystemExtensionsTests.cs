@@ -93,7 +93,7 @@ namespace TagBites.IO.Tests
         {
             var content = "test content \n test content";
             var directory = GetDirectory();
-            var file = directory.GetFile("test.txt");
+            var file = await directory.GetFileAsync("test.txt");
             await file.WriteAllTextAsync(content);
             var readContent = await file.ReadAllTextAsync();
 
@@ -107,7 +107,7 @@ namespace TagBites.IO.Tests
         {
             var content = "test content \n test content";
             var directory = GetDirectory();
-            var file = directory.GetFile("test.txt");
+            var file = await directory.GetFileAsync("test.txt");
             await file.WriteAllTextAsync(content, encoding);
             var readContent = await file.ReadAllTextAsync(encoding);
 
@@ -367,7 +367,7 @@ namespace TagBites.IO.Tests
         public async Task CopyAsync_File_Succeeds()
         {
             var source = GetExistedFile();
-            var destination = await GetExistedDirectory().GetFileAsync("test");
+            var destination = await GetExistedDirectory().GetFileAsync("test").ConfigureAwait(false);
 
             await source.CopyAsync(destination);
 

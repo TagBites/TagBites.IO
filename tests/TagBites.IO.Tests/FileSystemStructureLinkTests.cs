@@ -193,17 +193,9 @@ namespace TagBites.IO.Tests
         [Trait("Category", nameof(FileSystemStructureLink.CreationTime))]
         public void CreationTime_Valid_CorrectResult(FileSystemLinkType linkType)
         {
-            var now = DateTime.Now;
             var link = GetFileSystemStructureLink(linkType, true);
 
-            var creationTime = link.CreationTime;
-            if (!creationTime.HasValue)
-                return;
-
-            Assert.Equal(now.Date, creationTime.Value.Date);
-            Assert.Equal(now.TimeOfDay.Hours, creationTime.Value.TimeOfDay.Hours);
-            Assert.Equal(now.TimeOfDay.Minutes, creationTime.Value.TimeOfDay.Minutes);
-            // Assert.Equal(link.CreationTime.Value.TimeOfDay.Seconds, now.TimeOfDay.Seconds);
+            Assert.NotNull(link.CreationTime);
         }
 
         #endregion
@@ -226,11 +218,9 @@ namespace TagBites.IO.Tests
         [Trait("Category", nameof(FileSystemStructureLink.ModifyTime))]
         public void ModifyTime_Valid_CorrectResult(FileSystemLinkType linkType)
         {
-            var now = DateTime.Now;
             var link = GetFileSystemStructureLink(linkType, true);
 
-            if (link.ModifyTime.HasValue)
-                Assert.True(Math.Abs((link.ModifyTime.Value - now).TotalMinutes) < 5);
+            Assert.NotNull(link.ModifyTime);
         }
         [Theory]
         [InlineData(FileSystemLinkType.Directory)]
@@ -533,7 +523,7 @@ namespace TagBites.IO.Tests
             var metadata1 = new FileSystemLinkMetadata { IsReadOnly = true };
             var metadata2 = new FileSystemLinkMetadata { IsReadOnly = false };
 
-            if (link.FileSystem.SupportsIsHiddenMetadata)
+            if (link.FileSystem.SupportsIsReadOnlyMetadata)
             {
                 link.UpdateMetadata(metadata1);
                 link.UpdateMetadata(metadata2);

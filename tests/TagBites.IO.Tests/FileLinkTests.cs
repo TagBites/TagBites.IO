@@ -139,14 +139,14 @@ namespace TagBites.IO.Tests
         public void Read_NotExisted_ThrowsException()
         {
             var file = GetFile();
-            Assert.Throws<FileNotFoundException>(() => file.Read());
+            Assert.Throws<FileNotFoundException>(() => file.OpenRead().Dispose());
         }
 
         [Fact]
         public void Read_Existed_ThrowsException()
         {
             var file = GetExistedFile();
-            var stream = file.Read();
+            using var stream = file.OpenRead();
 
             Assert.True(stream.CanRead);
             Assert.False(stream.CanWrite);
@@ -160,17 +160,17 @@ namespace TagBites.IO.Tests
         public async Task ReadAsync_NotExisted_ThrowsException()
         {
             var file = GetFile();
-            await Assert.ThrowsAsync<FileNotFoundException>(() => file.ReadAsync());
+            await Assert.ThrowsAsync<FileNotFoundException>(async () => await (await file.OpenReadAsync()).DisposeAsync());
         }
 
         [Fact]
         public async Task ReadAsync_Existed_ThrowsException()
         {
             var file = GetExistedFile();
-            var stream = await file.ReadAsync();
+            await using var stream = await file.OpenReadAsync();
 
             Assert.True(stream.CanRead);
-            // Assert.False(stream.CanWrite);
+            Assert.False(stream.CanWrite);
         }
 
         #endregion
