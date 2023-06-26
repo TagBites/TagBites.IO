@@ -166,6 +166,11 @@ public sealed class FileSystem : IDisposable
     /// Gets whether file system supports sync operations (including when sync over async is possible).
     /// </summary>
     public bool SupportsSyncOperations { get; }
+    /// <summary>
+    /// Gets whether file system supports write operations.
+    /// </summary>
+    public bool SupportsWriteOperations => WriteOperations != null || WriteOperationsAsync != null;
+
     internal bool IsBrowserEnvironment { get; }
 
     /// <summary>
@@ -526,6 +531,8 @@ public sealed class FileSystem : IDisposable
             if (access == FileAccess.Write || access == FileAccess.ReadWrite && !fileLink.Exists)
                 return new DelayWriteStream(x => WriteFileInternal(fileLink, x, overwrite));
 
+            DelayWriteStream resultStream;
+
             // Use memory
             if (IsBrowserEnvironment)
             {
@@ -535,13 +542,21 @@ public sealed class FileSystem : IDisposable
                 if (access == FileAccess.Read)
                     return ms;
 
-                return new DelayWriteStream(ms, x => WriteFileInternal(fileLink, x, overwrite));
+                resultStream = new DelayWriteStream(ms, x => WriteFileInternal(fileLink, x, overwrite));
+
+            }
+            // Use file
+            else
+            {
+                resultStream = access == FileAccess.Read
+                    ? DelayWriteStream.CreateUsingTempFile(fileLink.Read)
+                    : DelayWriteStream.CreateUsingTempFile(fileLink.Read, x => WriteFileInternal(fileLink, x, overwrite));
             }
 
-            // Use file
-            return access == FileAccess.Read
-                ? DelayWriteStream.CreateUsingTempFile(fileLink.Read)
-                : DelayWriteStream.CreateUsingTempFile(fileLink.Read, x => WriteFileInternal(fileLink, x, overwrite));
+            if (access == FileAccess.Read)
+                resultStream.SetReadonly();
+
+            return resultStream;
         }
 
         // Checks
@@ -612,6 +627,8 @@ public sealed class FileSystem : IDisposable
             if (access == FileAccess.Write || access == FileAccess.ReadWrite && !fileLink.Exists)
                 return new DelayWriteStream(x => WriteFileInternal(fileLink, x, overwrite));
 
+            DelayWriteStream resultStream;
+
             // Use memory
             if (IsBrowserEnvironment)
             {
@@ -621,14 +638,22 @@ public sealed class FileSystem : IDisposable
                 if (access == FileAccess.Read)
                     return ms;
 
-                return new DelayWriteStream(ms, x => WriteFileInternal(fileLink, x, overwrite));
+                resultStream = new DelayWriteStream(ms, x => WriteFileInternal(fileLink, x, overwrite));
+            }
+            // Use file
+            else
+            {
+                var streamTask = access == FileAccess.Read
+                    ? DelayWriteStream.CreateUsingTempFileAsync(fileLink.ReadAsync)
+                    : DelayWriteStream.CreateUsingTempFileAsync(fileLink.ReadAsync, x => WriteFileAsyncInternal(fileLink, x, overwrite));
+
+                resultStream = await streamTask.ConfigureAwait(false);
             }
 
-            // Use file
-            var streamTask = access == FileAccess.Read
-                ? DelayWriteStream.CreateUsingTempFileAsync(fileLink.ReadAsync)
-                : DelayWriteStream.CreateUsingTempFileAsync(fileLink.ReadAsync, x => WriteFileAsyncInternal(fileLink, x, overwrite));
-            return await streamTask.ConfigureAwait(false);
+            if (access == FileAccess.Read)
+                resultStream.SetReadonly();
+
+            return resultStream;
         }
 
         // Checks
