@@ -14,6 +14,8 @@ public abstract class ProxyFileSystemOperations :
     IFileSystemPermissionsOperations,
     IFileSystemMetadataSupport
 {
+    private const string InnerLinkBagKey = "__innerLink";
+
     protected internal FileSystem System { get; }
 
     public bool SupportsIsHiddenMetadata => System.SupportsIsHiddenMetadata;
@@ -78,6 +80,31 @@ public abstract class ProxyFileSystemOperations :
     public virtual bool HasWriteAccess(FileVersionLink link) => System.HistoryOperations!.HasWriteAccess(link);
 
     public string CorrectPath(string path) => path;
+
+    protected FileLink ToInnerLink(FileLink link)
+    {
+        if (link.Bag[InnerLinkBagKey] is FileLink { FileSystem: { } s } innerLink && s == System)
+            return innerLink;
+
+        innerLink = link.Info is { } info
+            ? new FileLink(System, info)
+            : new FileLink(System, link.FullName);
+        link.Bag[InnerLinkBagKey] = innerLink;
+
+        return innerLink;
+    }
+    protected DirectoryLink ToInnerLink(DirectoryLink link)
+    {
+        if (link.Bag[InnerLinkBagKey] is DirectoryLink { FileSystem: { } s } innerLink && s == System)
+            return innerLink;
+
+        innerLink = link.Info is { } info
+            ? new DirectoryLink(System, info)
+            : new DirectoryLink(System, link.FullName);
+        link.Bag[InnerLinkBagKey] = innerLink;
+
+        return innerLink;
+    }
 }
 
 #pragma warning restore CS1591
