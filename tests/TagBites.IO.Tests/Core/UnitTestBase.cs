@@ -1,8 +1,6 @@
-﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
-using System.Threading;
 using Xunit;
 
 namespace TagBites.IO.Tests
@@ -17,10 +15,15 @@ namespace TagBites.IO.Tests
         public UnitTestBase()
         {
             string failure = string.Empty;
-            TestDirectory = Path.Combine(Directory.GetCurrentDirectory(), GetType().Name + "_" + Path.GetRandomFileName());
             try
             {
-                Directory.CreateDirectory(TestDirectory);
+                if (DefaultFileSystem == Local)
+                {
+                    TestDirectory = Path.Combine(Directory.GetCurrentDirectory(), "test_" + GetType().Name);
+                    Directory.CreateDirectory(TestDirectory);
+                }
+                else
+                    TestDirectory = "test_" + GetType().Name;
             }
             catch (Exception ex)
             {
@@ -28,7 +31,8 @@ namespace TagBites.IO.Tests
                 Thread.Sleep(10);
             }
 
-            Assert.True(Directory.Exists(TestDirectory), $"UnitTestBase failed to create {TestDirectory}. {failure}");
+            if (DefaultFileSystem == Local)
+                Assert.True(Directory.Exists(TestDirectory), $"UnitTestBase failed to create {TestDirectory}. {failure}");
         }
 
         ~UnitTestBase()
@@ -78,7 +82,6 @@ namespace TagBites.IO.Tests
         protected string GetTestDirectoryName(int? index = null, [CallerMemberName] string memberName = null, [CallerLineNumber] int lineNumber = 0)
         {
             return Path.Combine(TestDirectory, GetName(index, memberName, lineNumber));
-            // return GetName(index, memberName, lineNumber);
         }
         protected string GetName(int? index = null, [CallerMemberName] string memberName = null, [CallerLineNumber] int lineNumber = 0)
         {
@@ -110,11 +113,10 @@ namespace TagBites.IO.Tests
         }
         private string GenerateName(int? index, string memberName, int lineNumber) =>
             string.Format(
-                index.HasValue ? "{0}_{1}_{2}_{3}" : "{0}_{1}_{3}",
+                index.HasValue ? "{0}_{1}_{2}" : "{0}_{1}",
                 memberName ?? "TestBase",
                 lineNumber,
-                index.GetValueOrDefault(),
-                Guid.NewGuid().ToString("N").Substring(0, 8));
+                index.GetValueOrDefault());
 
         #endregion
 
@@ -125,7 +127,9 @@ namespace TagBites.IO.Tests
             try
             {
                 DefaultFileSystem.Dispose();
-                Directory.Delete(TestDirectory, recursive: true);
+
+                if (DefaultFileSystem == Local)
+                    Directory.Delete(TestDirectory, recursive: true);
             }
             catch { }
         }
