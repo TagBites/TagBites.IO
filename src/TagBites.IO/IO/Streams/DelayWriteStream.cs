@@ -4,6 +4,9 @@ internal class DelayWriteStream : ProxyStream
 {
     private object? _onClosing;
     private Action? _onDisposed;
+    private bool _readonly;
+
+    public override bool CanWrite => !_readonly && base.CanWrite;
 
     public DelayWriteStream(Action<Stream> onClosing)
         : this(new MemoryStream(), onClosing)
@@ -21,6 +24,8 @@ internal class DelayWriteStream : ProxyStream
         _onDisposed = onDisposed;
     }
 
+
+    public void SetReadonly() => _readonly = true;
 
 #if NETSTANDARD2_1_OR_GREATER
     public override async ValueTask DisposeAsync()
@@ -87,10 +92,29 @@ internal class DelayWriteStream : ProxyStream
         try
         {
             init?.Invoke(tmpStream);
+
+            tmpStream.Seek(0, SeekOrigin.Begin);
         }
         catch
         {
-            File.Delete(tmp);
+            try
+            {
+                tmpStream.Dispose();
+            }
+            catch
+            {
+                // ignored
+            }
+
+            try
+            {
+                File.Delete(tmp);
+            }
+            catch
+            {
+                // ignored
+            }
+
             throw;
         }
 
@@ -109,6 +133,8 @@ internal class DelayWriteStream : ProxyStream
             var task = init?.Invoke(tmpStream);
             if (task != null)
                 await task.ConfigureAwait(false);
+
+            tmpStream.Seek(0, SeekOrigin.Begin);
         }
         catch
         {
