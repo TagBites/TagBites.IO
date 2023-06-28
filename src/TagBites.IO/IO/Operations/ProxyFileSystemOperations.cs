@@ -12,7 +12,8 @@ public abstract class ProxyFileSystemOperations :
     IFileSystemAsyncHistoryOperations,
     IFileSystemWatchOperations,
     IFileSystemPermissionsOperations,
-    IFileSystemMetadataSupport
+    IFileSystemMetadataSupport,
+    IDisposable
 {
     private const string InnerLinkBagKey = "__innerLink";
 
@@ -105,6 +106,8 @@ public abstract class ProxyFileSystemOperations :
 
         return innerLink;
     }
+
+    void IDisposable.Dispose() => System.Dispose();
 }
 
 #pragma warning restore CS1591
