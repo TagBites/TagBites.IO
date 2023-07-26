@@ -382,7 +382,7 @@ internal sealed class VirtualFileSystemOperations :
             Directory = directory;
         }
     }
-    private sealed class RealLinkInfo : IFileLinkInfo
+    internal sealed class RealLinkInfo : IFileLinkInfo
     {
         public FileSystemStructureLink Link { get; }
 
