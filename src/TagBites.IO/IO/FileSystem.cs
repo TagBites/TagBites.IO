@@ -343,9 +343,6 @@ public sealed class FileSystem : IDisposable
         else if (path.EndsWith(":"))
             path += "/";
 
-        if (path.StartsWith("/"))
-            path = "/" + path;
-
         return Operations.CorrectPath(path);
     }
 
