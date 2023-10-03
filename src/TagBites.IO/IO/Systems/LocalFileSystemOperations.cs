@@ -235,7 +235,7 @@ internal class LocalFileSystemOperations :
         public DateTime? CreationTime => Info.Exists ? Info.CreationTime : null;
         public DateTime? LastWriteTime => Info.Exists ? Info.LastWriteTime : null;
         public bool IsHidden => (Info.Attributes & FileAttributes.Hidden) != 0;
-        public bool IsReadOnly => (Info.Attributes & FileAttributes.ReadOnly) != 0;
+        public bool IsReadOnly => false;
 
         public LocalDirectoryInfo(DirectoryInfo info)
         {
