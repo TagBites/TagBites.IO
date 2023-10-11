@@ -19,7 +19,7 @@ namespace TagBites.IO.Tests
             {
                 if (DefaultFileSystem == Local)
                 {
-                    TestDirectory = Path.Combine(Directory.GetCurrentDirectory(), "test_" + GetType().Name);
+                    TestDirectory = Path.Combine(Directory.GetCurrentDirectory(), "UnitTests", GetType().Name);
                     Directory.CreateDirectory(TestDirectory);
                 }
                 else
@@ -69,7 +69,7 @@ namespace TagBites.IO.Tests
             if (!directory.Exists)
                 directory.Create();
 
-            var fileName = GetName(index, memberName, lineNumber);
+            var fileName = GetName(index, memberName, lineNumber) + ".txt";
             var file = directory.GetFile(fileName);
             file.WriteAllText("test");
 
@@ -113,10 +113,11 @@ namespace TagBites.IO.Tests
         }
         private string GenerateName(int? index, string memberName, int lineNumber) =>
             string.Format(
-                index.HasValue ? "{0}_{1}_{2}" : "{0}_{1}",
+                index.HasValue ? "{0}_{1}_{2}_{3}" : "{0}_{1}_{3}",
                 memberName ?? "TestBase",
                 lineNumber,
-                index.GetValueOrDefault());
+                index.GetValueOrDefault(),
+                Guid.NewGuid().ToString("N").Substring(0, 8));
 
         #endregion
 
