@@ -305,8 +305,6 @@ internal sealed class VirtualFileSystemOperations :
         return real.FileSystem.HistoryOperations!.HasWriteAccess(real);
     }
 
-    public string CorrectPath(string path) => path;
-
     private static IFileSystemStructureLinkInfo ToLinkInfo(string directory, VirtualDirectoryEntry x)
     {
         return x.Value is FileSystemStructureLink sl

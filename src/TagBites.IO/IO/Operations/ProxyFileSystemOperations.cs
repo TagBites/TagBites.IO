@@ -80,8 +80,6 @@ public abstract class ProxyFileSystemOperations :
     public virtual bool HasReadAccess(FileVersionLink link) => System.HistoryOperations!.HasReadAccess(link);
     public virtual bool HasWriteAccess(FileVersionLink link) => System.HistoryOperations!.HasWriteAccess(link);
 
-    public string CorrectPath(string path) => path;
-
     protected FileLink ToInnerLink(FileLink link)
     {
         if (link.Bag[InnerLinkBagKey] is FileLink { FileSystem: { } s } innerLink && s == System)

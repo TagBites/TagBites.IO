@@ -2,7 +2,7 @@ namespace TagBites.Utils;
 
 internal static class PathHelper
 {
-    public static string Combine(string path1, string path2)
+    public static string Combine(string path1, string path2, char separator = '/')
     {
         if (string.IsNullOrEmpty(path2))
             return path1;
@@ -13,7 +13,7 @@ internal static class PathHelper
         var ch = path1[path1.Length - 1];
 
         if (ch != Path.DirectorySeparatorChar && ch != Path.AltDirectorySeparatorChar && ch != Path.VolumeSeparatorChar)
-            return path1 + "/" + path2;
+            return path1 + separator + path2;
 
         return path1 + path2;
     }

@@ -6,10 +6,5 @@ namespace TagBites.IO.Operations;
 [PublicAPI]
 public interface IFileSystemOperations
 {
-    /// <summary>
-    /// Gets a correct path for specified path.
-    /// </summary>
-    /// <param name="path">The path to correct.</param>
-    /// <returns>A <see cref="string"/> representing the correct path.</returns>
-    string CorrectPath(string path);
+
 }

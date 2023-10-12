@@ -96,6 +96,8 @@ public sealed class FileSystem : IDisposable
     /// <returns>A <see cref="FileSystem"/> object representing the local file system.</returns>
     public static FileSystem Local { get; } = new(new LocalFileSystemOperations());
 
+    private readonly char _directorySeparator;
+
     /// <summary>
     /// Occurs when a file/directory is creating.
     /// </summary>
@@ -140,6 +142,7 @@ public sealed class FileSystem : IDisposable
     internal IFileSystemAsyncHistoryOperations? HistoryOperationsAsync { get; }
     internal IFileSystemWatchOperations? WatchOperations { get; }
     internal IFileSystemPermissionsOperations? PermissionsOperations { get; }
+    internal IFileSystemCustomPathOperations? CustomPathOperation { get; }
 
     /// <summary>
     /// Gets whether file system supports permissions. 
@@ -197,6 +200,8 @@ public sealed class FileSystem : IDisposable
             PermissionsOperations = proxy.System.PermissionsOperations != null ? proxy : null;
 
             SupportsSyncOperations = proxy.System.SupportsSyncOperations;
+
+            CustomPathOperation = proxy.System.CustomPathOperation;
         }
         else
         {
@@ -216,7 +221,12 @@ public sealed class FileSystem : IDisposable
             PermissionsOperations = operations as IFileSystemPermissionsOperations;
 
             SupportsSyncOperations = operations is IFileSystemReadOperations;
+
+            CustomPathOperation = operations as IFileSystemCustomPathOperations;
         }
+
+        // Cache
+        _directorySeparator = CustomPathOperation?.DirectorySeparator ?? '/';
 
         // Metadata
         if (operations is IFileSystemMetadataSupport metadataOperations)
@@ -329,6 +339,9 @@ public sealed class FileSystem : IDisposable
     }
     internal string CorrectPathInternal(string path)
     {
+        if (CustomPathOperation != null)
+            return CustomPathOperation.CorrectPath(path);
+
         path = path.Replace("\\", "/");
         var newPath = path.Replace("//", "/");
 
@@ -343,8 +356,10 @@ public sealed class FileSystem : IDisposable
         else if (path.EndsWith(":"))
             path += "/";
 
-        return Operations.CorrectPath(path);
+        return path;
     }
+    internal string CombinePathInternal(string path1, string path2) => CorrectPathInternal(PathHelper.Combine(path1, path2, _directorySeparator));
+    internal string GetPathPrefix(string path) => path.Length > 0 && path[path.Length - 1] != _directorySeparator ? path + _directorySeparator : path;
 
     internal IFileSystemStructureLinkInfo GetFileInfoInternal(string fullName)
     {
@@ -1094,7 +1109,7 @@ public sealed class FileSystem : IDisposable
         if (item is not TResult link)
             return null; // throw new Exception($"Invalid type, expected {typeof(TR).Name}.");
 
-        var prefix = !directoryLink.FullName.EndsWith("/") ? directoryLink.FullName + "/" : directoryLink.FullName;
+        var prefix = GetPathPrefix(directoryLink.FullName);
         if (!link.FullName.StartsWith(prefix))
             throw new Exception($"Link '{link.FullName}' is not child of '{directoryLink.FullName}'.");
 

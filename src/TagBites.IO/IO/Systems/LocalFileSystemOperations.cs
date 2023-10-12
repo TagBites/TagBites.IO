@@ -1,3 +1,4 @@
+using System.Text;
 using TagBites.IO.Operations;
 
 namespace TagBites.IO.Systems;
@@ -7,8 +8,12 @@ internal class LocalFileSystemOperations :
     IFileSystemAsyncWriteOperations,
     IFileSystemDirectReadWriteOperations,
     IFileSystemAsyncDirectReadWriteOperations,
-    IFileSystemWatchOperations
+    IFileSystemWatchOperations,
+    IFileSystemCustomPathOperations
 {
+    public char DirectorySeparator => Path.DirectorySeparatorChar;
+
+
     public IFileSystemStructureLinkInfo? GetLinkInfo(string fullName)
     {
         var file = new FileInfo(fullName);
@@ -181,7 +186,29 @@ internal class LocalFileSystemOperations :
     private static FileInfo? ToLocalInfo(FileLink link) => (link.Info as LocalFileInfo)?.Info;
     private static DirectoryInfo ToLocalInfo(DirectoryLink link) => ((LocalDirectoryInfo)link.Info).Info;
 
-    public string CorrectPath(string path) => path;
+    public string CorrectPath(string path)
+    {
+        var correctedPath = new StringBuilder(path.Length);
+
+        for (var i = 0; i < path.Length; i++)
+        {
+            if (path[i] is '/' or '\\')
+            {
+                // Skip consecutive slashes/backslashes.
+                if (i <= 1 || correctedPath[correctedPath.Length - 1] != '\\')
+                    correctedPath.Append('\\');
+            }
+            else
+                correctedPath.Append(path[i]);
+        }
+
+        if (correctedPath.Length >= 2 && correctedPath[correctedPath.Length - 1] == '\\' && correctedPath[correctedPath.Length - 2] != ':')
+            correctedPath.Remove(correctedPath.Length - 1, 1);
+        else if (correctedPath.Length >= 2 && correctedPath[correctedPath.Length - 1] == ':')
+            correctedPath.Append('\\');
+
+        return correctedPath.ToString();
+    }
 
     private class LocalFileInfo : IFileLinkInfo
     {

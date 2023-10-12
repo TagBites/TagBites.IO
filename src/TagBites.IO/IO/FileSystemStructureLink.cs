@@ -224,7 +224,7 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     /// <returns><see langword="true" /> if the current the current instance is parent of the<paramref name="link"/>; otherwise, <see langword="false" />.</returns>
     public bool IsParentOf(FileSystemStructureLink link)
     {
-        var prefix = !FullName.EndsWith("/") ? FullName + "/" : FullName;
+        var prefix = FileSystem.GetPathPrefix(FullName);
         return link.FullName.StartsWith(prefix);
     }
     /// <summary>
@@ -234,7 +234,7 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     /// <returns>A <see cref="string"/> containing the a relative name of directory associated with specified link.</returns>
     public string? GetRelativeNameTo(DirectoryLink parent)
     {
-        var prefix = !parent.FullName.EndsWith("/") ? parent.FullName + "/" : parent.FullName;
+        var prefix = FileSystem.GetPathPrefix(parent.FullName);
         return FullName.StartsWith(prefix)
             ? FullName.Remove(0, prefix.Length)
             : null;

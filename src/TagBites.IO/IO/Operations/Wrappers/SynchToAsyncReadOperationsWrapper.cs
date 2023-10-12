@@ -15,6 +15,4 @@ internal class SynchToAsyncReadOperationsWrapper : IFileSystemAsyncReadOperation
         return Task.CompletedTask;
     }
     public Task<IList<IFileSystemStructureLinkInfo>> GetLinksAsync(DirectoryLink directory, FileSystem.ListingOptions options) => Task.FromResult(Proxy.GetLinks(directory, options));
-
-    public string CorrectPath(string path) => Proxy.CorrectPath(path);
 }

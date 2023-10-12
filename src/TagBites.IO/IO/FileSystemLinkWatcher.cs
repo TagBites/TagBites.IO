@@ -160,7 +160,7 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
             if (Link.Type != FileSystemLinkType.Directory)
                 return null;
 
-            var prefix = !Link.FullName.EndsWith("/") ? Link.FullName + "/" : Link.FullName;
+            var prefix = Link.FileSystem.GetPathPrefix(Link.FullName);
             if (!correctPath.StartsWith(prefix))
                 return null;
 
