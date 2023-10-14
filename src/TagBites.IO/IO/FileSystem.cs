@@ -1,3 +1,4 @@
+using System.Text;
 using TagBites.IO.Licensing;
 using TagBites.IO.Operations;
 using TagBites.IO.Streams;
@@ -337,26 +338,32 @@ public sealed class FileSystem : IDisposable
             ? new DirectoryLink(this, CorrectPathInternal(p))
             : null;
     }
+
     internal string CorrectPathInternal(string path)
     {
         if (CustomPathOperation != null)
             return CustomPathOperation.CorrectPath(path);
 
-        path = path.Replace("\\", "/");
-        var newPath = path.Replace("//", "/");
+        var correctedPath = new StringBuilder(path.Length);
 
-        while (newPath.Length != path.Length)
+        for (var i = 0; i < path.Length; i++)
         {
-            path = newPath;
-            newPath = path.Replace("//", "/");
+            if (path[i] is '/' or '\\')
+            {
+                // Skip consecutive slashes/backslashes.
+                if (i == 0 || correctedPath[correctedPath.Length - 1] != '/')
+                    correctedPath.Append('/');
+            }
+            else
+                correctedPath.Append(path[i]);
         }
 
-        if (path.Length > 1 && !path.EndsWith(":/") && path.EndsWith("/"))
-            path = path.Substring(0, path.Length - 1);
-        else if (path.EndsWith(":"))
-            path += "/";
+        if (correctedPath.Length >= 2 && correctedPath[correctedPath.Length - 1] == '/' && correctedPath[correctedPath.Length - 2] != ':')
+            correctedPath.Remove(correctedPath.Length - 1, 1);
+        else if (correctedPath.Length >= 2 && correctedPath[correctedPath.Length - 1] == ':')
+            correctedPath.Append('/');
 
-        return path;
+        return correctedPath.ToString();
     }
     internal string CombinePathInternal(string path1, string path2) => CorrectPathInternal(PathHelper.Combine(path1, path2, _directorySeparator));
     internal string GetPathPrefix(string path) => path.Length > 0 && path[path.Length - 1] != _directorySeparator ? path + _directorySeparator : path;
