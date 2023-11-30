@@ -1,8 +1,38 @@
+using System.Text;
+
 namespace TagBites.Utils;
 
 internal static class PathHelper
 {
-    public static string Combine(string path1, string path2, char separator = '/')
+    internal const char DefaultSeparator = '/';
+    internal const string DefaultSeparatorString = "/";
+
+
+    public static string DefaultCorrect(string path, char separator)
+    {
+        var correctedPath = new StringBuilder(path.Length);
+
+        for (var i = 0; i < path.Length; i++)
+        {
+            if (path[i] is '/' or '\\')
+            {
+                // Skip consecutive slashes/backslashes.
+                if (i == 0 || correctedPath[correctedPath.Length - 1] != separator)
+                    correctedPath.Append(separator);
+            }
+            else
+                correctedPath.Append(path[i]);
+        }
+
+        if (correctedPath.Length >= 2 && correctedPath[correctedPath.Length - 1] == separator && correctedPath[correctedPath.Length - 2] != ':')
+            correctedPath.Remove(correctedPath.Length - 1, 1);
+        else if (correctedPath.Length >= 2 && correctedPath[correctedPath.Length - 1] == ':')
+            correctedPath.Append(separator);
+
+        return correctedPath.ToString();
+    }
+
+    public static string Combine(string path1, string path2, char separator = DefaultSeparator)
     {
         if (string.IsNullOrEmpty(path2))
             return path1;

@@ -26,7 +26,7 @@ internal sealed class VirtualFileSystemOperations :
     public IFileSystemStructureLinkInfo? GetLinkInfo(string fullName) => GetLinkInfoAsync(fullName).GetAwaiter().GetResult();
     public async Task<IFileSystemStructureLinkInfo?> GetLinkInfoAsync(string fullName)
     {
-        if (fullName == "/")
+        if (fullName == PathHelper.DefaultSeparatorString)
             return Root.Root!.Info;
 
         var current = Root;
@@ -357,7 +357,7 @@ internal sealed class VirtualFileSystemOperations :
         var operations = new VirtualFileSystemOperations(directory);
         var fs = new FileSystem(operations);
 
-        return new DirectoryLink(fs, new VirtualDirectoryInfo("/", directory));
+        return new DirectoryLink(fs, new VirtualDirectoryInfo(PathHelper.DefaultSeparatorString, directory));
     }
 
     private sealed class VirtualDirectoryInfo : IFileSystemStructureLinkInfo
@@ -465,7 +465,7 @@ internal sealed class VirtualFileSystemOperations :
                 return false;
 
             _start = _end + 1;
-            _end = _fullName.IndexOf('/', _start);
+            _end = _fullName.IndexOf(PathHelper.DefaultSeparator, _start);
             if (_end < 0)
                 _end = _fullName.Length;
 

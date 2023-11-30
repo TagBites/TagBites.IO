@@ -186,29 +186,7 @@ internal class LocalFileSystemOperations :
     private static FileInfo? ToLocalInfo(FileLink link) => (link.Info as LocalFileInfo)?.Info;
     private static DirectoryInfo ToLocalInfo(DirectoryLink link) => ((LocalDirectoryInfo)link.Info).Info;
 
-    public string CorrectPath(string path)
-    {
-        var correctedPath = new StringBuilder(path.Length);
-
-        for (var i = 0; i < path.Length; i++)
-        {
-            if (path[i] is '/' or '\\')
-            {
-                // Skip consecutive slashes/backslashes.
-                if (i <= 1 || correctedPath[correctedPath.Length - 1] != '\\')
-                    correctedPath.Append('\\');
-            }
-            else
-                correctedPath.Append(path[i]);
-        }
-
-        if (correctedPath.Length >= 2 && correctedPath[correctedPath.Length - 1] == '\\' && correctedPath[correctedPath.Length - 2] != ':')
-            correctedPath.Remove(correctedPath.Length - 1, 1);
-        else if (correctedPath.Length >= 2 && correctedPath[correctedPath.Length - 1] == ':')
-            correctedPath.Append('\\');
-
-        return correctedPath.ToString();
-    }
+    public string CorrectPath(string path) => PathHelper.DefaultCorrect(path, DirectorySeparator);
 
     private class LocalFileInfo : IFileLinkInfo
     {

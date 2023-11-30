@@ -97,7 +97,8 @@ public sealed class FileSystem : IDisposable
     /// <returns>A <see cref="FileSystem"/> object representing the local file system.</returns>
     public static FileSystem Local { get; } = new(new LocalFileSystemOperations());
 
-    private readonly char _directorySeparator;
+    internal readonly char DirectorySeparator;
+    internal readonly string DirectorySeparatorString;
 
     /// <summary>
     /// Occurs when a file/directory is creating.
@@ -227,7 +228,8 @@ public sealed class FileSystem : IDisposable
         }
 
         // Cache
-        _directorySeparator = CustomPathOperation?.DirectorySeparator ?? '/';
+        DirectorySeparator = CustomPathOperation?.DirectorySeparator ?? PathHelper.DefaultSeparator;
+        DirectorySeparatorString = DirectorySeparator.ToString();
 
         // Metadata
         if (operations is IFileSystemMetadataSupport metadataOperations)
@@ -344,29 +346,10 @@ public sealed class FileSystem : IDisposable
         if (CustomPathOperation != null)
             return CustomPathOperation.CorrectPath(path);
 
-        var correctedPath = new StringBuilder(path.Length);
-
-        for (var i = 0; i < path.Length; i++)
-        {
-            if (path[i] is '/' or '\\')
-            {
-                // Skip consecutive slashes/backslashes.
-                if (i == 0 || correctedPath[correctedPath.Length - 1] != '/')
-                    correctedPath.Append('/');
-            }
-            else
-                correctedPath.Append(path[i]);
-        }
-
-        if (correctedPath.Length >= 2 && correctedPath[correctedPath.Length - 1] == '/' && correctedPath[correctedPath.Length - 2] != ':')
-            correctedPath.Remove(correctedPath.Length - 1, 1);
-        else if (correctedPath.Length >= 2 && correctedPath[correctedPath.Length - 1] == ':')
-            correctedPath.Append('/');
-
-        return correctedPath.ToString();
+        return PathHelper.DefaultCorrect(path, DirectorySeparator);
     }
-    internal string CombinePathInternal(string path1, string path2) => CorrectPathInternal(PathHelper.Combine(path1, path2, _directorySeparator));
-    internal string GetPathPrefix(string path) => path.Length > 0 && path[path.Length - 1] != _directorySeparator ? path + _directorySeparator : path;
+    internal string CombinePathInternal(string path1, string path2) => CorrectPathInternal(PathHelper.Combine(path1, path2, DirectorySeparator));
+    internal string GetPathPrefix(string path) => path.Length > 0 && path[path.Length - 1] != DirectorySeparator ? path + DirectorySeparator : path;
 
     internal IFileSystemStructureLinkInfo GetFileInfoInternal(string fullName)
     {

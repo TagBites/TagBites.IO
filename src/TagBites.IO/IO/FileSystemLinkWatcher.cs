@@ -177,7 +177,7 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
 
         if (link == null)
         {
-            var isDirectory = correctPath.EndsWith("/") || string.IsNullOrEmpty(PathHelper.GetExtension(correctPath));
+            var isDirectory = correctPath.EndsWith(FileSystem.DirectorySeparatorString) || string.IsNullOrEmpty(PathHelper.GetExtension(correctPath));
             link = isDirectory
                 ? FileSystem.GetDirectory(correctPath)
                 : FileSystem.GetFile(correctPath);
