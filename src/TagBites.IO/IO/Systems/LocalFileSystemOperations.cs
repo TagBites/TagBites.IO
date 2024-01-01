@@ -73,7 +73,7 @@ internal class LocalFileSystemOperations :
     {
         return access switch
         {
-            FileAccess.Read => File.Open(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read),
+            FileAccess.Read => File.Open(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite),
             FileAccess.Write when overwrite => File.Create(file.FullName),
             FileAccess.Write => File.Open(file.FullName, FileMode.CreateNew, FileAccess.Write, FileShare.Read),
             FileAccess.ReadWrite => File.Open(file.FullName, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read),
@@ -214,7 +214,7 @@ internal class LocalFileSystemOperations :
 
                 if (_hash.IsEmpty)
                 {
-                    using var stream = File.OpenRead(FullName);
+                    using var stream = File.Open(FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
                     _hash = new FileHash(FileHashAlgorithm.Md5, HashHelper.Md5(stream));
                 }
 
