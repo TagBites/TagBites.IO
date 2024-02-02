@@ -8,7 +8,7 @@ internal static class PathHelper
     internal const string DefaultSeparatorString = "/";
 
 
-    public static string DefaultCorrect(string path, char separator)
+    public static string CorrectSeparators(string path, char separator, bool acceptNetworkPath = false)
     {
         var correctedPath = new StringBuilder(path.Length);
 
@@ -17,7 +17,7 @@ internal static class PathHelper
             if (path[i] is '/' or '\\')
             {
                 // Skip consecutive slashes/backslashes.
-                if (i == 0 || correctedPath[correctedPath.Length - 1] != separator)
+                if (i <= (acceptNetworkPath ? 1 : 0) || correctedPath[correctedPath.Length - 1] != separator)
                     correctedPath.Append(separator);
             }
             else

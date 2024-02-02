@@ -346,7 +346,7 @@ public sealed class FileSystem : IDisposable
         if (CustomPathOperation != null)
             return CustomPathOperation.CorrectPath(path);
 
-        return PathHelper.DefaultCorrect(path, DirectorySeparator);
+        return PathHelper.CorrectSeparators(path, DirectorySeparator);
     }
     internal string CombinePathInternal(string path1, string path2) => CorrectPathInternal(PathHelper.Combine(path1, path2, DirectorySeparator));
     internal string GetPathPrefix(string path) => path.Length > 0 && path[path.Length - 1] != DirectorySeparator ? path + DirectorySeparator : path;

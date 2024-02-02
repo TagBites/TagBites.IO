@@ -186,7 +186,7 @@ internal class LocalFileSystemOperations :
     private static FileInfo? ToLocalInfo(FileLink link) => (link.Info as LocalFileInfo)?.Info;
     private static DirectoryInfo ToLocalInfo(DirectoryLink link) => ((LocalDirectoryInfo)link.Info).Info;
 
-    public string CorrectPath(string path) => PathHelper.DefaultCorrect(path, DirectorySeparator);
+    public string CorrectPath(string path) => PathHelper.CorrectSeparators(path, DirectorySeparator, true);
 
     private class LocalFileInfo : IFileLinkInfo
     {
