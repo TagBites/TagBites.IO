@@ -225,7 +225,7 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     public bool IsParentOf(FileSystemStructureLink link)
     {
         var prefix = FileSystem.GetPathPrefix(FullName);
-        return link.FullName.StartsWith(prefix);
+        return PathHelper.IsParentDirectory(prefix, link.FullName, link.FileSystem.DirectorySeparator);
     }
     /// <summary>
     /// Retrieves a relative name of directory associated with specified link.
@@ -235,7 +235,7 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     public string? GetRelativeNameTo(DirectoryLink parent)
     {
         var prefix = FileSystem.GetPathPrefix(parent.FullName);
-        return FullName.StartsWith(prefix)
+        return PathHelper.IsParentDirectory(prefix, parent.FullName, parent.FileSystem.DirectorySeparator)
             ? FullName.Remove(0, prefix.Length)
             : null;
     }

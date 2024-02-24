@@ -8,6 +8,23 @@ internal static class PathHelper
     internal const string DefaultSeparatorString = "/";
 
 
+    public static bool IsParentDirectory(string directory, string fullName, char separator)
+    {
+        var end = directory.Length;
+        if (directory[end - 1] == separator)
+            --end;
+
+        if (fullName.Length < end)
+            return false;
+
+        for (var i = 0; i < end; i++)
+            if (directory[i] != fullName[i])
+                return false;
+
+        return fullName.Length == end
+            || fullName[end] == separator;
+    }
+
     public static string CorrectSeparators(string path, char separator, bool acceptNetworkPath = false)
     {
         var correctedPath = new StringBuilder(path.Length);

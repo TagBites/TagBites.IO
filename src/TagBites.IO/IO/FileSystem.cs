@@ -91,6 +91,8 @@ public delegate bool? FileLinkContentEqualityComparer(IFileResourceLink item1, I
 [PublicAPI]
 public sealed class FileSystem : IDisposable
 {
+    private readonly FileSystemInfo _info;
+
     /// <summary>
     /// Gets the local file system.
     /// </summary>
@@ -177,13 +179,19 @@ public sealed class FileSystem : IDisposable
     public bool SupportsWriteOperations => WriteOperations != null || WriteOperationsAsync != null;
 
     internal bool IsBrowserEnvironment { get; }
+    internal bool IsDirectoryAsPrefix { get; }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="FileSystem"/> class for a specified file system operations.
     /// </summary>
     /// <param name="operations">The operations for file system.</param>
     public FileSystem(IFileSystemOperations operations)
+        : this(operations, default)
+    { }
+    public FileSystem(IFileSystemOperations operations, FileSystemFlags flags)
     {
+        IsDirectoryAsPrefix = flags == FileSystemFlags.IsDirectoryAsPrefix;
+
         if (operations is ProxyFileSystemOperations proxy)
         {
             ReadOperations = proxy;
@@ -413,7 +421,7 @@ public sealed class FileSystem : IDisposable
 
         CheckWriteSupport();
 
-        var parent = fileLink.Parent;
+        var parent = !IsDirectoryAsPrefix ? fileLink.Parent : null;
         var exists = fileLink.Exists;
 
         if (exists)
@@ -472,8 +480,8 @@ public sealed class FileSystem : IDisposable
 
         await fileLink.LoadInfoAsync().ConfigureAwait(false);
 
+        var parent = !IsDirectoryAsPrefix ? fileLink.Parent : null;
         var exists = fileLink.Exists;
-        var parent = fileLink.Parent;
 
         if (parent != null)
             await parent.LoadInfoAsync().ConfigureAwait(false);
@@ -567,7 +575,7 @@ public sealed class FileSystem : IDisposable
         // Checks
         var read = access != FileAccess.Write;
         var write = access != FileAccess.Read;
-        var parent = fileLink.Parent;
+        var parent = !IsDirectoryAsPrefix ? fileLink.Parent : null;
         var exists = fileLink.Exists;
 
         if (exists)
@@ -664,7 +672,7 @@ public sealed class FileSystem : IDisposable
         // Checks
         var read = access != FileAccess.Write;
         var write = access != FileAccess.Read;
-        var parent = fileLink.Parent;
+        var parent = !IsDirectoryAsPrefix ? fileLink.Parent : null;
         var exists = fileLink.Exists;
 
         if (exists)
@@ -729,7 +737,8 @@ public sealed class FileSystem : IDisposable
             return;
 
         CheckWriteSupport();
-        fileLink.Parent?.DemandWriteAccess();
+        if (!IsDirectoryAsPrefix)
+            fileLink.Parent?.DemandWriteAccess();
 
         var e = new FileSystemLinkChangeEventArgs(fileLink, FileSystemLinkEventType.Delete);
         Deleting?.Invoke(this, e);
@@ -756,7 +765,7 @@ public sealed class FileSystem : IDisposable
 
         CheckWriteSupport();
 
-        if (fileLink.Parent is { } parent)
+        if (!IsDirectoryAsPrefix && fileLink.Parent is { } parent)
         {
             await parent.LoadInfoAsync().ConfigureAwait(false);
             parent.DemandWriteAccess();
@@ -817,11 +826,14 @@ public sealed class FileSystem : IDisposable
 
         CheckWriteSupport();
 
-        var parent = directoryLink.Parent;
-        if (parent?.Exists == false)
-            parent.Create();
+        if (!IsDirectoryAsPrefix)
+        {
+            var parent = directoryLink.Parent;
+            if (parent?.Exists == false)
+                parent.Create();
 
-        parent?.DemandWriteAccess();
+            parent?.DemandWriteAccess();
+        }
 
         var e = new FileSystemLinkChangeEventArgs(directoryLink, FileSystemLinkEventType.Create);
         Creating?.Invoke(this, e);
@@ -851,14 +863,17 @@ public sealed class FileSystem : IDisposable
 
         CheckWriteSupport();
 
-        var parent = directoryLink.Parent;
-        if (parent != null)
-            await parent.LoadInfoAsync().ConfigureAwait(false);
+        if (!IsDirectoryAsPrefix)
+        {
+            var parent = directoryLink.Parent;
+            if (parent != null)
+                await parent.LoadInfoAsync().ConfigureAwait(false);
 
-        if (parent?.Exists == false)
-            await parent.CreateAsync().ConfigureAwait(false);
+            if (parent?.Exists == false)
+                await parent.CreateAsync().ConfigureAwait(false);
 
-        parent?.DemandWriteAccess();
+            parent?.DemandWriteAccess();
+        }
 
         var e = new FileSystemLinkChangeEventArgs(directoryLink, FileSystemLinkEventType.Create);
         Creating?.Invoke(this, e);
@@ -882,7 +897,9 @@ public sealed class FileSystem : IDisposable
             return;
 
         CheckWriteSupport();
-        directoryLink.Parent?.DemandWriteAccess();
+
+        if (!IsDirectoryAsPrefix)
+            directoryLink.Parent?.DemandWriteAccess();
 
         var e = new FileSystemLinkChangeEventArgs(directoryLink, FileSystemLinkEventType.Delete);
         Deleting?.Invoke(this, e);
@@ -908,7 +925,7 @@ public sealed class FileSystem : IDisposable
 
         CheckWriteSupport();
 
-        if (directoryLink.Parent is { } parent)
+        if (!IsDirectoryAsPrefix && directoryLink.Parent is { } parent)
         {
             await parent.LoadInfoAsync().ConfigureAwait(false);
             parent.DemandWriteAccess();
@@ -1100,7 +1117,7 @@ public sealed class FileSystem : IDisposable
             return null; // throw new Exception($"Invalid type, expected {typeof(TR).Name}.");
 
         var prefix = GetPathPrefix(directoryLink.FullName);
-        if (!link.FullName.StartsWith(prefix))
+        if (!PathHelper.IsParentDirectory(prefix, link.FullName, DirectorySeparator))
             throw new Exception($"Link '{link.FullName}' is not child of '{directoryLink.FullName}'.");
 
         if (link.ParentFullName == directoryLink.FullName)
