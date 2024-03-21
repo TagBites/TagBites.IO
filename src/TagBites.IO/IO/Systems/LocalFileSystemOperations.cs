@@ -1,4 +1,3 @@
-using System.Text;
 using TagBites.IO.Operations;
 
 namespace TagBites.IO.Systems;
@@ -11,6 +10,9 @@ internal class LocalFileSystemOperations :
     IFileSystemWatchOperations,
     IFileSystemCustomPathOperations
 {
+    public string Kind => "local";
+    public string Name => "local";
+
     public char DirectorySeparator => Path.DirectorySeparatorChar;
 
 

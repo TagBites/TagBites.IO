@@ -19,6 +19,9 @@ public abstract class ProxyFileSystemOperations :
 
     protected internal FileSystem System { get; }
 
+    public string Kind => System.ReadOperations.Kind;
+    public string Name => System.ReadOperations.Name;
+
     public bool SupportsIsHiddenMetadata => System.SupportsIsHiddenMetadata;
     public bool SupportsIsReadOnlyMetadata => System.SupportsIsReadOnlyMetadata;
     public bool SupportsLastWriteTimeMetadata => System.SupportsLastWriteTimeMetadata;

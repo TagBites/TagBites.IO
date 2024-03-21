@@ -2,6 +2,9 @@ namespace TagBites.IO.Operations;
 
 internal class SynchToAsyncReadOperationsWrapper : IFileSystemAsyncReadOperations
 {
+    public string Kind => Proxy.Kind;
+    public string Name => Proxy.Name;
+
     protected IFileSystemReadOperations Proxy { get; }
 
     public SynchToAsyncReadOperationsWrapper(IFileSystemReadOperations operations) => Proxy = operations;
