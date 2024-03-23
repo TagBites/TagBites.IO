@@ -182,6 +182,15 @@ public sealed class FileSystem : IDisposable
     internal bool IsDirectoryAsPrefix { get; }
 
     /// <summary>
+    /// Gets a kind of the filesystem.
+    /// </summary>
+    public string Kind => Operations.Kind;
+    /// <summary>
+    /// Gets a name of the filesystem.
+    /// </summary>
+    public string? Name => Operations.Name;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="FileSystem"/> class for a specified file system operations.
     /// </summary>
     /// <param name="operations">The operations for file system.</param>
