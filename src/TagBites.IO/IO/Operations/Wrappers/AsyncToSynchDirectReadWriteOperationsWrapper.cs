@@ -11,5 +11,5 @@ internal class AsyncToSynchDirectReadWriteOperationsWrapper : IFileSystemDirectR
 
 
     public FileAccess GetSupportedDirectAccess(FileLink file) => Proxy.GetSupportedDirectAccess(file);
-    public Stream OpenFileStream(FileLink file, FileAccess access, bool overwrite) => Proxy.OpenFileStreamAsync(file, access, overwrite).GetAwaiter().GetResult();
+    public Stream OpenFileStream(FileLink file, FileAccess access, bool overwrite) => GlobalFileSystemConfig.Run(() => Proxy.OpenFileStreamAsync(file, access, overwrite)).GetAwaiter().GetResult();
 }

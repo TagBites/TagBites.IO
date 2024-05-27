@@ -1,3 +1,5 @@
+using System.Threading.Tasks;
+
 namespace TagBites.IO.Operations;
 
 internal class AsyncToSynchReadOperationsWrapper : IFileSystemReadOperations
@@ -10,7 +12,7 @@ internal class AsyncToSynchReadOperationsWrapper : IFileSystemReadOperations
     public AsyncToSynchReadOperationsWrapper(IFileSystemAsyncReadOperations operations) => Proxy = operations;
 
 
-    public IFileSystemStructureLinkInfo? GetLinkInfo(string fullName) => Proxy.GetLinkInfoAsync(fullName).GetAwaiter().GetResult();
-    public void ReadFile(FileLink file, Stream stream) => Proxy.ReadFileAsync(file, stream).GetAwaiter().GetResult();
-    public IList<IFileSystemStructureLinkInfo> GetLinks(DirectoryLink directory, FileSystem.ListingOptions options) => Proxy.GetLinksAsync(directory, options).GetAwaiter().GetResult();
+    public IFileSystemStructureLinkInfo? GetLinkInfo(string fullName) => GlobalFileSystemConfig.Run(() => Proxy.GetLinkInfoAsync(fullName)).GetAwaiter().GetResult();
+    public void ReadFile(FileLink file, Stream stream) => GlobalFileSystemConfig.Run(() => Proxy.ReadFileAsync(file, stream)).GetAwaiter().GetResult();
+    public IList<IFileSystemStructureLinkInfo> GetLinks(DirectoryLink directory, FileSystem.ListingOptions options) => GlobalFileSystemConfig.Run(() => Proxy.GetLinksAsync(directory, options)).GetAwaiter().GetResult();
 }
