@@ -10,8 +10,8 @@ internal class LocalFileSystemOperations :
     IFileSystemWatchOperations,
     IFileSystemCustomPathOperations
 {
-    public string Kind => "local";
-    public string Name => "local";
+    public string Kind => KnowFileSystemKind.Local;
+    public string Name => Kind;
 
     public char DirectorySeparator => Path.DirectorySeparatorChar;
 

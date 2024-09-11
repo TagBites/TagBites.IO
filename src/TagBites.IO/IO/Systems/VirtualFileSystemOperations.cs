@@ -16,7 +16,7 @@ internal sealed class VirtualFileSystemOperations :
 {
     private VirtualDirectory Root { get; }
 
-    public string Kind => "virtual";
+    public string Kind => KnowFileSystemKind.Virtual;
     public string? Name => null;
 
     public bool SupportsIsHiddenMetadata => true;
