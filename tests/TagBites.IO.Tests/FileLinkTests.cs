@@ -199,6 +199,18 @@ namespace TagBites.IO.Tests
         }
 
         [Fact]
+        public void Write_NotExistsLocalDisc_ThrowException()
+        {
+            if (DefaultFileSystem != Local)
+                return;
+
+            var file = Local.GetFile("Z://test.txt");
+            using var ms = new MemoryStream(Array.Empty<byte>());
+
+            Assert.Throws<DirectoryNotFoundException>(() => file.Write(ms));
+        }
+
+        [Fact]
         public void Write_EmptyContent_CorrectResult()
         {
             var file = GetFile();
