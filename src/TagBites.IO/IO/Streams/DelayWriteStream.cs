@@ -1,3 +1,5 @@
+using Path = System.IO.Path;
+
 namespace TagBites.IO.Streams;
 
 internal class DelayWriteStream : ProxyStream

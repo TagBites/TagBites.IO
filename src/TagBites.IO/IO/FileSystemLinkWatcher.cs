@@ -1,3 +1,5 @@
+using Path = TagBites.Utils.Path;
+
 namespace TagBites.IO;
 
 /// <summary>
@@ -166,7 +168,7 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
 
             if (!Recursive)
             {
-                if (!string.IsNullOrEmpty(PathHelper.GetDirectoryName(correctPath.Remove(0, prefix.Length))))
+                if (!string.IsNullOrEmpty(FileSystem.GetDirectoryName(correctPath.Remove(0, prefix.Length))))
                     return null;
             }
         }
@@ -177,7 +179,7 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
 
         if (link == null)
         {
-            var isDirectory = correctPath.EndsWith(FileSystem.DirectorySeparatorString) || string.IsNullOrEmpty(PathHelper.GetExtension(correctPath));
+            var isDirectory = correctPath.EndsWith(FileSystem.DirectorySeparatorString) || string.IsNullOrEmpty(Path.GetExtension(correctPath));
             link = isDirectory
                 ? FileSystem.GetDirectory(correctPath)
                 : FileSystem.GetFile(correctPath);

@@ -1,8 +1,8 @@
-using System.Text;
 using TagBites.IO.Licensing;
 using TagBites.IO.Operations;
 using TagBites.IO.Streams;
 using TagBites.IO.Systems;
+using Path = TagBites.Utils.Path;
 
 namespace TagBites.IO;
 
@@ -245,7 +245,7 @@ public sealed class FileSystem : IDisposable
         }
 
         // Cache
-        DirectorySeparator = CustomPathOperation?.DirectorySeparator ?? PathHelper.DefaultSeparator;
+        DirectorySeparator = CustomPathOperation?.DirectorySeparator ?? Path.DefaultSeparator;
         DirectorySeparatorString = DirectorySeparator.ToString();
 
         // Metadata
@@ -275,7 +275,7 @@ public sealed class FileSystem : IDisposable
     /// <param name="fullName">Full name including directory.</param>
     public FileSystemStructureLink? GetExisting(string fullName)
     {
-        PathHelper.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
+        Path.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
 
         var info = ReadOperations.GetLinkInfo(CorrectPathInternal(fullName));
         return GetExistingCore(info);
@@ -286,7 +286,7 @@ public sealed class FileSystem : IDisposable
     /// <param name="fullName">Full name including directory.</param>
     public async Task<FileSystemStructureLink?> GetExistingAsync(string fullName)
     {
-        PathHelper.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
+        Path.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
 
         fullName = CorrectPathInternal(fullName);
         var info = await ReadOperationsAsync.GetLinkInfoAsync(fullName).ConfigureAwait(false);
@@ -313,7 +313,7 @@ public sealed class FileSystem : IDisposable
     /// <param name="fullName">Full name including directory.</param>
     public FileLink GetFile(string fullName)
     {
-        PathHelper.ArgumentIsValidFullFileName(fullName, nameof(fullName));
+        Path.ArgumentIsValidFullFileName(fullName, nameof(fullName));
 
         return new FileLink(this, CorrectPathInternal(fullName));
     }
@@ -323,7 +323,7 @@ public sealed class FileSystem : IDisposable
     /// <param name="fullName">Full name including directory.</param>
     public async Task<FileLink> GetFileAsync(string fullName)
     {
-        PathHelper.ArgumentIsValidFullFileName(fullName, nameof(fullName));
+        Path.ArgumentIsValidFullFileName(fullName, nameof(fullName));
 
         var info = await GetFileInfoAsyncInternal(CorrectPathInternal(fullName)).ConfigureAwait(false);
         return new FileLink(this, (IFileLinkInfo)info);
@@ -335,7 +335,7 @@ public sealed class FileSystem : IDisposable
     /// <param name="fullName">Full name including parent directories.</param>
     public DirectoryLink GetDirectory(string fullName)
     {
-        PathHelper.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
+        Path.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
         return new DirectoryLink(this, CorrectPathInternal(fullName));
     }
     /// <summary>
@@ -344,7 +344,7 @@ public sealed class FileSystem : IDisposable
     /// <param name="fullName">Full name including parent directories.</param>
     public async Task<DirectoryLink> GetDirectoryAsync(string fullName)
     {
-        PathHelper.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
+        Path.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
 
         var info = await GetDirectoryInfoAsyncInternal(CorrectPathInternal(fullName)).ConfigureAwait(false);
         return new DirectoryLink(this, info);
@@ -352,9 +352,9 @@ public sealed class FileSystem : IDisposable
 
     internal DirectoryLink? GetParentDirectoryLinkInternal(string fullName)
     {
-        var p = PathHelper.GetDirectoryName(fullName);
+        var p = GetDirectoryName(fullName);
         return p.HasContent()
-            ? new DirectoryLink(this, CorrectPathInternal(p))
+            ? new DirectoryLink(this, p)
             : null;
     }
 
@@ -363,9 +363,37 @@ public sealed class FileSystem : IDisposable
         if (CustomPathOperation != null)
             return CustomPathOperation.CorrectPath(path);
 
-        return PathHelper.CorrectSeparators(path, DirectorySeparator);
+        return Path.CorrectSeparators(path, DirectorySeparator);
     }
-    internal string CombinePathInternal(string path1, string path2) => CorrectPathInternal(PathHelper.Combine(path1, path2, DirectorySeparator));
+    internal string? GetDirectoryName(string path)
+    {
+        var index = Path.GetLastDirectorySeparator(path);
+        if (index == -1)
+            return null;
+
+        if (Operations is LocalFileSystemOperations { IsWindows: true })
+        {
+            var newPath = index == 0 && path.Length > 1
+                ? path[0].ToString()
+                : path.Substring(0, index + (index == 2 && path[index - 1] == System.IO.Path.VolumeSeparatorChar ? 1 : 0));
+
+            if (newPath.Length == 0 || newPath == path)
+                return null;
+
+            if (newPath.StartsWith("\\\\") && newPath.IndexOf('\\', 2) is var s && (s < 0 || s == newPath.Length - 1))
+                return null;
+
+            return newPath;
+        }
+        else
+        {
+            var newPath = index == 0 && path.Length > 1
+                ? path[0].ToString()
+                : path.Substring(0, index);
+            return newPath;
+        }
+    }
+    internal string CombinePathInternal(string path1, string path2) => CorrectPathInternal(Path.Combine(path1, path2, DirectorySeparator));
     internal string GetPathPrefix(string path) => path.Length > 0 && path[path.Length - 1] != DirectorySeparator ? path + DirectorySeparator : path;
 
     internal IFileSystemStructureLinkInfo GetFileInfoInternal(string fullName)
@@ -997,7 +1025,7 @@ public sealed class FileSystem : IDisposable
                     // Search Pattern
                     if (options is { SearchPatternHandled: false, HasSearchPattern: true })
                     {
-                        if (!WildcardHelper.EqualsWildcard(PathHelper.GetFileName(item.FullName)!, options.SearchPattern!, true))
+                        if (!WildcardHelper.EqualsWildcard(Path.GetFileName(item.FullName)!, options.SearchPattern!, true))
                             continue;
                     }
 
@@ -1054,7 +1082,7 @@ public sealed class FileSystem : IDisposable
                     // Search Pattern
                     if (options is { SearchPatternHandled: false, HasSearchPattern: true })
                     {
-                        if (!WildcardHelper.EqualsWildcard(PathHelper.GetFileName(item.FullName)!, options.SearchPattern!, true))
+                        if (!WildcardHelper.EqualsWildcard(Path.GetFileName(item.FullName)!, options.SearchPattern!, true))
                             continue;
                     }
 
@@ -1126,7 +1154,7 @@ public sealed class FileSystem : IDisposable
             return null; // throw new Exception($"Invalid type, expected {typeof(TR).Name}.");
 
         var prefix = GetPathPrefix(directoryLink.FullName);
-        if (!PathHelper.IsParentDirectory(prefix, link.FullName, DirectorySeparator))
+        if (!Path.IsParentDirectory(prefix, link.FullName, DirectorySeparator))
             throw new Exception($"Link '{link.FullName}' is not child of '{directoryLink.FullName}'.");
 
         if (link.ParentFullName == directoryLink.FullName)

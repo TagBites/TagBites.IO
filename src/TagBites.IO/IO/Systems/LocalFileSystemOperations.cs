@@ -1,4 +1,6 @@
+using System.Runtime.InteropServices;
 using TagBites.IO.Operations;
+using Path = TagBites.Utils.Path;
 
 namespace TagBites.IO.Systems;
 
@@ -10,10 +12,12 @@ internal class LocalFileSystemOperations :
     IFileSystemWatchOperations,
     IFileSystemCustomPathOperations
 {
+    public bool IsWindows { get; internal set; } = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
+
     public string Kind => KnowFileSystemKind.Local;
     public string Name => Kind;
 
-    public char DirectorySeparator => Path.DirectorySeparatorChar;
+    public char DirectorySeparator => System.IO.Path.DirectorySeparatorChar;
 
 
     public IFileSystemStructureLinkInfo? GetLinkInfo(string fullName)
@@ -188,7 +192,7 @@ internal class LocalFileSystemOperations :
     private static FileInfo? ToLocalInfo(FileLink link) => (link.Info as LocalFileInfo)?.Info;
     private static DirectoryInfo ToLocalInfo(DirectoryLink link) => ((LocalDirectoryInfo)link.Info).Info;
 
-    public string CorrectPath(string path) => PathHelper.CorrectSeparators(path, DirectorySeparator, true);
+    public string CorrectPath(string path) => Path.CorrectSeparators(path, DirectorySeparator, true);
 
     private class LocalFileInfo : IFileLinkInfo
     {

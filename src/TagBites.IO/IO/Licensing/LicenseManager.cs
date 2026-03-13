@@ -1,4 +1,5 @@
 using System.Reflection;
+using Path = System.IO.Path;
 
 namespace TagBites.IO.Licensing;
 

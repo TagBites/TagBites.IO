@@ -2,7 +2,7 @@ using System.Text;
 
 namespace TagBites.Utils;
 
-internal static class PathHelper
+internal static class Path
 {
     internal const char DefaultSeparator = '/';
     internal const string DefaultSeparatorString = "/";
@@ -59,20 +59,10 @@ internal static class PathHelper
 
         var ch = path1[path1.Length - 1];
 
-        if (ch != Path.DirectorySeparatorChar && ch != Path.AltDirectorySeparatorChar && ch != Path.VolumeSeparatorChar)
+        if (ch != System.IO.Path.DirectorySeparatorChar && ch != System.IO.Path.AltDirectorySeparatorChar && ch != System.IO.Path.VolumeSeparatorChar)
             return path1 + separator + path2;
 
         return path1 + path2;
-    }
-    public static string? GetDirectoryName(string path)
-    {
-        var index = GetLastDirectorySeparator(path);
-        if (index == -1)
-            return null;
-
-        return index == 0 && path.Length > 1
-            ? path[0].ToString()
-            : path.Substring(0, index);
     }
     public static string GetFileName(string path)
     {
@@ -97,7 +87,7 @@ internal static class PathHelper
             ? null
             : path.Substring(index);
     }
-    private static int GetLastDirectorySeparator(string path)
+    public static int GetLastDirectorySeparator(string path)
     {
         var length = path.Length;
         var index = length;
@@ -105,7 +95,7 @@ internal static class PathHelper
         while (--index >= 0)
         {
             var ch = path[index];
-            if (ch == Path.DirectorySeparatorChar || ch == Path.AltDirectorySeparatorChar || ch == Path.VolumeSeparatorChar)
+            if (ch == System.IO.Path.DirectorySeparatorChar || ch == System.IO.Path.AltDirectorySeparatorChar || ch == System.IO.Path.VolumeSeparatorChar)
                 return index;
         }
 
@@ -133,7 +123,7 @@ internal static class PathHelper
         if (string.IsNullOrWhiteSpace(directoryName))
             return false;
 
-        var invalidCharacters = Path.GetInvalidPathChars();
+        var invalidCharacters = System.IO.Path.GetInvalidPathChars();
 
         // ReSharper disable once ForCanBeConvertedToForeach
         // ReSharper disable once LoopCanBeConvertedToQuery
@@ -148,7 +138,7 @@ internal static class PathHelper
         if (string.IsNullOrWhiteSpace(fileName))
             return false;
 
-        var invalidCharacters = Path.GetInvalidFileNameChars();
+        var invalidCharacters = System.IO.Path.GetInvalidFileNameChars();
 
         // ReSharper disable once ForCanBeConvertedToForeach
         // ReSharper disable once LoopCanBeConvertedToQuery
