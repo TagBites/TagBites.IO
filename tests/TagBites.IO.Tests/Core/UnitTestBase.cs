@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
 using Xunit;
+using Path = System.IO.Path;
 
 namespace TagBites.IO.Tests
 {
