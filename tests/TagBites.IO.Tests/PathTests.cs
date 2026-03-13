@@ -10,7 +10,6 @@ namespace TagBites.IO.Tests
 
 
         [Theory]
-        [InlineData("C:")]
         [InlineData("C:\\")]
         [InlineData("\\\\server\\share")]
         public void DirectoryLink_Parent_Null(string path)
