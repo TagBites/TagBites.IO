@@ -138,7 +138,24 @@ internal class DelayWriteStream : ProxyStream
         }
         catch
         {
-            File.Delete(tmp);
+            try
+            {
+                tmpStream.Dispose();
+            }
+            catch
+            {
+                // ignored
+            }
+
+            try
+            {
+                File.Delete(tmp);
+            }
+            catch
+            {
+                // ignored
+            }
+
             throw;
         }
 
