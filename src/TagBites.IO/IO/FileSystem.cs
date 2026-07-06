@@ -270,6 +270,14 @@ public sealed class FileSystem : IDisposable
 
 
     /// <summary>
+    /// Creates a new, empty in-memory file system. Content only lives for as long as the returned
+    /// <see cref="FileSystem"/> instance is kept - nothing is written to disk or any external storage.
+    /// </summary>
+    /// <param name="name">An optional friendly name for the file system, exposed as <see cref="Name"/>.</param>
+    /// <returns>A <see cref="FileSystem"/> object backed entirely by memory.</returns>
+    public static FileSystem CreateMemory(string? name = null) => new(new MemoryFileSystemOperations(name));
+
+    /// <summary>
     /// Returns link to existing file/directory.
     /// </summary>
     /// <param name="fullName">Full name including directory.</param>

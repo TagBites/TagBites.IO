@@ -7,4 +7,5 @@ public class KnowFileSystemKind
     public const string Ftp = "ftp";
     public const string Http = "http";
     public const string Zip = "zip";
+    public const string Memory = "memory";
 }
