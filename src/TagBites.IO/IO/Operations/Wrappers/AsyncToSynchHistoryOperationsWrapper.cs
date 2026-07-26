@@ -10,11 +10,11 @@ internal class AsyncToSynchHistoryOperationsWrapper : IFileSystemHistoryOperatio
     }
 
 
-    public IFileVersionLinkInfo? GetFileVersionInfo(FileLink file, DateTime modifyTime) => Proxy.GetFileVersionInfoAsync(file, modifyTime).GetAwaiter().GetResult();
+    public IFileVersionLinkInfo? GetFileVersionInfo(FileLink file, DateTime modifyTime) => GlobalFileSystemConfig.Run(() => Proxy.GetFileVersionInfoAsync(file, modifyTime)).GetAwaiter().GetResult();
     public bool HasReadAccess(FileVersionLink link) => Proxy.HasReadAccess(link);
     public bool HasWriteAccess(FileVersionLink link) => Proxy.HasWriteAccess(link);
 
-    public Stream ReadFileVersion(FileVersionLink file) => Proxy.ReadFileVersionAsync(file).GetAwaiter().GetResult();
-    public void DeleteFileVersion(FileVersionLink file) => Proxy.DeleteFileVersionAsync(file).GetAwaiter().GetResult();
-    public IList<IFileVersionLinkInfo> GetFileVersions(FileLink file) => Proxy.GetFileVersionsAsync(file).GetAwaiter().GetResult();
+    public Stream ReadFileVersion(FileVersionLink file) => GlobalFileSystemConfig.Run(() => Proxy.ReadFileVersionAsync(file)).GetAwaiter().GetResult();
+    public void DeleteFileVersion(FileVersionLink file) => GlobalFileSystemConfig.Run(() => Proxy.DeleteFileVersionAsync(file)).GetAwaiter().GetResult();
+    public IList<IFileVersionLinkInfo> GetFileVersions(FileLink file) => GlobalFileSystemConfig.Run(() => Proxy.GetFileVersionsAsync(file)).GetAwaiter().GetResult();
 }
