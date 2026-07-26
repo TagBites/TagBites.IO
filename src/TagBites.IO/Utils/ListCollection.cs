@@ -2,14 +2,14 @@ namespace TagBites.Utils;
 
 internal class ListCollection<T> : IList<T>, IList
 {
-    private readonly IList<T> m_list;
+    private readonly IList<T> _list;
 
-    public virtual bool IsReadOnly => m_list.IsReadOnly;
-    public int Count => m_list.Count;
+    public virtual bool IsReadOnly => _list.IsReadOnly;
+    public int Count => _list.Count;
 
     public T this[int index]
     {
-        get => m_list[index];
+        get => _list[index];
         set
         {
             if (value == null)
@@ -19,7 +19,7 @@ internal class ListCollection<T> : IList<T>, IList
 
             ThrowIfReadOnly();
 
-            var old = m_list[index];
+            var old = _list[index];
             if (!EqualityComparer<T>.Default.Equals(old, value))
                 SetCore(index, old, value);
         }
@@ -27,25 +27,25 @@ internal class ListCollection<T> : IList<T>, IList
 
     public ListCollection()
     {
-        m_list = new List<T>();
+        _list = new List<T>();
     }
     public ListCollection(IList<T> container)
     {
-        m_list = container ?? throw new ArgumentNullException(nameof(container));
+        _list = container ?? throw new ArgumentNullException(nameof(container));
     }
 
 
     public int IndexOf(T item)
     {
-        return m_list.IndexOf(item);
+        return _list.IndexOf(item);
     }
     public bool Contains(T item)
     {
-        return m_list.Contains(item);
+        return _list.Contains(item);
     }
     public void CopyTo(T[] array, int arrayIndex)
     {
-        m_list.CopyTo(array, arrayIndex);
+        _list.CopyTo(array, arrayIndex);
     }
 
     public void Move(int oldIndex, int newIndex)
@@ -56,7 +56,7 @@ internal class ListCollection<T> : IList<T>, IList
             throw new ArgumentOutOfRangeException(nameof(newIndex));
         ThrowIfReadOnly();
 
-        MoveCore(oldIndex, newIndex, m_list[oldIndex]);
+        MoveCore(oldIndex, newIndex, _list[oldIndex]);
     }
     public void Add(T item)
     {
@@ -103,20 +103,20 @@ internal class ListCollection<T> : IList<T>, IList
             throw new ArgumentOutOfRangeException(nameof(index));
         ThrowIfReadOnly();
 
-        RemoveCore(index, m_list[index]);
+        RemoveCore(index, _list[index]);
     }
     public void Clear()
     {
         ThrowIfReadOnly();
 
-        if (m_list.Count > 0)
+        if (_list.Count > 0)
             ClearCore();
     }
 
     protected virtual void MoveCore(int oldIndex, int newIndex, T item)
     {
-        m_list.RemoveAt(oldIndex);
-        m_list.Insert(newIndex, item);
+        _list.RemoveAt(oldIndex);
+        _list.Insert(newIndex, item);
 
         OnCollectionChanged();
     }
@@ -130,7 +130,7 @@ internal class ListCollection<T> : IList<T>, IList
 
             var index = Count;
             OnItemInserting(index, item);
-            m_list.Insert(index, item);
+            _list.Insert(index, item);
             OnItemInserted(index, item);
         }
 
@@ -140,7 +140,7 @@ internal class ListCollection<T> : IList<T>, IList
     {
         OnItemInserting(index, item);
 
-        m_list.Insert(index, item);
+        _list.Insert(index, item);
 
         OnItemInserted(index, item);
         OnCollectionChanged();
@@ -149,7 +149,7 @@ internal class ListCollection<T> : IList<T>, IList
     {
         OnItemRemoving(index, item);
 
-        m_list.RemoveAt(index);
+        _list.RemoveAt(index);
 
         OnItemRemoved(index, item);
         OnCollectionChanged();
@@ -159,7 +159,7 @@ internal class ListCollection<T> : IList<T>, IList
         OnItemRemoving(index, old);
         OnItemInserting(index, value);
 
-        m_list[index] = value;
+        _list[index] = value;
 
         OnItemRemoved(index, old);
         OnItemInserted(index, value);
@@ -172,10 +172,10 @@ internal class ListCollection<T> : IList<T>, IList
             do
             {
                 var index = Count - 1;
-                var item = m_list[index];
+                var item = _list[index];
 
                 OnItemRemoving(index, item);
-                m_list.RemoveAt(index);
+                _list.RemoveAt(index);
                 OnItemRemoved(index, item);
             }
             while (Count > 0);
@@ -190,7 +190,7 @@ internal class ListCollection<T> : IList<T>, IList
     protected virtual void OnItemRemoved(int index, T item) { }
     protected virtual void OnCollectionChanged() { }
 
-    public IEnumerator<T> GetEnumerator() => m_list.GetEnumerator();
+    public IEnumerator<T> GetEnumerator() => _list.GetEnumerator();
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     private void ThrowIfReadOnly()
@@ -202,7 +202,7 @@ internal class ListCollection<T> : IList<T>, IList
     #region IList
 
     bool ICollection.IsSynchronized => false;
-    object ICollection.SyncRoot => ((ICollection)m_list).SyncRoot;
+    object ICollection.SyncRoot => ((ICollection)_list).SyncRoot;
     bool IList.IsFixedSize => IsReadOnly;
 
     object IList.this[int index]
@@ -260,7 +260,7 @@ internal class ListCollection<T> : IList<T>, IList
 
     void ICollection.CopyTo(Array array, int arrayIndex)
     {
-        ((IList)m_list).CopyTo(array, arrayIndex);
+        ((IList)_list).CopyTo(array, arrayIndex);
     }
 
     #endregion
