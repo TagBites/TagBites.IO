@@ -1644,21 +1644,20 @@ public sealed class FileSystem : IDisposable
                     if (source.FileSystem != destination.FileSystem)
                         destination.FileSystem.Moving?.Invoke(source.FileSystem, e);
 
-                    var any = false;
-                    foreach (var child in sd.GetLinks())
-                    {
-                        any = true;
+                    var children = sd.GetLinks();
+                    if (children.Count > 0)
+                        toMove.Push(Tuple.Create((FileSystemStructureLink)sd, (FileSystemStructureLink)dd, true));
+                    else
+                        moved = true;
 
+                    // Pushed after the finalize tuple so the LIFO stack moves all children before finalizing the parent directory.
+                    foreach (var child in children)
+                    {
                         var childLink = child is FileLink
                             ? (FileSystemStructureLink)dd.GetFile(child.Name)
                             : dd.GetDirectory(child.Name);
                         toMove.Push(Tuple.Create(child, childLink, false));
                     }
-
-                    if (any)
-                        toMove.Push(Tuple.Create((FileSystemStructureLink)sd, (FileSystemStructureLink)dd, true));
-                    else
-                        moved = true;
                 }
 
                 if (moved)
@@ -1805,21 +1804,20 @@ public sealed class FileSystem : IDisposable
                     if (source.FileSystem != destination.FileSystem)
                         destination.FileSystem.Moving?.Invoke(source.FileSystem, e);
 
-                    var any = false;
-                    foreach (var child in await sd.GetLinksAsync().ConfigureAwait(false))
-                    {
-                        any = true;
+                    var children = await sd.GetLinksAsync().ConfigureAwait(false);
+                    if (children.Count > 0)
+                        toMove.Push(Tuple.Create((FileSystemStructureLink)sd, (FileSystemStructureLink)dd, true));
+                    else
+                        moved = true;
 
+                    // Pushed after the finalize tuple so the LIFO stack moves all children before finalizing the parent directory.
+                    foreach (var child in children)
+                    {
                         var childLink = child is FileLink
                             ? (FileSystemStructureLink)await dd.GetFileAsync(child.Name).ConfigureAwait(false)
                             : await dd.GetDirectoryAsync(child.Name).ConfigureAwait(false);
                         toMove.Push(Tuple.Create(child, childLink, false));
                     }
-
-                    if (any)
-                        toMove.Push(Tuple.Create((FileSystemStructureLink)sd, (FileSystemStructureLink)dd, true));
-                    else
-                        moved = true;
                 }
 
                 if (moved)
