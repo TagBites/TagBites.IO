@@ -1,4 +1,3 @@
-using TagBites.IO.Licensing;
 using TagBites.IO.Operations;
 using TagBites.IO.Streams;
 using TagBites.IO.Systems;
@@ -492,19 +491,6 @@ public sealed class FileSystem : IDisposable
         var e = new FileSystemLinkChangeEventArgs(fileLink, exists ? FileSystemLinkEventType.Change : FileSystemLinkEventType.Create);
         (exists ? Changing : Creating)?.Invoke(this, e);
         {
-            // Evaluation
-            //if (GetEvaluationFile(out var fileName, out var content))
-            //    try
-            //    {
-            //        var evaluationFile = fileLink.Parent?.GetFile(fileName);
-            //        if (evaluationFile?.Exists == false)
-            //            evaluationFile.WriteAllText(content);
-            //    }
-            //    catch
-            //    {
-            //        // Ignored
-            //    }
-
             // Write
             try
             {
@@ -554,19 +540,6 @@ public sealed class FileSystem : IDisposable
         var e = new FileSystemLinkChangeEventArgs(fileLink, exists ? FileSystemLinkEventType.Change : FileSystemLinkEventType.Create);
         (exists ? Changing : Creating)?.Invoke(this, e);
         {
-            // Evaluation
-            //if (GetEvaluationFile(out var fileName, out var content))
-            //    try
-            //    {
-            //        var evaluationFile = fileLink.Parent?.GetFile(fileName);
-            //        if (evaluationFile?.Exists == false)
-            //            evaluationFile.WriteAllText(content);
-            //    }
-            //    catch
-            //    {
-            //        // Ignored
-            //    }
-
             // Write
             try
             {
@@ -2185,46 +2158,6 @@ public sealed class FileSystem : IDisposable
 
         return name;
     }
-
-    #region Evaluation
-
-    //private static long s_startEvaluationTime;
-    //private long m_nextEvaluationTime;
-
-
-    // ReSharper disable once UnusedMember.Local
-    private void StartEvaluation()
-    {
-        if (!LicenseManager.HasLicense)
-        {
-            //var now = DateTime.UtcNow.Ticks;
-
-            //if (s_startEvaluationTime == 0)
-            //    s_startEvaluationTime = now + TimeSpan.TicksPerMinute * 5;
-
-            //m_nextEvaluationTime = Math.Max(s_startEvaluationTime, now) + TimeSpan.TicksPerSecond * 10;
-        }
-    }
-    //private bool GetEvaluationFile(out string fileName, out string content)
-    //{
-    //    if (m_nextEvaluationTime > 0)
-    //    {
-    //        var now = DateTime.UtcNow.Ticks;
-    //        if (m_nextEvaluationTime < now)
-    //        {
-    //            m_nextEvaluationTime = now + TimeSpan.TicksPerSecond * 10;
-    //            fileName = "TagBites.IO - README.txt";
-    //            content = "This is evaluation version. Please purchase a license. Link: https://www.tagbites.com/io/pricing";
-    //            return true;
-    //        }
-    //    }
-
-    //    fileName = null;
-    //    content = null;
-    //    return false;
-    //}
-
-    #endregion
 
     #region Command Classes
 
