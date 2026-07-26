@@ -149,4 +149,66 @@ public class FileSystemLinkWatcherTests : UnitTestBase
         Assert.Equal(file.FullName, args.Link.FullName);
         Assert.Equal(destinationFile.FullName, args.Destination.FullName);
     }
+
+    [Fact]
+    public void FileWatcher_MoveIntoWatchedFileSystem_RaisesCreatedWithDestination()
+    {
+        var source = FileSystem.CreateMemory();
+        var destination = FileSystem.CreateMemory();
+        var sourceFile = source.GetFile("/source.txt");
+        sourceFile.WriteAllText("content");
+        var destinationFile = destination.GetFile("/destination.txt");
+
+        using var watcher = destinationFile.CreateWatcher();
+
+        var created = new List<FileSystemLinkChangeEventArgs>();
+        watcher.Created += (_, e) => created.Add(e);
+
+        sourceFile.Move(destinationFile);
+
+        // A move across file systems reports a creation on the destination side, so every event has to describe the destination link, never the foreign source one.
+        Assert.NotEmpty(created);
+        Assert.All(created, x => Assert.Same(destination, x.Link.FileSystem));
+        Assert.All(created, x => Assert.Equal(destinationFile.FullName, x.Link.FullName));
+    }
+
+    [Fact]
+    public void FileWatcher_MoveOutOfWatchedFileSystem_RaisesDeletedWithSource()
+    {
+        var source = FileSystem.CreateMemory();
+        var destination = FileSystem.CreateMemory();
+        var sourceFile = source.GetFile("/source.txt");
+        sourceFile.WriteAllText("content");
+        var destinationFile = destination.GetFile("/destination.txt");
+
+        using var watcher = sourceFile.CreateWatcher();
+
+        var deleted = new List<FileSystemLinkChangeEventArgs>();
+        watcher.Deleted += (_, e) => deleted.Add(e);
+
+        sourceFile.Move(destinationFile);
+
+        Assert.NotEmpty(deleted);
+        Assert.All(deleted, x => Assert.Same(source, x.Link.FileSystem));
+        Assert.All(deleted, x => Assert.Equal(sourceFile.FullName, x.Link.FullName));
+    }
+
+    [Fact]
+    public void FileWatcher_MoveAcrossFileSystems_RaisesNoMovedEvent()
+    {
+        var source = FileSystem.CreateMemory();
+        var destination = FileSystem.CreateMemory();
+        var sourceFile = source.GetFile("/source.txt");
+        sourceFile.WriteAllText("content");
+        var destinationFile = destination.GetFile("/destination.txt");
+
+        using var watcher = destinationFile.CreateWatcher();
+
+        FileSystemLinkMoveEventArgs args = null;
+        watcher.Moved += (_, e) => args = e;
+
+        sourceFile.Move(destinationFile);
+
+        Assert.Null(args);
+    }
 }
