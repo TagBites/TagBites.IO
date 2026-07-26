@@ -1018,13 +1018,13 @@ public sealed class FileSystem : IDisposable
 
                 // ReSharper disable once NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract
                 var source = ReadOperations.GetLinks(directory, options) ?? Array.Empty<IFileSystemStructureLinkInfo>();
-                var links = GetLinksCore<T>(source, directory, options.Recursive);
+                var links = GetLinksCore(source, directory, options.Recursive);
 
                 foreach (var item in links)
                 {
-                    // Recursive
+                    // Recursive - evaluated on every link, not just ones matching T, so GetFiles still sees the directories it has to descend into.
                     if (item.Type == FileSystemLinkType.Directory && recursive && !options.RecursiveHandled)
-                        stack.Push((DirectoryLink)(FileSystemStructureLink)item);
+                        stack.Push((DirectoryLink)item);
 
                     // Link Type
                     if (!(options.SearchForFiles && item.Type == FileSystemLinkType.File || options.SearchForDirectories && item.Type == FileSystemLinkType.Directory))
@@ -1038,7 +1038,8 @@ public sealed class FileSystem : IDisposable
                     }
 
                     // Add
-                    items.Add(item);
+                    if (item is T typedItem)
+                        items.Add(typedItem);
                 }
             }
 
@@ -1075,13 +1076,13 @@ public sealed class FileSystem : IDisposable
                 options.SearchPatternHandled = false;
                 options.RecursiveHandled = false;
                 var source = await ReadOperationsAsync.GetLinksAsync(directory, options).ConfigureAwait(false);
-                var links = GetLinksCore<T>(source, directory, options.Recursive);
+                var links = GetLinksCore(source, directory, options.Recursive);
 
                 foreach (var item in links)
                 {
-                    // Recursive
+                    // Recursive - evaluated on every link, not just ones matching T, so GetFiles still sees the directories it has to descend into.
                     if (item.Type == FileSystemLinkType.Directory && recursive && !options.RecursiveHandled)
-                        stack.Push((DirectoryLink)(FileSystemStructureLink)item);
+                        stack.Push((DirectoryLink)item);
 
                     // Link Type
                     if (!(options.SearchForFiles && item.Type == FileSystemLinkType.File || options.SearchForDirectories && item.Type == FileSystemLinkType.Directory))
@@ -1095,7 +1096,8 @@ public sealed class FileSystem : IDisposable
                     }
 
                     // Add
-                    items.Add(item);
+                    if (item is T typedItem)
+                        items.Add(typedItem);
                 }
             }
 
@@ -1107,13 +1109,10 @@ public sealed class FileSystem : IDisposable
             throw;
         }
     }
-    internal List<TR> GetLinksCore<TR>(IList<IFileSystemStructureLinkInfo> sources, DirectoryLink directoryLink, bool recursive)
-        where TR : FileSystemStructureLink
+    internal List<FileSystemStructureLink> GetLinksCore(IList<IFileSystemStructureLinkInfo> sources, DirectoryLink directoryLink, bool recursive)
     {
         var items = sources
-            .Select(x => GetLinkCore<TR>(directoryLink, x, recursive))
-            .Where(x => x != null)
-            .Cast<TR>()
+            .Select(x => GetLinkCore(directoryLink, x, recursive))
             .ToList();
 
         if (!recursive)
@@ -1141,9 +1140,7 @@ public sealed class FileSystem : IDisposable
 
         return items;
     }
-    // ReSharper disable once ParameterOnlyUsedForPreconditionCheck.Local
-    private FileSystemStructureLink? GetLinkCore<TResult>(DirectoryLink directoryLink, IFileSystemStructureLinkInfo info, bool recursive)
-        where TResult : FileSystemStructureLink
+    private FileSystemStructureLink GetLinkCore(DirectoryLink directoryLink, IFileSystemStructureLinkInfo info, bool recursive)
     {
         FileSystemStructureLink item;
         var isDirectory = info.IsDirectory;
@@ -1158,19 +1155,16 @@ public sealed class FileSystem : IDisposable
         else
             item = new FileLink(this, fileInfo);
 
-        if (item is not TResult link)
-            return null; // throw new Exception($"Invalid type, expected {typeof(TR).Name}.");
-
         var prefix = GetPathPrefix(directoryLink.FullName);
-        if (!Path.IsParentDirectory(prefix, link.FullName, DirectorySeparator))
-            throw new Exception($"Link '{link.FullName}' is not child of '{directoryLink.FullName}'.");
+        if (!Path.IsParentDirectory(prefix, item.FullName, DirectorySeparator))
+            throw new Exception($"Link '{item.FullName}' is not child of '{directoryLink.FullName}'.");
 
-        if (link.ParentFullName == directoryLink.FullName)
-            link.Parent = directoryLink;
+        if (item.ParentFullName == directoryLink.FullName)
+            item.Parent = directoryLink;
         else if (!recursive)
-            throw new Exception($"Link '{link.FullName}' is not direct child of '{directoryLink.FullName}'.");
+            throw new Exception($"Link '{item.FullName}' is not direct child of '{directoryLink.FullName}'.");
 
-        return link;
+        return item;
     }
 
     internal IFileVersionLinkInfo GetFileVersionInfoInternal(FileVersionLink fileVersionLink)

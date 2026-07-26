@@ -158,7 +158,7 @@ internal sealed class VirtualFileSystemOperations :
         }
 
         var link = ToRealDirectory(directory);
-        var links = link.FileSystem.GetLinksCore<FileSystemStructureLink>(
+        var links = link.FileSystem.GetLinksCore(
             link.FileSystem.ReadOperations.GetLinks(link, options),
             link,
             options.Recursive);
@@ -180,7 +180,7 @@ internal sealed class VirtualFileSystemOperations :
         }
 
         var link = ToRealDirectory(directory);
-        var links = link.FileSystem.GetLinksCore<FileSystemStructureLink>(
+        var links = link.FileSystem.GetLinksCore(
             await link.FileSystem.ReadOperationsAsync.GetLinksAsync(link, options).ConfigureAwait(false),
             link,
             options.Recursive);
