@@ -1599,6 +1599,10 @@ public sealed class FileSystem : IDisposable
                             throw new IOException("File with the same name already exists.");
                         overwrite = true;
                         break;
+                    case FileSystemConflictResolveMode.MergeDirectories:
+                        if (dd.ExistsAsDifferentResource)
+                            throw new IOException("File with the same name already exists.");
+                        break;
                     case FileSystemConflictResolveMode.Error:
                         throw new IOException($"Directory already exists ({dd.FullName}).");
 
@@ -1750,6 +1754,10 @@ public sealed class FileSystem : IDisposable
                         if (dd.ExistsAsDifferentResource)
                             throw new IOException("File with the same name already exists.");
                         overwrite = true;
+                        break;
+                    case FileSystemConflictResolveMode.MergeDirectories:
+                        if (dd.ExistsAsDifferentResource)
+                            throw new IOException("File with the same name already exists.");
                         break;
                     case FileSystemConflictResolveMode.Error:
                         throw new IOException($"Directory already exists ({dd.FullName}).");
