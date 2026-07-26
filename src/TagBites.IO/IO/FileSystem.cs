@@ -2372,11 +2372,14 @@ public sealed class FileSystem : IDisposable
             else if (e.Link.FileSystem == FileSystem)
                 OnDeleted(e.Link);
             else if (e.Destination.FileSystem == FileSystem)
-                OnCreated(e.Link);
+                OnCreated(e.Destination);
         }
 
         protected override void Dispose(bool disposing)
         {
+            if (!disposing)
+                return;
+
             Link.FileSystem.Created -= FileSystem_Created;
             Link.FileSystem.Changed -= FileSystem_Changed;
             Link.FileSystem.Deleted -= FileSystem_Deleted;
