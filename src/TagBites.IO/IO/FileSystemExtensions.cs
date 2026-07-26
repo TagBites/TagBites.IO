@@ -759,7 +759,7 @@ public static class FileSystemExtensions
 
     internal static void SyncWith(this IFileSystemLink source, FileSystemStructureLink destination, FileSystemSynchronizeMode mode, FileLinkContentEqualityComparer? comparer = null, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
-        var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSynch : FileSystemLinkTransferMode.Synch;
+        var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSync : FileSystemLinkTransferMode.Sync;
         var options = new FileSystem.TransferOptions(mode2)
         {
             FileContentComparer = comparer!,
@@ -786,7 +786,7 @@ public static class FileSystemExtensions
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     public static void SyncWith(this DirectoryLink source, DirectoryLink destination, FileSystemSynchronizeMode mode, FileLinkContentEqualityComparer? comparer = null, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
-        var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSynch : FileSystemLinkTransferMode.Synch;
+        var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSync : FileSystemLinkTransferMode.Sync;
         var options = new FileSystem.TransferOptions(mode2)
         {
             FileContentComparer = comparer!,
@@ -806,7 +806,7 @@ public static class FileSystemExtensions
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     public static void SyncWith(this DirectoryLink source, DirectoryLink destination, FileSystemSynchronizeMode mode, IEnumerable<string>? ignoredPaths, FileLinkContentEqualityComparer? comparer = null, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
-        var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSynch : FileSystemLinkTransferMode.Synch;
+        var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSync : FileSystemLinkTransferMode.Sync;
         var options = new FileSystem.TransferOptions(mode2)
         {
             FileContentComparer = comparer!,
@@ -826,7 +826,7 @@ public static class FileSystemExtensions
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     public static void SyncWith(this IFileResourceLink source, FileLink destination, FileSystemSynchronizeMode mode, FileLinkContentEqualityComparer? comparer = null, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
-        var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSynch : FileSystemLinkTransferMode.Synch;
+        var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSync : FileSystemLinkTransferMode.Sync;
         var options = new FileSystem.TransferOptions(mode2)
         {
             FileContentComparer = comparer!,
@@ -845,7 +845,7 @@ public static class FileSystemExtensions
     /// <returns>The task object representing the asynchronous operation.</returns>
     public static Task SyncWithAsync(this DirectoryLink source, DirectoryLink destination, FileSystemSynchronizeMode mode, FileLinkContentEqualityComparer? comparer = null, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
-        var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSynch : FileSystemLinkTransferMode.Synch;
+        var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSync : FileSystemLinkTransferMode.Sync;
         var options = new FileSystem.TransferOptions(mode2)
         {
             FileContentComparer = comparer!,
@@ -865,7 +865,7 @@ public static class FileSystemExtensions
     /// <returns>The task object representing the asynchronous operation.</returns>
     public static Task SyncWithAsync(this DirectoryLink source, DirectoryLink destination, FileSystemSynchronizeMode mode, IEnumerable<string>? ignoredPaths, FileLinkContentEqualityComparer? comparer = null, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
-        var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSynch : FileSystemLinkTransferMode.Synch;
+        var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSync : FileSystemLinkTransferMode.Sync;
         var options = new FileSystem.TransferOptions(mode2)
         {
             FileContentComparer = comparer!,
@@ -885,7 +885,7 @@ public static class FileSystemExtensions
     /// <returns>The task object representing the asynchronous operation.</returns>
     public static Task SyncWithAsync(this IFileResourceLink source, FileLink destination, FileSystemSynchronizeMode mode, FileLinkContentEqualityComparer? comparer = null, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
-        var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSynch : FileSystemLinkTransferMode.Synch;
+        var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSync : FileSystemLinkTransferMode.Sync;
         var options = new FileSystem.TransferOptions(mode2)
         {
             FileContentComparer = comparer!,

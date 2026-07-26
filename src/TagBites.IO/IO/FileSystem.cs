@@ -9,8 +9,8 @@ internal enum FileSystemLinkTransferMode
 {
     Copy,
     Move,
-    Synch,
-    FullSynch
+    Sync,
+    FullSync
 }
 
 /// <summary>
@@ -1562,7 +1562,7 @@ public sealed class FileSystem : IDisposable
             var moved = item3;
             var overwrite = false;
 
-            if (mode != FileSystemLinkTransferMode.Synch && mode != FileSystemLinkTransferMode.FullSynch && dd.FullNameExists)
+            if (mode != FileSystemLinkTransferMode.Sync && mode != FileSystemLinkTransferMode.FullSync && dd.FullNameExists)
             {
                 var resolveMode = options.ConflictResolver(sd, dd);
                 switch (resolveMode)
@@ -1588,7 +1588,7 @@ public sealed class FileSystem : IDisposable
                         throw new ArgumentOutOfRangeException();
                 }
             }
-            else if (mode is FileSystemLinkTransferMode.Synch or FileSystemLinkTransferMode.FullSynch && dd.ExistsAsDifferentResource)
+            else if (mode is FileSystemLinkTransferMode.Sync or FileSystemLinkTransferMode.FullSync && dd.ExistsAsDifferentResource)
                 dd.FileSystem.GetFile(dd.FullName).Delete();
 
             if (overwrite)
@@ -1656,7 +1656,7 @@ public sealed class FileSystem : IDisposable
             {
                 dd.Create();
 
-                var existing = mode == FileSystemLinkTransferMode.FullSynch
+                var existing = mode == FileSystemLinkTransferMode.FullSync
                     ? new HashSet<string>()
                     : null;
 
@@ -1718,7 +1718,7 @@ public sealed class FileSystem : IDisposable
             var moved = item3;
             var overwrite = false;
 
-            if (mode != FileSystemLinkTransferMode.Synch && mode != FileSystemLinkTransferMode.FullSynch && dd.FullNameExists)
+            if (mode != FileSystemLinkTransferMode.Sync && mode != FileSystemLinkTransferMode.FullSync && dd.FullNameExists)
             {
                 var resolveMode = options.ConflictResolver(sd, dd);
                 switch (resolveMode)
@@ -1744,7 +1744,7 @@ public sealed class FileSystem : IDisposable
                         throw new ArgumentOutOfRangeException();
                 }
             }
-            else if (mode is FileSystemLinkTransferMode.Synch or FileSystemLinkTransferMode.FullSynch && dd.ExistsAsDifferentResource)
+            else if (mode is FileSystemLinkTransferMode.Sync or FileSystemLinkTransferMode.FullSync && dd.ExistsAsDifferentResource)
             {
                 var file = await dd.FileSystem.GetFileAsync(dd.FullName).ConfigureAwait(false);
                 await file.DeleteAsync().ConfigureAwait(false);
@@ -1820,7 +1820,7 @@ public sealed class FileSystem : IDisposable
             {
                 await dd.CreateAsync().ConfigureAwait(false);
 
-                var existing = mode == FileSystemLinkTransferMode.FullSynch
+                var existing = mode == FileSystemLinkTransferMode.FullSync
                     ? new HashSet<string>()
                     : null;
 
@@ -1852,14 +1852,14 @@ public sealed class FileSystem : IDisposable
     internal static void Transfer(IFileResourceLink source, FileLink destination, TransferOptions options)
     {
         var mode = options.Mode;
-        if (mode == FileSystemLinkTransferMode.FullSynch)
-            mode = FileSystemLinkTransferMode.Synch;
+        if (mode == FileSystemLinkTransferMode.FullSync)
+            mode = FileSystemLinkTransferMode.Sync;
 
         if (mode == FileSystemLinkTransferMode.Move)
             source.FileSystem.CheckWriteSupport();
         destination.FileSystem.CheckWriteSupport();
 
-        if (mode != FileSystemLinkTransferMode.Synch && destination.FullNameExists)
+        if (mode != FileSystemLinkTransferMode.Sync && destination.FullNameExists)
         {
             var resolveMode = options.ConflictResolver(source, destination);
             switch (resolveMode)
@@ -1878,7 +1878,7 @@ public sealed class FileSystem : IDisposable
                     throw new IOException($"File already exists ({destination.FullName}).");
             }
         }
-        else if (mode == FileSystemLinkTransferMode.Synch && destination.ExistsAsDifferentResource)
+        else if (mode == FileSystemLinkTransferMode.Sync && destination.ExistsAsDifferentResource)
         {
             var directory = destination.FileSystem.GetDirectory(destination.FullName);
             directory.Delete(true);
@@ -1946,7 +1946,7 @@ public sealed class FileSystem : IDisposable
                     destination.Write(dc);
                 });
 
-                if (mode == FileSystemLinkTransferMode.Synch /*|| mode == FileSystemLinkTransferMode.FullSynch*/)
+                if (mode == FileSystemLinkTransferMode.Sync /*|| mode == FileSystemLinkTransferMode.FullSync*/)
                     destination.UpdateMetadata(new FileSystemLinkMetadata { LastWriteTime = source.ModifyTime });
             }
         }
@@ -2003,14 +2003,14 @@ public sealed class FileSystem : IDisposable
         await destination.LoadInfoAsync().ConfigureAwait(false);
 
         var mode = options.Mode;
-        if (mode == FileSystemLinkTransferMode.FullSynch)
-            mode = FileSystemLinkTransferMode.Synch;
+        if (mode == FileSystemLinkTransferMode.FullSync)
+            mode = FileSystemLinkTransferMode.Sync;
 
         if (mode == FileSystemLinkTransferMode.Move)
             source.FileSystem.CheckWriteSupport();
         destination.FileSystem.CheckWriteSupport();
 
-        if (mode != FileSystemLinkTransferMode.Synch && destination.FullNameExists)
+        if (mode != FileSystemLinkTransferMode.Sync && destination.FullNameExists)
         {
             var resolveMode = options.ConflictResolver(source, destination);
             switch (resolveMode)
@@ -2029,7 +2029,7 @@ public sealed class FileSystem : IDisposable
                     throw new IOException($"File already exists ({destination.FullName}).");
             }
         }
-        else if (mode == FileSystemLinkTransferMode.Synch && destination.ExistsAsDifferentResource)
+        else if (mode == FileSystemLinkTransferMode.Sync && destination.ExistsAsDifferentResource)
         {
             var directory = await destination.FileSystem.GetDirectoryAsync(destination.FullName).ConfigureAwait(false);
             await directory.DeleteAsync(true).ConfigureAwait(false);
@@ -2102,7 +2102,7 @@ public sealed class FileSystem : IDisposable
                     await destination.WriteAsync(dc).ConfigureAwait(false);
                 }).ConfigureAwait(false);
 
-                if (mode == FileSystemLinkTransferMode.Synch /*|| mode == FileSystemLinkTransferMode.FullSynch*/)
+                if (mode == FileSystemLinkTransferMode.Sync /*|| mode == FileSystemLinkTransferMode.FullSync*/)
                     await destination.UpdateMetadataAsync(new FileSystemLinkMetadata { LastWriteTime = source.ModifyTime });
             }
         }
