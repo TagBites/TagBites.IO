@@ -38,7 +38,7 @@ internal sealed class NonNegativeValueAttribute : Attribute { }
 ///     <code>
 /// [BaseTypeRequired(typeof(IComponent)] // Specify requirement
 /// class ComponentAttribute : Attribute { }
-/// 
+///
 /// [Component] // ComponentAttribute requires implementing IComponent interface
 /// class MyComponent : IComponent { }
 /// </code>
@@ -64,13 +64,13 @@ internal sealed class BaseTypeRequiredAttribute : Attribute
 ///     <code>
 /// [UsedImplicitly]
 /// public class TypeConverter {}
-/// 
+///
 /// public class SummaryData
 /// {
 ///   [UsedImplicitly(ImplicitUseKindFlags.InstantiatedWithFixedConstructorSignature)]
 ///   public SummaryData() {}
 /// }
-/// 
+///
 /// [UsedImplicitly(ImplicitUseTargetFlags.WithInheritors | ImplicitUseTargetFlags.Default)]
 /// public interface IService {}
 /// </code>

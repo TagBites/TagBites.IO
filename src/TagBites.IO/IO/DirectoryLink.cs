@@ -94,7 +94,7 @@ public sealed class DirectoryLink : FileSystemStructureLink
     }
 
     /// <summary>
-    /// Creates all directories and subdirectories in the specified path unless they already exist. 
+    /// Creates all directories and subdirectories in the specified path unless they already exist.
     /// </summary>
     public void Create() => FileSystem.CreateDirectoryInternal(this);
     /// <summary>

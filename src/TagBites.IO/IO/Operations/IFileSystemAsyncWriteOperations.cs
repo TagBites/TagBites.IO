@@ -7,7 +7,7 @@ namespace TagBites.IO.Operations;
 public interface IFileSystemAsyncWriteOperations : IFileSystemAsyncReadOperations
 {
     /// <summary>
-    /// Asynchronously creates or overwrites a file in the specified handle. 
+    /// Asynchronously creates or overwrites a file in the specified handle.
     /// </summary>
     /// <param name="file">The handle for the file being written.</param>
     /// <param name="stream">The stream from which the contents is written to the file.</param>

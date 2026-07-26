@@ -45,7 +45,7 @@ public class FileSystemLinkSynchronizer : IDisposable
     public bool? Synchronized => Enabled ? _synchronized : null;
 
     /// <summary>
-    /// 
+    ///
     /// </summary>
     ~FileSystemLinkSynchronizer()
     {
@@ -83,7 +83,7 @@ public class FileSystemLinkSynchronizer : IDisposable
         }
     }
     /// <summary>
-    /// Removes pair file/directory and directory from synchronization list. 
+    /// Removes pair file/directory and directory from synchronization list.
     /// </summary>
     /// <param name="source">The link to source the file/directory.</param>
     /// <param name="destination">The link to the destination directory</param>

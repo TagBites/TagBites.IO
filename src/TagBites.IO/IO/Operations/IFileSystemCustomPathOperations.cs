@@ -7,7 +7,7 @@ namespace TagBites.IO.Operations;
 public interface IFileSystemCustomPathOperations
 {
     /// <summary>
-    /// 
+    ///
     /// </summary>
     char DirectorySeparator { get; }
 

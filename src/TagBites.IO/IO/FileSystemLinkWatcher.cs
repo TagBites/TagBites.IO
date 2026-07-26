@@ -27,7 +27,7 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
 
     /// <summary>
     /// Gets the link to a file/directory/file version.
-    /// <return>A <see cref="IFileSystemLink"/> object representing the link to the file/directory/file version.</return> 
+    /// <return>A <see cref="IFileSystemLink"/> object representing the link to the file/directory/file version.</return>
     /// </summary>
     public IFileSystemLink Link { get; }
     /// <summary>
@@ -52,7 +52,7 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
         Recursive = recursive;
     }
     /// <summary>
-    /// 
+    ///
     /// </summary>
     ~FileSystemLinkWatcher()
     {

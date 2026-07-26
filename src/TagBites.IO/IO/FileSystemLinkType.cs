@@ -1,7 +1,7 @@
 ﻿namespace TagBites.IO;
 
 /// <summary>
-/// Defines a type of file system link. 
+/// Defines a type of file system link.
 /// </summary>
 public enum FileSystemLinkType
 {
