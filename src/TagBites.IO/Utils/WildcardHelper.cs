@@ -1,4 +1,4 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 
 namespace TagBites.Utils;
 
@@ -6,17 +6,10 @@ internal static class WildcardHelper
 {
     public static bool EqualsWildcard(string text, string wildcardString, bool ignoreCase)
     {
-#if NETCOREAPP3_0
-            return System.IO.Enumeration.FileSystemName.MatchesWin32Expression(wildcardString, text, ignoreCase);
-#else
-        if (ignoreCase)
-        {
-            text = text.ToLower();
-            wildcardString = wildcardString.ToLower();
-        }
+        // "*" stands for any run of characters and "?" for exactly one, matching how file system search patterns are written everywhere else.
+        var expression = "^" + Regex.Escape(wildcardString).Replace("\\*", ".*").Replace("\\?", ".") + "$";
+        var options = ignoreCase ? RegexOptions.IgnoreCase | RegexOptions.CultureInvariant : RegexOptions.None;
 
-        var expression = "^" + Regex.Escape(wildcardString).Replace("\\*", ".*") + "$";
-        return Regex.IsMatch(text, expression);
-#endif
+        return Regex.IsMatch(text, expression, options);
     }
 }
