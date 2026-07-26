@@ -1623,7 +1623,9 @@ public sealed class FileSystem : IDisposable
                 try
                 {
                     sd.FileSystem.CheckWriteSupport();
-                    sd.FileSystem.WriteOperations!.MoveDirectory(sd, dd);
+                    var info = sd.FileSystem.WriteOperations!.MoveDirectory(sd, dd);
+                    sd.Update(new NotFoundFileSystemLinkInfo(sd.FullName));
+                    dd.Update(info);
                 }
                 catch
                 {
@@ -1782,7 +1784,9 @@ public sealed class FileSystem : IDisposable
                 try
                 {
                     sd.FileSystem.CheckWriteSupport();
-                    await sd.FileSystem.WriteOperationsAsync!.MoveDirectoryAsync(sd, dd).ConfigureAwait(false);
+                    var info = await sd.FileSystem.WriteOperationsAsync!.MoveDirectoryAsync(sd, dd).ConfigureAwait(false);
+                    sd.Update(new NotFoundFileSystemLinkInfo(sd.FullName));
+                    dd.Update(info);
                 }
                 catch
                 {
