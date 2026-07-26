@@ -7,7 +7,7 @@ internal class AsyncToSynchReadOperationsWrapper : IFileSystemReadOperations
     protected IFileSystemAsyncReadOperations Proxy { get; }
 
     public string Kind => Proxy.Kind;
-    public string Name => Proxy.Name;
+    public string? Name => Proxy.Name;
 
     public AsyncToSynchReadOperationsWrapper(IFileSystemAsyncReadOperations operations) => Proxy = operations;
 
