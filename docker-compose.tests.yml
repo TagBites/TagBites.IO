@@ -1,0 +1,86 @@
+version: "3.8"
+
+# Local servers used by the Ftp/Sftp/S3/AzureBlob/WebDav provider contract tests in
+# tests/TagBites.IO.Tests/Providers. Started automatically (docker compose up -d) the first time
+# the test assembly loads - see Core/DockerTestServicesBootstrap.cs - so this doesn't normally need
+# to be run manually; use `docker compose -f docker-compose.tests.yml down` to stop everything.
+services:
+  ftp:
+    image: delfer/alpine-ftp-server
+    environment:
+      # Explicit folder avoids a bug in this image's default "/ftp/$USER": adduser -h is run
+      # before the parent "/ftp" directory is created, so it fails on a fresh container. "/home"
+      # already exists in the base image.
+      USERS: "testuser|testpass|/home/testuser"
+      ADDRESS: localhost
+      MIN_PORT: 21100
+      MAX_PORT: 21199
+    # chroot_local_user is off in this image's vsftpd.conf, so FtpConnectionConfig's root-path-only
+    # address maps to the container's real "/", which defaults to root:root 755 - not writable by
+    # testuser. Same fix as the sftp service below: make "/" writable before vsftpd starts.
+    entrypoint: [ "/bin/sh", "-c", "chmod 777 / && exec /bin/start_vsftpd.sh" ]
+    ports:
+      - "2100:21"
+      - "21100-21199:21100-21199"
+
+  # linuxserver/openssh-server instead of atmoz/sftp: atmoz/sftp forces an OpenSSH ChrootDirectory,
+  # which requires the chroot root to be owned by root and non-writable by the user - but
+  # SftpConnectionConfig only accepts root-path addresses, so our FileSystem root needs to be
+  # writable directly. This image gives the user a normal, writable home with no forced chroot.
+  sftp:
+    image: lscr.io/linuxserver/openssh-server:latest
+    environment:
+      PUID: 1000
+      PGID: 1000
+      TZ: Etc/UTC
+      PASSWORD_ACCESS: "true"
+      USER_NAME: testuser
+      USER_PASSWORD: testpass
+    volumes:
+      - ./docker/sftp-init.d:/custom-cont-init.d:ro
+    ports:
+      - "2222:2222"
+
+  minio:
+    image: minio/minio
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+
+  # S3FileSystemOperations doesn't create the bucket itself - it must already exist.
+  minio-init:
+    image: minio/mc
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 minioadmin minioadmin; do sleep 1; done;
+      mc mb --ignore-existing local/test-bucket;
+      "
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite
+    # --skipApiVersionCheck: the azure-cli image used by azurite-init below is often newer than
+    # what this image's pinned Azurite version recognizes, which would otherwise reject requests.
+    command: azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck
+    ports:
+      - "10000:10000"
+
+  # AzureBlobFileSystemOperations doesn't create the container itself - it must already exist.
+  azurite-init:
+    image: mcr.microsoft.com/azure-cli
+    depends_on:
+      - azurite
+    entrypoint: >
+      /bin/sh -c "
+      until az storage container create --name test-container --connection-string 'DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;' 2>/dev/null; do sleep 2; done;
+      "
+
+  webdav:
+    image: rclone/rclone
+    command: serve webdav /data --addr :8080 --user testuser --pass testpass
+    ports:
+      - "8081:8080"
