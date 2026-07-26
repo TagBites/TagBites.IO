@@ -1,10 +1,10 @@
 namespace TagBites.IO.Operations;
 
-internal class SynchToAsyncWriteOperationsWrapper : SynchToAsyncReadOperationsWrapper, IFileSystemAsyncWriteOperations
+internal class SyncToAsyncWriteOperationsWrapper : SyncToAsyncReadOperationsWrapper, IFileSystemAsyncWriteOperations
 {
     private new IFileSystemWriteOperations Proxy => (IFileSystemWriteOperations)base.Proxy;
 
-    public SynchToAsyncWriteOperationsWrapper(IFileSystemWriteOperations operations)
+    public SyncToAsyncWriteOperationsWrapper(IFileSystemWriteOperations operations)
         : base(operations)
     { }
 

@@ -226,17 +226,17 @@ public sealed class FileSystem : IDisposable
         }
         else
         {
-            ReadOperations = operations as IFileSystemReadOperations ?? new AsyncToSynchReadOperationsWrapper((IFileSystemAsyncReadOperations)operations);
-            ReadOperationsAsync = operations as IFileSystemAsyncReadOperations ?? new SynchToAsyncReadOperationsWrapper((IFileSystemReadOperations)operations);
+            ReadOperations = operations as IFileSystemReadOperations ?? new AsyncToSyncReadOperationsWrapper((IFileSystemAsyncReadOperations)operations);
+            ReadOperationsAsync = operations as IFileSystemAsyncReadOperations ?? new SyncToAsyncReadOperationsWrapper((IFileSystemReadOperations)operations);
 
-            WriteOperations = operations as IFileSystemWriteOperations ?? (operations is IFileSystemAsyncWriteOperations aw ? new AsyncToSynchWriteOperationsWrapper(aw) : null);
-            WriteOperationsAsync = operations as IFileSystemAsyncWriteOperations ?? (operations is IFileSystemWriteOperations sw ? new SynchToAsyncWriteOperationsWrapper(sw) : null);
+            WriteOperations = operations as IFileSystemWriteOperations ?? (operations is IFileSystemAsyncWriteOperations aw ? new AsyncToSyncWriteOperationsWrapper(aw) : null);
+            WriteOperationsAsync = operations as IFileSystemAsyncWriteOperations ?? (operations is IFileSystemWriteOperations sw ? new SyncToAsyncWriteOperationsWrapper(sw) : null);
 
-            DirectReadWriteOperations = operations as IFileSystemDirectReadWriteOperations ?? (operations is IFileSystemAsyncDirectReadWriteOperations ad ? new AsyncToSynchDirectReadWriteOperationsWrapper(ad) : null);
-            DirectReadWriteOperationsAsync = operations as IFileSystemAsyncDirectReadWriteOperations ?? (operations is IFileSystemDirectReadWriteOperations sd ? new SynchToAsyncDirectReadWriteOperationsWrapper(sd) : null);
+            DirectReadWriteOperations = operations as IFileSystemDirectReadWriteOperations ?? (operations is IFileSystemAsyncDirectReadWriteOperations ad ? new AsyncToSyncDirectReadWriteOperationsWrapper(ad) : null);
+            DirectReadWriteOperationsAsync = operations as IFileSystemAsyncDirectReadWriteOperations ?? (operations is IFileSystemDirectReadWriteOperations sd ? new SyncToAsyncDirectReadWriteOperationsWrapper(sd) : null);
 
-            HistoryOperations = operations as IFileSystemHistoryOperations ?? (operations is IFileSystemAsyncHistoryOperations ah ? new AsyncToSynchHistoryOperationsWrapper(ah) : null);
-            HistoryOperationsAsync = operations as IFileSystemAsyncHistoryOperations ?? (operations is IFileSystemHistoryOperations sh ? new SynchToAsyncHistoryOperationsWrapper(sh) : null);
+            HistoryOperations = operations as IFileSystemHistoryOperations ?? (operations is IFileSystemAsyncHistoryOperations ah ? new AsyncToSyncHistoryOperationsWrapper(ah) : null);
+            HistoryOperationsAsync = operations as IFileSystemAsyncHistoryOperations ?? (operations is IFileSystemHistoryOperations sh ? new SyncToAsyncHistoryOperationsWrapper(sh) : null);
 
             WatchOperations = operations as IFileSystemWatchOperations;
             PermissionsOperations = operations as IFileSystemPermissionsOperations;

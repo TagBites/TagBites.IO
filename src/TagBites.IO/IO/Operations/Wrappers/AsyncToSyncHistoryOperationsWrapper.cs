@@ -1,10 +1,10 @@
 namespace TagBites.IO.Operations;
 
-internal class AsyncToSynchHistoryOperationsWrapper : IFileSystemHistoryOperations
+internal class AsyncToSyncHistoryOperationsWrapper : IFileSystemHistoryOperations
 {
     private IFileSystemAsyncHistoryOperations Proxy { get; }
 
-    public AsyncToSynchHistoryOperationsWrapper(IFileSystemAsyncHistoryOperations operations)
+    public AsyncToSyncHistoryOperationsWrapper(IFileSystemAsyncHistoryOperations operations)
     {
         Proxy = operations ?? throw new ArgumentNullException(nameof(operations));
     }

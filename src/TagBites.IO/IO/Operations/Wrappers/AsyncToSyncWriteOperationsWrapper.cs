@@ -1,11 +1,11 @@
 namespace TagBites.IO.Operations;
 
-internal class AsyncToSynchWriteOperationsWrapper : AsyncToSynchReadOperationsWrapper, IFileSystemWriteOperations
+internal class AsyncToSyncWriteOperationsWrapper : AsyncToSyncReadOperationsWrapper, IFileSystemWriteOperations
 {
     private new IFileSystemAsyncWriteOperations Proxy => (IFileSystemAsyncWriteOperations)base.Proxy;
 
     // ReSharper disable once SuggestBaseTypeForParameterInConstructor
-    public AsyncToSynchWriteOperationsWrapper(IFileSystemAsyncWriteOperations operations)
+    public AsyncToSyncWriteOperationsWrapper(IFileSystemAsyncWriteOperations operations)
         : base(operations)
     { }
 

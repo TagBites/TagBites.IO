@@ -1,10 +1,10 @@
 namespace TagBites.IO.Operations;
 
-internal class SynchToAsyncDirectReadWriteOperationsWrapper : IFileSystemAsyncDirectReadWriteOperations
+internal class SyncToAsyncDirectReadWriteOperationsWrapper : IFileSystemAsyncDirectReadWriteOperations
 {
     private IFileSystemDirectReadWriteOperations Proxy { get; }
 
-    public SynchToAsyncDirectReadWriteOperationsWrapper(IFileSystemDirectReadWriteOperations operations)
+    public SyncToAsyncDirectReadWriteOperationsWrapper(IFileSystemDirectReadWriteOperations operations)
     {
         Proxy = operations ?? throw new ArgumentNullException(nameof(operations));
     }

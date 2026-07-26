@@ -2,14 +2,14 @@ using System.Threading.Tasks;
 
 namespace TagBites.IO.Operations;
 
-internal class AsyncToSynchReadOperationsWrapper : IFileSystemReadOperations
+internal class AsyncToSyncReadOperationsWrapper : IFileSystemReadOperations
 {
     protected IFileSystemAsyncReadOperations Proxy { get; }
 
     public string Kind => Proxy.Kind;
     public string? Name => Proxy.Name;
 
-    public AsyncToSynchReadOperationsWrapper(IFileSystemAsyncReadOperations operations) => Proxy = operations;
+    public AsyncToSyncReadOperationsWrapper(IFileSystemAsyncReadOperations operations) => Proxy = operations;
 
 
     public IFileSystemStructureLinkInfo? GetLinkInfo(string fullName) => GlobalFileSystemConfig.Run(() => Proxy.GetLinkInfoAsync(fullName)).GetAwaiter().GetResult();
