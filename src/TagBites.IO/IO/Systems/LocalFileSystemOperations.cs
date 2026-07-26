@@ -71,7 +71,7 @@ internal class LocalFileSystemOperations :
 #endif
             await stream.CopyToAsync(fileStream).ConfigureAwait(false);
 
-        return (IFileLinkInfo)await GetLinkInfoAsync(file.FullName).ConfigureAwait(false)!;
+        return (IFileLinkInfo)(await GetLinkInfoAsync(file.FullName).ConfigureAwait(false))!;
     }
 
     public FileAccess GetSupportedDirectAccess(FileLink file) => FileAccess.ReadWrite;
