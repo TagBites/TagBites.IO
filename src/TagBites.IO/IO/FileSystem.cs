@@ -195,6 +195,11 @@ public sealed class FileSystem : IDisposable
     public FileSystem(IFileSystemOperations operations)
         : this(operations, default)
     { }
+    /// <summary>
+    /// Initializes a new instance of the <see cref="FileSystem"/> class for a specified file system operations and flags.
+    /// </summary>
+    /// <param name="operations">The operations for file system.</param>
+    /// <param name="flags">Flags describing how directories are represented by <paramref name="operations"/>.</param>
     public FileSystem(IFileSystemOperations operations, FileSystemFlags flags)
     {
         IsDirectoryAsPrefix = flags == FileSystemFlags.IsDirectoryAsPrefix;

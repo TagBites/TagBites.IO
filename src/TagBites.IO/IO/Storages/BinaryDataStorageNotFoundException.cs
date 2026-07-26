@@ -1,7 +1,7 @@
 namespace TagBites.IO.Storages;
 
 /// <summary>
-/// The exception that is thrown when an storage related to content path is not found;
+/// The exception that is thrown when a storage related to content path is not found.
 /// </summary>
 public class BinaryDataStorageNotFoundException : IOException
 {
