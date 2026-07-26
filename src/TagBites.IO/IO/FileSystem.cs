@@ -86,21 +86,19 @@ public delegate FileSystemExceptionResolveMode FileSystemExceptionResolveDelegat
 public delegate bool? FileLinkContentEqualityComparer(IFileResourceLink item1, IFileResourceLink item2);
 
 /// <summary>
-/// Represents the file system contains the procedures that are used to perform file, directory or file version operations. 
+/// Represents the file system contains the procedures that are used to perform file, directory or file version operations.
 /// </summary>
 [PublicAPI]
 public sealed class FileSystem : IDisposable
 {
-    private readonly FileSystemInfo _info;
-
     /// <summary>
     /// Gets the local file system.
     /// </summary>
     /// <returns>A <see cref="FileSystem"/> object representing the local file system.</returns>
     public static FileSystem Local { get; } = new(new LocalFileSystemOperations());
 
-    internal readonly char DirectorySeparator;
-    internal readonly string DirectorySeparatorString;
+    internal char DirectorySeparator { get; }
+    internal string DirectorySeparatorString { get; }
 
     /// <summary>
     /// Occurs when a file/directory is creating.
@@ -149,7 +147,7 @@ public sealed class FileSystem : IDisposable
     internal IFileSystemCustomPathOperations? CustomPathOperation { get; }
 
     /// <summary>
-    /// Gets whether file system supports permissions. 
+    /// Gets whether file system supports permissions.
     /// </summary>
     public bool SupportsPermissions => PermissionsOperations != null;
     /// <summary>
@@ -158,15 +156,15 @@ public sealed class FileSystem : IDisposable
     public bool SupportsWatcher => WatchOperations != null;
 
     /// <summary>
-    /// Gets whether file system supports hidden metadata. 
+    /// Gets whether file system supports hidden metadata.
     /// </summary>
     public bool SupportsIsHiddenMetadata { get; }
     /// <summary>
-    /// Gets whether file system supports readonly metadata. 
+    /// Gets whether file system supports readonly metadata.
     /// </summary>
     public bool SupportsIsReadOnlyMetadata { get; }
     /// <summary>
-    /// Gets whether file system supports last write time metadata. 
+    /// Gets whether file system supports last write time metadata.
     /// </summary>
     public bool SupportsLastWriteTimeMetadata { get; }
     /// <summary>
