@@ -8,10 +8,12 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{62CB84CB-ABBE-4834-BBD3-9084940552FE}"
 	ProjectSection(SolutionItems) = preProject
 		.editorconfig = .editorconfig
+		.gitignore = .gitignore
 		Directory.Build.props = Directory.Build.props
 		Directory.Build.targets = Directory.Build.targets
 		Licensing.props = Licensing.props
 		Package.props = Package.props
+		README.md = README.md
 		Version.props = Version.props
 	EndProjectSection
 EndProject
@@ -30,6 +32,13 @@ EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "TagBites.IO.Zip", "..\TagBites.IO.Zip\src\TagBites.IO.Zip\TagBites.IO.Zip.csproj", "{C2CF5B6F-1F6C-4F64-962F-FE62CF500F22}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "TagBites.IO.WinDrive", "..\TagBites.IO.WinDrive\src\TagBites.IO.WinDrive\TagBites.IO.WinDrive.csproj", "{2E5697B4-3C05-45DB-BE26-52354CCA7A7A}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = ".github", ".github", "{DA6BF9FB-41AF-45F8-85E7-F0806B6415A8}"
+	ProjectSection(SolutionItems) = preProject
+		.github\workflows\build-and-test.yml = .github\workflows\build-and-test.yml
+		.github\workflows\publish-preview.yml = .github\workflows\publish-preview.yml
+		.github\workflows\publish.yml = .github\workflows\publish.yml
+	EndProjectSection
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
