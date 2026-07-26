@@ -76,7 +76,7 @@ public class VirtualDirectory
 
     public DirectoryLink ToDirectory()
     {
-        if (Root is null)
+        if (Root == null)
         {
             _entries.IsReadOnlyInternal = true;
             Root = VirtualFileSystemOperations.CreateRoot(this);
