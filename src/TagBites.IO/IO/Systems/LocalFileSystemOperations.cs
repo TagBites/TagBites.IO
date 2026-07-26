@@ -170,13 +170,10 @@ internal class LocalFileSystemOperations :
         }
 
         if (attributes != info.Attributes)
-        {
             File.SetAttributes(link.FullName, attributes);
-            info.Attributes = attributes;
-        }
 
-
-        return link.Info;
+        // link.Info is cached from before the update and does not refresh itself, so the current values need a fresh lookup.
+        return GetLinkInfo(link.FullName)!;
     }
     public Task<IFileSystemStructureLinkInfo> UpdateMetadataAsync(FileSystemStructureLink link, IFileSystemLinkMetadata metadata) => Task.FromResult(UpdateMetadata(link, metadata));
 
