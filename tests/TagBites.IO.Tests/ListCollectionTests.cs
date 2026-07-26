@@ -210,7 +210,7 @@ public class ListCollectionTests
 
         collection.CopyTo(target, 1);
 
-        Assert.Equal([null, "a", "b"], target);
+        Assert.Equal(new string?[] { null, "a", "b" }, target);
     }
 
     [Fact]

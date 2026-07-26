@@ -16,8 +16,9 @@ public class UnitTestBase : IDisposable
     protected UnitTestBase(FileSystem fileSystem)
     {
         DefaultFileSystem = fileSystem;
+        TestDirectory = string.Empty;
 
-        string failure = string.Empty;
+        var failure = string.Empty;
         try
         {
             if (DefaultFileSystem == FileSystem.Local)
@@ -48,12 +49,12 @@ public class UnitTestBase : IDisposable
     }
 
 
-    protected DirectoryLink GetDirectory(int? index = null, [CallerMemberName] string memberName = null, [CallerLineNumber] int lineNumber = 0)
+    protected DirectoryLink GetDirectory(int? index = null, [CallerMemberName] string memberName = "", [CallerLineNumber] int lineNumber = 0)
     {
         var path = GetTestDirectoryName(index, memberName, lineNumber);
         return DefaultFileSystem.GetDirectory(path);
     }
-    protected DirectoryLink GetExistedDirectory(int? index = null, [CallerMemberName] string memberName = null, [CallerLineNumber] int lineNumber = 0)
+    protected DirectoryLink GetExistedDirectory(int? index = null, [CallerMemberName] string memberName = "", [CallerLineNumber] int lineNumber = 0)
     {
         var path = GetTestDirectoryName(index, memberName, lineNumber);
         var directory = DefaultFileSystem.GetDirectory(path);
@@ -63,13 +64,13 @@ public class UnitTestBase : IDisposable
         return directory;
     }
 
-    protected FileLink GetFile(int? index = null, [CallerMemberName] string memberName = null, [CallerLineNumber] int lineNumber = 0)
+    protected FileLink GetFile(int? index = null, [CallerMemberName] string memberName = "", [CallerLineNumber] int lineNumber = 0)
     {
         var path = GetTestDirectoryName(index, memberName, lineNumber);
         var file = GetName(index, memberName, lineNumber);
         return DefaultFileSystem.GetDirectory(path).GetFile(file);
     }
-    protected FileLink GetExistedFile(int? index = null, [CallerMemberName] string memberName = null, [CallerLineNumber] int lineNumber = 0)
+    protected FileLink GetExistedFile(int? index = null, [CallerMemberName] string memberName = "", [CallerLineNumber] int lineNumber = 0)
     {
         var path = GetTestDirectoryName(index, memberName, lineNumber);
         var directory = DefaultFileSystem.GetDirectory(path);
@@ -86,11 +87,11 @@ public class UnitTestBase : IDisposable
 
     #region Generation
 
-    protected string GetTestDirectoryName(int? index = null, [CallerMemberName] string memberName = null, [CallerLineNumber] int lineNumber = 0)
+    protected string GetTestDirectoryName(int? index = null, [CallerMemberName] string memberName = "", [CallerLineNumber] int lineNumber = 0)
     {
         return Path.Combine(TestDirectory, GetName(index, memberName, lineNumber));
     }
-    protected string GetName(int? index = null, [CallerMemberName] string memberName = null, [CallerLineNumber] int lineNumber = 0)
+    protected string GetName(int? index = null, [CallerMemberName] string memberName = "", [CallerLineNumber] int lineNumber = 0)
     {
         var testFileName = GenerateName(index, memberName, lineNumber);
         var testFilePath = Path.Combine(TestDirectory, testFileName);
@@ -121,7 +122,7 @@ public class UnitTestBase : IDisposable
     private string GenerateName(int? index, string memberName, int lineNumber) =>
         string.Format(
             index.HasValue ? "{0}_{1}_{2}_{3}" : "{0}_{1}_{3}",
-            memberName ?? "TestBase",
+            memberName,
             lineNumber,
             index.GetValueOrDefault(),
             Guid.NewGuid().ToString("N").Substring(0, 8));

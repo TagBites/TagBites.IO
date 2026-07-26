@@ -818,7 +818,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     {
         var link = GetFileSystemStructureLink(linkType);
 
-        Assert.Throws<NullReferenceException>(() => link.IsParentOf(null));
+        Assert.Throws<NullReferenceException>(() => link.IsParentOf(null!));
     }
 
     [Theory]
@@ -856,7 +856,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     {
         var link = GetFileSystemStructureLink(linkType);
 
-        Assert.Throws<NullReferenceException>(() => link.GetRelativeNameTo(null));
+        Assert.Throws<NullReferenceException>(() => link.GetRelativeNameTo(null!));
     }
 
     [Theory]
@@ -1047,16 +1047,16 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
 
     #region Helpers
 
-    private FileSystemStructureLink GetFileSystemStructureLink(FileSystemLinkType linkType, bool exists = false, [CallerMemberName] string memberName = null, [CallerLineNumber] int lineNumber = 0)
+    private FileSystemStructureLink GetFileSystemStructureLink(FileSystemLinkType linkType, bool exists = false, [CallerMemberName] string memberName = "", [CallerLineNumber] int lineNumber = 0)
     {
-        if (linkType == FileSystemLinkType.Directory)
-            return exists ? GetExistedDirectory(null, memberName, lineNumber) : GetDirectory(null, memberName, lineNumber);
-        else if (linkType == FileSystemLinkType.File)
-            return exists ? GetExistedFile(null, memberName, lineNumber) : GetFile(null, memberName, lineNumber);
-
-        return null;
+        return linkType switch
+        {
+            FileSystemLinkType.Directory => exists ? GetExistedDirectory(null, memberName, lineNumber) : GetDirectory(null, memberName, lineNumber),
+            FileSystemLinkType.File => exists ? GetExistedFile(null, memberName, lineNumber) : GetFile(null, memberName, lineNumber),
+            _ => throw new ArgumentOutOfRangeException(nameof(linkType), linkType, null)
+        };
     }
-    private (DirectoryLink, FileSystemStructureLink) GetParentChildPair(FileSystemLinkType linkType, bool exists = false, [CallerMemberName] string memberName = null, [CallerLineNumber] int lineNumber = 0)
+    private (DirectoryLink, FileSystemStructureLink) GetParentChildPair(FileSystemLinkType linkType, bool exists = false, [CallerMemberName] string memberName = "", [CallerLineNumber] int lineNumber = 0)
     {
         var parent = exists ? GetExistedDirectory(null, memberName, lineNumber) : GetDirectory(null, memberName, lineNumber);
         var child = linkType == FileSystemLinkType.Directory ? parent.GetDirectory("Child") : (FileSystemStructureLink)parent.GetFile("Child");

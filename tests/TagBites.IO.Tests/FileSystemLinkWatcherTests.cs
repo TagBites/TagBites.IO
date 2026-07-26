@@ -15,7 +15,7 @@ public class FileSystemLinkWatcherTests : UnitTestBase
         var file = GetFile();
         using var watcher = file.CreateWatcher();
 
-        FileSystemLinkChangeEventArgs args = null;
+        FileSystemLinkChangeEventArgs? args = null;
         watcher.Created += (_, e) => args = e;
 
         file.WriteAllText("content");
@@ -31,8 +31,8 @@ public class FileSystemLinkWatcherTests : UnitTestBase
         var file = GetExistedFile();
         using var watcher = file.CreateWatcher();
 
-        FileSystemLinkChangeEventArgs createdArgs = null;
-        FileSystemLinkChangeEventArgs changedArgs = null;
+        FileSystemLinkChangeEventArgs? createdArgs = null;
+        FileSystemLinkChangeEventArgs? changedArgs = null;
         watcher.Created += (_, e) => createdArgs = e;
         watcher.Changed += (_, e) => changedArgs = e;
 
@@ -50,7 +50,7 @@ public class FileSystemLinkWatcherTests : UnitTestBase
         var file = GetExistedFile();
         using var watcher = file.CreateWatcher();
 
-        FileSystemLinkChangeEventArgs args = null;
+        FileSystemLinkChangeEventArgs? args = null;
         watcher.Deleted += (_, e) => args = e;
 
         file.Delete();
@@ -68,10 +68,10 @@ public class FileSystemLinkWatcherTests : UnitTestBase
         file.WriteAllText("initial");
         using var watcher = file.CreateWatcher();
 
-        FileSystemLinkChangeEventArgs args = null;
+        FileSystemLinkChangeEventArgs? args = null;
         watcher.Created += (_, e) => args = e;
 
-        var otherFile = file.Parent.GetFile("other.txt");
+        var otherFile = file.Parent!.GetFile("other.txt");
         otherFile.WriteAllText("other content");
 
         Assert.NotNull(args);
@@ -140,7 +140,7 @@ public class FileSystemLinkWatcherTests : UnitTestBase
 
         using var watcher = file.CreateWatcher();
 
-        FileSystemLinkMoveEventArgs args = null;
+        FileSystemLinkMoveEventArgs? args = null;
         watcher.Moved += (_, e) => args = e;
 
         file.Move(destinationFile);
@@ -204,7 +204,7 @@ public class FileSystemLinkWatcherTests : UnitTestBase
 
         using var watcher = destinationFile.CreateWatcher();
 
-        FileSystemLinkMoveEventArgs args = null;
+        FileSystemLinkMoveEventArgs? args = null;
         watcher.Moved += (_, e) => args = e;
 
         sourceFile.Move(destinationFile);

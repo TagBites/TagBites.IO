@@ -51,7 +51,7 @@ public class FileHashTests
     [InlineData(FileHashAlgorithm.Crc)]
     public void Constructor_NullOrEmptyValue_ExceptionThrown(FileHashAlgorithm algorithm)
     {
-        Assert.Throws<ArgumentException>(() => new FileHash(algorithm, null));
+        Assert.Throws<ArgumentException>(() => new FileHash(algorithm, null!));
         Assert.Throws<ArgumentException>(() => new FileHash(algorithm, string.Empty));
     }
 
@@ -172,7 +172,7 @@ public class FileHashTests
     [Fact]
     public void ToString_IsEmpty_CorrectResult()
     {
-        var fileHash = new FileHash(FileHashAlgorithm.None, null);
+        var fileHash = new FileHash(FileHashAlgorithm.None, null!);
         var result = fileHash.ToString();
 
         Assert.Equal("Empty", result);

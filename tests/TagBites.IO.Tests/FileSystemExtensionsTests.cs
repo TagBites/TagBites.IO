@@ -131,7 +131,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     public void Rename_NullName_ThrowsExceptions()
     {
         var directory = GetExistedDirectory();
-        Assert.ThrowsAny<Exception>(() => directory.Rename(null));
+        Assert.ThrowsAny<Exception>(() => directory.Rename(null!));
     }
     [Fact]
     [Trait("Category", nameof(FileSystemExtensions.Rename))]
@@ -169,7 +169,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     public async Task RenameAsync_NullName_ThrowsExceptions()
     {
         var directory = GetExistedDirectory();
-        await Assert.ThrowsAnyAsync<Exception>(() => directory.RenameAsync(null));
+        await Assert.ThrowsAnyAsync<Exception>(() => directory.RenameAsync(null!));
     }
 
     [Fact]
@@ -556,7 +556,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     {
         var source = GetExistedFile();
 
-        Assert.Throws<IOException>(() => source.CopyTo(source.Parent));
+        Assert.Throws<IOException>(() => source.CopyTo(source.Parent!));
     }
 
     [Fact]
@@ -617,7 +617,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     {
         var source = GetExistedFile();
 
-        await Assert.ThrowsAnyAsync<IOException>(() => source.CopyToAsync(source.Parent));
+        await Assert.ThrowsAnyAsync<IOException>(() => source.CopyToAsync(source.Parent!));
     }
 
     [Fact]

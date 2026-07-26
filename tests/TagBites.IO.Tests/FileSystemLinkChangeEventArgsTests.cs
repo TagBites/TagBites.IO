@@ -8,7 +8,7 @@ public class FileSystemLinkChangeEventArgsTests
     [Fact]
     public void Constructor_NullLink_ExceptionThrown()
     {
-        Assert.Throws<ArgumentNullException>(() => new FileSystemLinkChangeEventArgs(null, FileSystemLinkEventType.Move));
+        Assert.Throws<ArgumentNullException>(() => new FileSystemLinkChangeEventArgs(null!, FileSystemLinkEventType.Move));
     }
 
     [Theory]

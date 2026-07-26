@@ -730,9 +730,10 @@ public abstract class DirectoryLinkTests : UnitTestBase
         Assert.True(directory.Exists);
 
         // Walk back up and confirm every intermediate ancestor was auto-created too, not just the leaf.
-        var current = directory;
+        var current = (DirectoryLink?)directory;
         for (var i = 0; i < 15; i++)
         {
+            Assert.NotNull(current);
             Assert.True(current.Exists);
             current = current.Parent;
         }
