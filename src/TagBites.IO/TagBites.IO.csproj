@@ -29,9 +29,4 @@
     <Using Include="JetBrains.Annotations" />
   </ItemGroup>
 
-  <!-- Explorer -->
-  <ItemGroup>
-    <Compile Remove="IO\FileExplorer\**" />
-  </ItemGroup>
-
 </Project>
