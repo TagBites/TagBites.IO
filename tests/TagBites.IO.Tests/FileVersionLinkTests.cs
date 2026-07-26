@@ -251,6 +251,18 @@ public class FileVersionLinkTests : UnitTestBase
         Assert.Equal(["first", "second"], file.GetHistoryVersions().Select(ReadAllText));
     }
 
+    [Fact]
+    public void HasEqualContent_SameContent_ReturnsTrue()
+    {
+        var file = CreateFile("first");
+        file.WriteAllText("second");
+        file.WriteAllText("first");
+
+        var versions = file.GetHistoryVersions();
+
+        Assert.True(versions[0].HasEqualContent(file));
+        Assert.False(versions[1].HasEqualContent(file));
+    }
 
     #endregion
 

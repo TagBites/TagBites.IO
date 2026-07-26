@@ -1351,7 +1351,8 @@ public sealed class FileSystem : IDisposable
 
     internal bool HasEqualContentInternal(IFileResourceLink item1, IFileResourceLink item2)
     {
-        if (ReferenceEquals(item1, item2) || item1.FileSystem == item2.FileSystem && item1.FullName == item2.FullName)
+        // Equals is used instead of comparing paths, because a file and its own history version share a full name but hold different content.
+        if (ReferenceEquals(item1, item2) || item1.Equals(item2))
             return true;
 
         if (item1.Length != item2.Length)
@@ -1363,7 +1364,8 @@ public sealed class FileSystem : IDisposable
     }
     internal async Task<bool> HasEqualContentAsyncInternal(IFileResourceLink item1, IFileResourceLink item2)
     {
-        if (ReferenceEquals(item1, item2) || item1.FileSystem == item2.FileSystem && item1.FullName == item2.FullName)
+        // Equals is used instead of comparing paths, because a file and its own history version share a full name but hold different content.
+        if (ReferenceEquals(item1, item2) || item1.Equals(item2))
             return true;
 
         await item1.LoadInfoAsync().ConfigureAwait(false);
