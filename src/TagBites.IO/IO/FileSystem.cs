@@ -2271,7 +2271,7 @@ public sealed class FileSystem : IDisposable
                 return false;
 
             if (!item1.Hash.IsEmpty && !item2.Hash.IsEmpty)
-                return item1.Hash != item2.Hash;
+                return item1.Hash == item2.Hash;
 
             return null;
         }

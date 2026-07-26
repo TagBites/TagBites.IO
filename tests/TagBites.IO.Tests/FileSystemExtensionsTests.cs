@@ -721,6 +721,52 @@ public class FileSystemExtensionsTests : UnitTestBase
         Assert.Equal("content", destination.ReadAllText());
     }
 
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.SyncWith))]
+    public void SyncWith_SameLengthDifferentContent_OverwritesDestination()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("aaaa");
+        var destination = GetExistedDirectory(1).GetFile("dest.txt");
+        destination.WriteAllText("bbbb");
+
+        source.SyncWith(destination, FileSystemSynchronizeMode.OneWay);
+
+        Assert.Equal("aaaa", destination.ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.SyncWith))]
+    public async Task SyncWithAsync_SameLengthDifferentContent_OverwritesDestinationAsync()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("aaaa");
+        var destination = GetExistedDirectory(1).GetFile("dest.txt");
+        destination.WriteAllText("bbbb");
+
+        await source.SyncWithAsync(destination, FileSystemSynchronizeMode.OneWay);
+
+        Assert.Equal("aaaa", destination.ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.SyncWith))]
+    public void SyncWith_IdenticalContent_LeavesDestinationUntouched()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("content");
+        var destination = GetExistedDirectory(1).GetFile("dest.txt");
+        destination.WriteAllText("content");
+        var modifyTime = destination.ModifyTime;
+
+        source.SyncWith(destination, FileSystemSynchronizeMode.OneWay);
+
+        destination.RefreshInfo();
+
+        Assert.Equal("content", destination.ReadAllText());
+        Assert.Equal(modifyTime, destination.ModifyTime);
+    }
+
     #endregion
 
     #region SyncWithAsync
