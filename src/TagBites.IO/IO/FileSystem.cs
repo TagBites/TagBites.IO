@@ -1941,8 +1941,11 @@ public sealed class FileSystem : IDisposable
                 if (source.FileSystem != destination.FileSystem)
                     destination.FileSystem.Moving?.Invoke(source.FileSystem, e);
 
-                using (var dc = source.Read())
+                TransferWrite(source, destination, options, () =>
+                {
+                    using var dc = source.Read();
                     destination.Write(dc);
+                });
 
                 source.Delete();
 
@@ -1959,11 +1962,60 @@ public sealed class FileSystem : IDisposable
 
             if (overwrite)
             {
-                using var dc = source.Read();
-                destination.Write(dc);
+                TransferWrite(source, destination, options, () =>
+                {
+                    using var dc = source.Read();
+                    destination.Write(dc);
+                });
 
                 if (mode == FileSystemLinkTransferMode.Synch /*|| mode == FileSystemLinkTransferMode.FullSynch*/)
                     destination.UpdateMetadata(new FileSystemLinkMetadata { LastWriteTime = source.ModifyTime });
+            }
+        }
+    }
+    private static void TransferWrite(IFileSystemLink source, IFileSystemLink destination, TransferOptions options, Action write)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                write();
+                return;
+            }
+            catch (Exception ex)
+            {
+                switch (options.ExceptionResolver(source, destination, ex, attempt))
+                {
+                    case FileSystemExceptionResolveMode.Skip:
+                        return;
+                    case FileSystemExceptionResolveMode.Retry:
+                        continue;
+                    default:
+                        throw;
+                }
+            }
+        }
+    }
+    private static async Task TransferWriteAsync(IFileSystemLink source, IFileSystemLink destination, TransferOptions options, Func<Task> write)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await write().ConfigureAwait(false);
+                return;
+            }
+            catch (Exception ex)
+            {
+                switch (options.ExceptionResolver(source, destination, ex, attempt))
+                {
+                    case FileSystemExceptionResolveMode.Skip:
+                        return;
+                    case FileSystemExceptionResolveMode.Retry:
+                        continue;
+                    default:
+                        throw;
+                }
             }
         }
     }
@@ -2045,8 +2097,11 @@ public sealed class FileSystem : IDisposable
                 if (source.FileSystem != destination.FileSystem)
                     destination.FileSystem.Moving?.Invoke(source.FileSystem, e);
 
-                using (var dc = await source.ReadAsync().ConfigureAwait(false))
+                await TransferWriteAsync(source, destination, options, async () =>
+                {
+                    using var dc = await source.ReadAsync().ConfigureAwait(false);
                     await destination.WriteAsync(dc).ConfigureAwait(false);
+                }).ConfigureAwait(false);
 
                 await source.DeleteAsync().ConfigureAwait(false);
 
@@ -2063,8 +2118,11 @@ public sealed class FileSystem : IDisposable
 
             if (overwrite)
             {
-                using var dc = await source.ReadAsync().ConfigureAwait(false);
-                await destination.WriteAsync(dc).ConfigureAwait(false);
+                await TransferWriteAsync(source, destination, options, async () =>
+                {
+                    using var dc = await source.ReadAsync().ConfigureAwait(false);
+                    await destination.WriteAsync(dc).ConfigureAwait(false);
+                }).ConfigureAwait(false);
 
                 if (mode == FileSystemLinkTransferMode.Synch /*|| mode == FileSystemLinkTransferMode.FullSynch*/)
                     await destination.UpdateMetadataAsync(new FileSystemLinkMetadata { LastWriteTime = source.ModifyTime });
