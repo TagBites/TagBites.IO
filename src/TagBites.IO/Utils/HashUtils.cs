@@ -1,9 +1,9 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace TagBites.Utils;
 
-internal static class HashHelper
+internal static class HashUtils
 {
     internal static string Md5(Stream stream)
     {

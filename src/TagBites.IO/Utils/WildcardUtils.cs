@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace TagBites.Utils;
 
-internal static class WildcardHelper
+internal static class WildcardUtils
 {
     public static bool EqualsWildcard(string text, string wildcardString, bool ignoreCase)
     {

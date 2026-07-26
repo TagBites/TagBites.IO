@@ -1009,7 +1009,7 @@ public sealed class FileSystem : IDisposable
                     // Search Pattern
                     if (options is { SearchPatternHandled: false, HasSearchPattern: true })
                     {
-                        if (!WildcardHelper.EqualsWildcard(Path.GetFileName(item.FullName)!, options.SearchPattern!, true))
+                        if (!WildcardUtils.EqualsWildcard(Path.GetFileName(item.FullName)!, options.SearchPattern!, true))
                             continue;
                     }
 
@@ -1067,7 +1067,7 @@ public sealed class FileSystem : IDisposable
                     // Search Pattern
                     if (options is { SearchPatternHandled: false, HasSearchPattern: true })
                     {
-                        if (!WildcardHelper.EqualsWildcard(Path.GetFileName(item.FullName)!, options.SearchPattern!, true))
+                        if (!WildcardUtils.EqualsWildcard(Path.GetFileName(item.FullName)!, options.SearchPattern!, true))
                             continue;
                     }
 

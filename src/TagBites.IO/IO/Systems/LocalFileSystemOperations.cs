@@ -218,7 +218,7 @@ internal class LocalFileSystemOperations :
                 if (_hash.IsEmpty)
                 {
                     using var stream = File.Open(FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                    _hash = new FileHash(FileHashAlgorithm.Md5, HashHelper.Md5(stream));
+                    _hash = new FileHash(FileHashAlgorithm.Md5, HashUtils.Md5(stream));
                 }
 
                 return _hash;
