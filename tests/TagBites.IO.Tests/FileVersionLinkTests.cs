@@ -1,33 +1,26 @@
-﻿using Xunit;
+using TagBites.IO.Tests.Core;
+using Xunit;
 
-namespace TagBites.IO.Tests
+namespace TagBites.IO.Tests;
+
+[Trait("Category", nameof(FileVersionLink))]
+public class FileVersionLinkTests : UnitTestBase
 {
-    [Trait("Category", nameof(FileVersionLink))]
-    public class FileVersionLinkTests : UnitTestBase
+    // No available provider implements IFileSystemHistoryOperations, so the only verifiable behavior is that history access reports as unsupported.
+
+    [Fact]
+    public void GetHistoryVersions_UnsupportedFileSystem_ThrowsNotSupportedException()
     {
-        #region Type
+        var file = GetExistedFile();
 
-        [Fact]
-        public void Type_Valid_CorrectResult()
-        {
-            var file = GetFile();
-            // file.
+        Assert.Throws<NotSupportedException>(() => file.GetHistoryVersions());
+    }
 
-            // Assert.Equal(FileSystemLinkType.Directory, directory.Type);
-        }
+    [Fact]
+    public async Task GetHistoryVersionsAsync_UnsupportedFileSystem_ThrowsNotSupportedException()
+    {
+        var file = GetExistedFile();
 
-        #endregion
-
-        // Info
-        // Source
-        // FullName
-        // Name
-        // Exists
-        // CreationTime
-        // ModifyTime
-
-        // IsReadonly
-        // CanRead
-        // CanWrite
+        await Assert.ThrowsAsync<NotSupportedException>(() => file.GetHistoryVersionsAsync());
     }
 }

@@ -1,6 +1,152 @@
-﻿namespace TagBites.IO.Tests
+using TagBites.IO.Tests.Core;
+using Xunit;
+
+namespace TagBites.IO.Tests;
+
+// Memory has no native watch operations, so these tests cover the fallback watcher, which only relays events raised by this same FileSystem instance.
+[Trait("Category", nameof(FileSystemLinkWatcher))]
+public class FileSystemLinkWatcherTests : UnitTestBase
 {
-    class FileSystemLinkWatcherTests
+    public FileSystemLinkWatcherTests() : base(FileSystem.CreateMemory()) { }
+
+    [Fact]
+    public void FileWatcher_WriteNewFile_RaisesCreated()
     {
+        var file = GetFile();
+        using var watcher = file.CreateWatcher();
+
+        FileSystemLinkChangeEventArgs args = null;
+        watcher.Created += (_, e) => args = e;
+
+        file.WriteAllText("content");
+
+        Assert.NotNull(args);
+        Assert.Equal(FileSystemLinkEventType.Create, args.EventType);
+        Assert.Equal(file.FullName, args.Link.FullName);
+    }
+
+    [Fact]
+    public void FileWatcher_OverwriteExistingFile_RaisesChanged()
+    {
+        var file = GetExistedFile();
+        using var watcher = file.CreateWatcher();
+
+        FileSystemLinkChangeEventArgs createdArgs = null;
+        FileSystemLinkChangeEventArgs changedArgs = null;
+        watcher.Created += (_, e) => createdArgs = e;
+        watcher.Changed += (_, e) => changedArgs = e;
+
+        file.WriteAllText("new content");
+
+        Assert.Null(createdArgs);
+        Assert.NotNull(changedArgs);
+        Assert.Equal(FileSystemLinkEventType.Change, changedArgs.EventType);
+        Assert.Equal(file.FullName, changedArgs.Link.FullName);
+    }
+
+    [Fact]
+    public void FileWatcher_DeleteFile_RaisesDeleted()
+    {
+        var file = GetExistedFile();
+        using var watcher = file.CreateWatcher();
+
+        FileSystemLinkChangeEventArgs args = null;
+        watcher.Deleted += (_, e) => args = e;
+
+        file.Delete();
+
+        Assert.NotNull(args);
+        Assert.Equal(FileSystemLinkEventType.Delete, args.EventType);
+        Assert.Equal(file.FullName, args.Link.FullName);
+    }
+
+    [Fact]
+    public void FileWatcher_UnrelatedFileChanges_AlsoRaisesEvents()
+    {
+        // The fallback watcher relays the global Created event without checking it belongs to the watched link, so unrelated files are reported too - a precision gap, not the intended contract.
+        var file = GetFile();
+        file.WriteAllText("initial");
+        using var watcher = file.CreateWatcher();
+
+        FileSystemLinkChangeEventArgs args = null;
+        watcher.Created += (_, e) => args = e;
+
+        var otherFile = file.Parent.GetFile("other.txt");
+        otherFile.WriteAllText("other content");
+
+        Assert.NotNull(args);
+        Assert.Equal(otherFile.FullName, args.Link.FullName);
+    }
+
+    [Fact]
+    public void FileWatcher_Disposed_StopsRaisingEvents()
+    {
+        var file = GetFile();
+        var watcher = file.CreateWatcher();
+
+        var raised = false;
+        watcher.Created += (_, _) => raised = true;
+        watcher.Dispose();
+
+        file.WriteAllText("content");
+
+        Assert.False(raised);
+    }
+
+    [Fact]
+    public void DirectoryWatcher_NonRecursive_AlsoRaisesForNestedChanges()
+    {
+        // Same fallback-watcher precision gap as above: depth filtering only works with real per-provider watchers.
+        var directory = GetExistedDirectory();
+        using var watcher = directory.CreateWatcher();
+
+        var createdNames = new List<string>();
+        watcher.Created += (_, e) => createdNames.Add(e.Link.FullName);
+
+        directory.GetFile("direct.txt").WriteAllText("a");
+
+        var nested = directory.GetDirectory("nested");
+        nested.Create();
+        nested.GetFile("deep.txt").WriteAllText("b");
+
+        Assert.Contains(directory.GetFile("direct.txt").FullName, createdNames);
+        Assert.Contains(nested.GetFile("deep.txt").FullName, createdNames);
+    }
+
+    [Fact]
+    public void DirectoryWatcher_Recursive_RaisesForNestedChanges()
+    {
+        var directory = GetExistedDirectory();
+        var nested = directory.GetDirectory("nested");
+        nested.Create();
+
+        using var watcher = directory.CreateWatcher(true);
+
+        var createdNames = new List<string>();
+        watcher.Created += (_, e) => createdNames.Add(e.Link.FullName);
+
+        nested.GetFile("deep.txt").WriteAllText("b");
+
+        Assert.Contains(nested.GetFile("deep.txt").FullName, createdNames);
+    }
+
+    [Fact]
+    public void FileWatcher_MoveWithinSameFileSystem_RaisesMoved()
+    {
+        var file = GetExistedFile();
+        var destination = GetDirectory(1);
+        destination.Create();
+        var destinationFile = destination.GetFile(file.Name);
+
+        using var watcher = file.CreateWatcher();
+
+        FileSystemLinkMoveEventArgs args = null;
+        watcher.Moved += (_, e) => args = e;
+
+        file.Move(destinationFile);
+
+        Assert.NotNull(args);
+        Assert.Equal(file.FullName, args.Link.FullName);
+        Assert.Equal(destinationFile.FullName, args.Destination.FullName);
     }
 }

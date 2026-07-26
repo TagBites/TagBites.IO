@@ -16,6 +16,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\TagBites.IO\TagBites.IO.csproj" />
+    <ProjectReference Include="..\..\..\TagBites.IO.Zip\src\TagBites.IO.Zip\TagBites.IO.Zip.csproj" />
+    <ProjectReference Include="..\..\..\TagBites.IO.Ftp\src\TagBites.IO.Ftp\TagBites.IO.Ftp.csproj" />
+    <ProjectReference Include="..\..\..\TagBites.IO.Sftp\src\TagBites.IO.Sftp\TagBites.IO.Sftp.csproj" />
+    <ProjectReference Include="..\..\..\TagBites.IO.S3\src\TagBites.IO.S3\TagBites.IO.S3.csproj" />
+    <ProjectReference Include="..\..\..\TagBites.IO.AzureBlob\src\TagBites.IO.AzureBlob\TagBites.IO.AzureBlob.csproj" />
+    <ProjectReference Include="..\..\..\TagBites.IO.WebDav\src\TagBites.IO.WebDav\TagBites.IO.WebDav.csproj" />
   </ItemGroup>
 
   <!-- Usings -->

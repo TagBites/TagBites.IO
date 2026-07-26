@@ -1,432 +1,541 @@
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
+using TagBites.IO.Tests.Core;
 using Xunit;
 
-namespace TagBites.IO.Tests
+namespace TagBites.IO.Tests;
+
+[Trait("Category", nameof(FileLink))]
+public abstract class FileLinkTests : UnitTestBase
 {
-    [Trait("Category", nameof(FileLink))]
-    public class FileLinkTests : UnitTestBase
+    protected FileLinkTests() { }
+    protected FileLinkTests(FileSystem fileSystem) : base(fileSystem) { }
+
+    #region Type
+
+    [Fact]
+    public void Type_Valid_CorrectResult()
     {
-        #region Type
+        var file = GetFile();
 
-        [Fact]
-        public void Type_Valid_CorrectResult()
-        {
-            var file = GetFile();
-
-            Assert.Equal(FileSystemLinkType.File, file.Type);
-        }
-
-        #endregion
-
-        // Info
-
-        #region DirectoryName
-
-        [Fact]
-        public void DirectoryName_Valid_CorrectResult()
-        {
-            var directory = GetDirectory();
-            var file = directory.GetFile("Test.txt");
-
-            Assert.Equal(directory.FullName, file.DirectoryName);
-        }
-
-        #endregion
-
-        #region NameWithoutExtension
-
-        [Fact]
-        public void NameWithoutExtension_Valid_CorrectResult()
-        {
-            var name = "Test";
-            var file = GetDirectory().GetFile($"{name}.txt");
-
-            Assert.Equal(name, file.NameWithoutExtension);
-        }
-
-        #endregion
-
-        #region Extension
-
-        [Fact]
-        public void Extension_Null()
-        {
-            var file = GetDirectory().GetFile("Test");
-
-            Assert.Null(file.Extension);
-        }
-
-        [Fact]
-        public void Extension_Valid_CorrectResult()
-        {
-            var extension = ".txt";
-            var file = GetDirectory().GetFile($"Test{extension}");
-
-            Assert.Equal(extension, file.Extension);
-        }
-
-        #endregion
-
-        #region Hash
-
-        [Fact]
-        public void Hash_NotExisted_CorrectResult()
-        {
-            var file = GetFile();
-
-            Assert.Equal(FileHash.Empty, file.Hash);
-        }
-
-        [Fact]
-        public void Hash_Existed_CorrectResult()
-        {
-            var file = GetExistedFile();
-
-            if (file.Hash.IsEmpty)
-                return;
-
-            // TODO check hash by reading file 
-        }
-
-        #endregion
-
-        #region Length
-
-        [Fact]
-        public void Length_NotExisted_CorrectResult()
-        {
-            var file = GetFile();
-
-            Assert.Equal(0, file.Length);
-        }
-
-        [Fact]
-        public void Length_Existed_CorrectResult()
-        {
-            var file = GetExistedFile();
-
-            Assert.NotEqual(0, file.Length);
-        }
-
-        #endregion
-
-        #region ContentPath
-
-        [Fact]
-        public void ContentPath_NotExisted_CorrectResult()
-        {
-            var file = GetFile();
-
-            Assert.Null(file.ContentPath);
-        }
-
-        [Fact]
-        public void ContentPath_Existed_CorrectResult()
-        {
-            var example = DefaultFileSystem.GetFile("patrykTest.txt");
-            var file = GetExistedFile();
-
-            Assert.NotNull(file.ContentPath);
-        }
-
-        #endregion
-
-
-        #region Read
-
-        [Fact]
-        public void Read_NotExisted_ThrowsException()
-        {
-            var file = GetFile();
-            Assert.Throws<FileNotFoundException>(() => file.OpenRead().Dispose());
-        }
-
-        [Fact]
-        public void Read_Existed_ThrowsException()
-        {
-            var file = GetExistedFile();
-            using var stream = file.OpenRead();
-
-            Assert.True(stream.CanRead);
-            Assert.False(stream.CanWrite);
-        }
-
-        #endregion
-
-        #region ReadAsync
-
-        [Fact]
-        public async Task ReadAsync_NotExisted_ThrowsException()
-        {
-            var file = GetFile();
-            await Assert.ThrowsAsync<FileNotFoundException>(async () => await (await file.OpenReadAsync()).DisposeAsync());
-        }
-
-        [Fact]
-        public async Task ReadAsync_Existed_ThrowsException()
-        {
-            var file = GetExistedFile();
-            await using var stream = await file.OpenReadAsync();
-
-            Assert.True(stream.CanRead);
-            Assert.False(stream.CanWrite);
-        }
-
-        #endregion
-
-        #region Write
-
-        [Fact]
-        public void Write_NullStream_ThrowException()
-        {
-            var file = GetFile();
-            Assert.Throws<ArgumentNullException>(() => file.Write(null));
-        }
-
-        [Fact]
-        public void Write_ReadonlyFile_ThrowException()
-        {
-            if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
-                return;
-
-            var file = GetExistedFile();
-            file.UpdateMetadata(new FileSystemLinkMetadata() { IsReadOnly = true });
-            using var ms = new MemoryStream(Encoding.UTF8.GetBytes("test"));
-
-            if (file.IsReadOnly)
-                Assert.Throws<IOException>(() => file.Write(ms));
-        }
-
-        [Fact]
-        public void Write_NotExistsLocalDisc_ThrowException()
-        {
-            if (DefaultFileSystem != Local)
-                return;
-
-            var file = Local.GetFile("Z://test.txt");
-            using var ms = new MemoryStream(Array.Empty<byte>());
-
-            Assert.Throws<DirectoryNotFoundException>(() => file.Write(ms));
-        }
-
-        [Fact]
-        public void Write_EmptyContent_CorrectResult()
-        {
-            var file = GetFile();
-            using var ms = new MemoryStream(Array.Empty<byte>());
-            file.Write(ms);
-            var result = file.ReadAllText();
-
-            Assert.Equal(String.Empty, result);
-        }
-
-        [Theory]
-        [InlineData(true)]
-        [InlineData(false)]
-        public void Write_CorrectResult(bool exists)
-        {
-            var file = exists ? GetExistedFile() : GetFile();
-            var text = "test";
-            using var ms = new MemoryStream(Encoding.UTF8.GetBytes(text));
-            file.Write(ms);
-
-            var result = file.ReadAllText(Encoding.UTF8);
-
-            Assert.True(file.Exists);
-            Assert.Equal(text, result);
-        }
-
-        [Theory]
-        [InlineData(true)]
-        [InlineData(false)]
-        public void OpenWrite_CorrectResult(bool exists)
-        {
-            var file = exists ? GetExistedFile() : GetFile();
-            var text = "test";
-
-            using (var ms = new MemoryStream(Encoding.UTF8.GetBytes(text)))
-            using (var ws = file.OpenWrite())
-                ms.CopyTo(ws);
-
-            var result = file.ReadAllText(Encoding.UTF8);
-
-            Assert.True(file.Exists);
-            Assert.Equal(text, result);
-        }
-
-        #endregion
-
-        #region WriteAsync
-
-        [Fact]
-        public async Task WriteAsync_NullStream_ThrowException()
-        {
-            var file = GetFile();
-            await Assert.ThrowsAsync<ArgumentNullException>(() => file.WriteAsync(null));
-        }
-
-        //[Fact]
-        //public async Task WriteAsync_ReadonlyStream_ThrowException()
-        //{
-        //    var file = GetFile();
-        //    await using var ms = new MemoryStream(Encoding.UTF8.GetBytes("test"), false);
-
-        //    await Assert.ThrowsAsync<Exception>(() => file.WriteAsync(ms));
-        //}
-
-        [Fact]
-        public async Task WriteAsync_ReadonlyFile_ThrowException()
-        {
-            if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
-                return;
-
-            var file = GetExistedFile();
-            await file.UpdateMetadataAsync(new FileSystemLinkMetadata() { IsReadOnly = true });
-            await using var ms = new MemoryStream(Encoding.UTF8.GetBytes("test"));
-
-            if (file.IsReadOnly)
-                await Assert.ThrowsAsync<IOException>(() => file.WriteAsync(ms));
-        }
-
-        [Fact]
-        public async Task WriteAsync_EmptyContent_CorrectResult()
-        {
-            var file = GetFile();
-            await using var ms = new MemoryStream(new byte[0]);
-            await file.WriteAsync(ms);
-            var result = await file.ReadAllTextAsync();
-
-            Assert.Equal(String.Empty, result);
-        }
-
-        [Theory]
-        [InlineData(true)]
-        [InlineData(false)]
-        public async Task WriteAsync_CorrectResult(bool exists)
-        {
-            var file = exists ? GetExistedFile() : GetFile();
-            var text = "test";
-            await using var ms = new MemoryStream(Encoding.UTF8.GetBytes(text));
-            await file.WriteAsync(ms);
-
-            var result = await file.ReadAllTextAsync(Encoding.UTF8);
-
-            Assert.True(file.Exists);
-            Assert.Equal(text, result);
-        }
-
-        #endregion
-
-        // GetHistoryVersions
-        // GetHistoryVersionsAsync
-        // GetHistoryVersions
-        // GetHistoryVersionsAsync
-
-        #region HasEqualContent
-
-        [Fact]
-        public void HasEqualContent_NotExisted()
-        {
-            var file = GetFile();
-            Assert.True(file.HasEqualContent(file));
-        }
-
-        [Fact]
-        public void HasEqualContent_OtherNull_ThrowsException()
-        {
-            var file = GetFile();
-            Assert.Throws<NullReferenceException>(() => file.HasEqualContent(null));
-        }
-
-        [Fact]
-        public void HasEqualContent_Same_CorrectResult()
-        {
-            var file = GetExistedFile();
-            var result = file.HasEqualContent(file);
-
-            Assert.True(result);
-        }
-
-        [Fact]
-        public void HasEqualContent_OtherSameContent_CorrectResult()
-        {
-            var file = GetExistedFile();
-            file.WriteAllText("test");
-
-            var other = GetExistedFile();
-            other.WriteAllText("test");
-            var result = file.HasEqualContent(other);
-
-            Assert.True(result);
-        }
-
-        [Fact]
-        public void HasEqualContent_OtherContent_CorrectResult()
-        {
-            var file = GetExistedFile();
-            file.WriteAllText("test1");
-
-            var other = GetExistedFile();
-            other.WriteAllText("test2");
-            var result = file.HasEqualContent(other);
-
-            Assert.False(result);
-        }
-
-        #endregion
-
-        #region HasEqualContentAsync
-
-        [Fact]
-        public async Task HasEqualContentAsync_NotExisted_ThrowsException()
-        {
-            var file = GetFile();
-            Assert.True(await file.HasEqualContentAsync(file));
-        }
-
-        [Fact]
-        public async Task HasEqualContentAsync_OtherNull_ThrowsException()
-        {
-            var file = GetFile();
-            await Assert.ThrowsAsync<NullReferenceException>(() => file.HasEqualContentAsync(null));
-        }
-
-        [Fact]
-        public async Task HasEqualContentAsync_Same_CorrectResult()
-        {
-            var file = GetExistedFile();
-            var result = await file.HasEqualContentAsync(file);
-
-            Assert.True(result);
-        }
-
-        [Fact]
-        public async Task HasEqualContentAsync_OtherSameContent_CorrectResult()
-        {
-            var file = GetExistedFile();
-            await file.WriteAllTextAsync("test");
-
-            var other = GetExistedFile();
-            await other.WriteAllTextAsync("test");
-            var result = await file.HasEqualContentAsync(other);
-
-            Assert.True(result);
-        }
-
-        [Fact]
-        public async Task HasEqualContentAsync_OtherContent_CorrectResult()
-        {
-            var file = GetExistedFile();
-            await file.WriteAllTextAsync("test1");
-
-            var other = GetExistedFile();
-            await other.WriteAllTextAsync("test2");
-            var result = await file.HasEqualContentAsync(other);
-
-            Assert.False(result);
-        }
-
-        #endregion
+        Assert.Equal(FileSystemLinkType.File, file.Type);
     }
+
+    #endregion
+
+    // Info
+
+    #region DirectoryName
+
+    [Fact]
+    public void DirectoryName_Valid_CorrectResult()
+    {
+        var directory = GetDirectory();
+        var file = directory.GetFile("Test.txt");
+
+        Assert.Equal(directory.FullName, file.DirectoryName);
+    }
+
+    #endregion
+
+    #region NameWithoutExtension
+
+    [Fact]
+    public void NameWithoutExtension_Valid_CorrectResult()
+    {
+        const string name = "Test";
+        var file = GetDirectory().GetFile($"{name}.txt");
+
+        Assert.Equal(name, file.NameWithoutExtension);
+    }
+
+    #endregion
+
+    #region Extension
+
+    [Fact]
+    public void Extension_Null()
+    {
+        var file = GetDirectory().GetFile("Test");
+
+        Assert.Null(file.Extension);
+    }
+
+    [Fact]
+    public void Extension_Valid_CorrectResult()
+    {
+        const string extension = ".txt";
+        var file = GetDirectory().GetFile($"Test{extension}");
+
+        Assert.Equal(extension, file.Extension);
+    }
+
+    #endregion
+
+    #region Hash
+
+    [Fact]
+    public void Hash_NotExisted_CorrectResult()
+    {
+        var file = GetFile();
+
+        Assert.Equal(FileHash.Empty, file.Hash);
+    }
+
+    [Fact]
+    public void Hash_Existed_CorrectResult()
+    {
+        var file = GetExistedFile(); // content is "test", written by UnitTestBase.GetExistedFile()
+
+        if (file.Hash.IsEmpty)
+            return;
+
+        using var md5 = MD5.Create();
+        var expectedValue = string.Concat(md5.ComputeHash("test"u8.ToArray()).Select(b => b.ToString("x2")));
+
+        Assert.Equal(FileHashAlgorithm.Md5, file.Hash.Algorithm);
+        Assert.Equal(expectedValue, file.Hash.Value);
+    }
+
+    #endregion
+
+    #region Length
+
+    [Fact]
+    public void Length_NotExisted_CorrectResult()
+    {
+        var file = GetFile();
+
+        Assert.Equal(0, file.Length);
+    }
+
+    [Fact]
+    public void Length_Existed_CorrectResult()
+    {
+        var file = GetExistedFile();
+
+        Assert.NotEqual(0, file.Length);
+    }
+
+    #endregion
+
+    #region ContentPath
+
+    [Fact]
+    public void ContentPath_NotExisted_CorrectResult()
+    {
+        var file = GetFile();
+
+        Assert.Null(file.ContentPath);
+    }
+
+    [Fact]
+    public void ContentPath_Existed_CorrectResult()
+    {
+        // Local, Zip and Memory all currently alias ContentPath to FullName - there's no provider here backed by a distinct physical location (e.g. a downloaded temp copy).
+        var file = GetExistedFile();
+
+        Assert.Equal(file.FullName, file.ContentPath);
+    }
+
+    #endregion
+
+
+    #region Read
+
+    [Fact]
+    public void Read_NotExisted_ThrowsException()
+    {
+        var file = GetFile();
+        Assert.Throws<FileNotFoundException>(() => file.OpenRead().Dispose());
+    }
+
+    [Fact]
+    public void Read_Existed_ThrowsException()
+    {
+        var file = GetExistedFile();
+        using var stream = file.OpenRead();
+
+        Assert.True(stream.CanRead);
+        Assert.False(stream.CanWrite);
+    }
+
+    #endregion
+
+    #region ReadAsync
+
+    [Fact]
+    public async Task ReadAsync_NotExisted_ThrowsException()
+    {
+        var file = GetFile();
+        await Assert.ThrowsAsync<FileNotFoundException>(async () => await (await file.OpenReadAsync()).DisposeAsync());
+    }
+
+    [Fact]
+    public async Task ReadAsync_Existed_ThrowsException()
+    {
+        var file = GetExistedFile();
+        await using var stream = await file.OpenReadAsync();
+
+        Assert.True(stream.CanRead);
+        Assert.False(stream.CanWrite);
+    }
+
+    #endregion
+
+    #region Write
+
+    [Fact]
+    public void Write_NullStream_ThrowException()
+    {
+        var file = GetFile();
+        Assert.Throws<ArgumentNullException>(() => file.Write(null!));
+    }
+
+    [Fact]
+    public void Write_ReadonlyFile_ThrowException()
+    {
+        if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
+            return;
+
+        var file = GetExistedFile();
+        file.UpdateMetadata(new FileSystemLinkMetadata() { IsReadOnly = true });
+        using var ms = new MemoryStream("test"u8.ToArray());
+
+        if (file.IsReadOnly)
+            Assert.Throws<IOException>(() => file.Write(ms));
+    }
+
+    [Fact]
+    public void Write_NotExistsLocalDisc_ThrowException()
+    {
+        if (DefaultFileSystem != FileSystem.Local)
+            return;
+
+        var file = FileSystem.Local.GetFile("Y://test.txt");
+        using var ms = new MemoryStream([]);
+
+        Assert.Throws<DirectoryNotFoundException>(() => file.Write(ms));
+    }
+
+    [Fact]
+    public void Write_EmptyContent_CorrectResult()
+    {
+        var file = GetFile();
+        using var ms = new MemoryStream([]);
+        file.Write(ms);
+        var result = file.ReadAllText();
+
+        Assert.Equal(string.Empty, result);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Write_CorrectResult(bool exists)
+    {
+        var file = exists ? GetExistedFile() : GetFile();
+        const string text = "test";
+        using var ms = new MemoryStream(Encoding.UTF8.GetBytes(text));
+        file.Write(ms);
+
+        var result = file.ReadAllText(Encoding.UTF8);
+
+        Assert.True(file.Exists);
+        Assert.Equal(text, result);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OpenWrite_CorrectResult(bool exists)
+    {
+        var file = exists ? GetExistedFile() : GetFile();
+        const string text = "test";
+
+        using (var ms = new MemoryStream(Encoding.UTF8.GetBytes(text)))
+        using (var ws = file.OpenWrite())
+            ms.CopyTo(ws);
+
+        var result = file.ReadAllText(Encoding.UTF8);
+
+        Assert.True(file.Exists);
+        Assert.Equal(text, result);
+    }
+
+    #endregion
+
+    #region WriteAsync
+
+    [Fact]
+    public async Task WriteAsync_NullStream_ThrowException()
+    {
+        var file = GetFile();
+        await Assert.ThrowsAsync<ArgumentNullException>(() => file.WriteAsync(null!));
+    }
+
+    [Fact]
+    public async Task WriteAsync_ReadonlyFile_ThrowException()
+    {
+        if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
+            return;
+
+        var file = GetExistedFile();
+        await file.UpdateMetadataAsync(new FileSystemLinkMetadata() { IsReadOnly = true });
+        await using var ms = new MemoryStream("test"u8.ToArray());
+
+        if (file.IsReadOnly)
+            await Assert.ThrowsAsync<IOException>(() => file.WriteAsync(ms));
+    }
+
+    [Fact]
+    public async Task WriteAsync_EmptyContent_CorrectResult()
+    {
+        var file = GetFile();
+        await using var ms = new MemoryStream([]);
+        await file.WriteAsync(ms);
+        var result = await file.ReadAllTextAsync();
+
+        Assert.Equal(string.Empty, result);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WriteAsync_CorrectResult(bool exists)
+    {
+        var file = exists ? GetExistedFile() : GetFile();
+        const string text = "test";
+        await using var ms = new MemoryStream(Encoding.UTF8.GetBytes(text));
+        await file.WriteAsync(ms);
+
+        var result = await file.ReadAllTextAsync(Encoding.UTF8);
+
+        Assert.True(file.Exists);
+        Assert.Equal(text, result);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OpenWriteAsync_CorrectResult(bool exists)
+    {
+        var file = exists ? GetExistedFile() : GetFile();
+        const string text = "test";
+
+        await using (var ms = new MemoryStream(Encoding.UTF8.GetBytes(text)))
+        await using (var ws = await file.OpenWriteAsync())
+            await ms.CopyToAsync(ws);
+
+        var result = await file.ReadAllTextAsync(Encoding.UTF8);
+
+        Assert.True(file.Exists);
+        Assert.Equal(text, result);
+    }
+
+    #endregion
+
+    #region Read
+
+    [Fact]
+    public void Read_ToStream_CorrectResult()
+    {
+        var file = GetFile();
+        file.WriteAllText("test");
+
+        using var ms = new MemoryStream();
+        file.Read(ms);
+
+        Assert.Equal("test", Encoding.UTF8.GetString(ms.ToArray()));
+    }
+
+    [Fact]
+    public async Task ReadAsync_ToStream_CorrectResult()
+    {
+        var file = GetFile();
+        await file.WriteAllTextAsync("test");
+
+        await using var ms = new MemoryStream();
+        await file.ReadAsync(ms);
+
+        Assert.Equal("test", Encoding.UTF8.GetString(ms.ToArray()));
+    }
+
+    [Fact]
+    public void OpenReadWrite_CorrectResult()
+    {
+        var file = GetFile();
+        file.WriteAllText("test");
+
+        using (var stream = file.OpenReadWrite())
+        {
+            Assert.True(stream.CanRead);
+            Assert.True(stream.CanWrite);
+        }
+
+        Assert.Equal("test", file.ReadAllText(Encoding.UTF8));
+    }
+
+    [Fact]
+    public async Task OpenReadWriteAsync_CorrectResult()
+    {
+        var file = GetFile();
+        await file.WriteAllTextAsync("test");
+
+        await using (var stream = await file.OpenReadWriteAsync())
+        {
+            Assert.True(stream.CanRead);
+            Assert.True(stream.CanWrite);
+        }
+
+        Assert.Equal("test", await file.ReadAllTextAsync(Encoding.UTF8));
+    }
+
+    [Fact]
+    public async Task OpenAsync_Read_CorrectResult()
+    {
+        var file = GetFile();
+        await file.WriteAllTextAsync("test");
+
+        await using var stream = await file.OpenAsync(FileAccess.Read);
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+
+        Assert.Equal("test", await reader.ReadToEndAsync());
+    }
+
+    #endregion
+
+    #region HasEqualContent
+
+    [Fact]
+    public void HasEqualContent_NotExisted()
+    {
+        var file = GetFile();
+        Assert.True(file.HasEqualContent(file));
+    }
+
+    [Fact]
+    public void HasEqualContent_OtherNull_ThrowsException()
+    {
+        var file = GetFile();
+        Assert.Throws<NullReferenceException>(() => file.HasEqualContent(null!));
+    }
+
+    [Fact]
+    public void HasEqualContent_Same_CorrectResult()
+    {
+        var file = GetExistedFile();
+        var result = file.HasEqualContent(file);
+
+        Assert.True(result);
+    }
+
+    [Fact]
+    public void HasEqualContent_OtherSameContent_CorrectResult()
+    {
+        var file = GetExistedFile();
+        file.WriteAllText("test");
+
+        var other = GetExistedFile();
+        other.WriteAllText("test");
+        var result = file.HasEqualContent(other);
+
+        Assert.True(result);
+    }
+
+    [Fact]
+    public void HasEqualContent_OtherContent_CorrectResult()
+    {
+        var file = GetExistedFile();
+        file.WriteAllText("test1");
+
+        var other = GetExistedFile();
+        other.WriteAllText("test2");
+        var result = file.HasEqualContent(other);
+
+        Assert.False(result);
+    }
+
+    #endregion
+
+    #region HasEqualContentAsync
+
+    [Fact]
+    public async Task HasEqualContentAsync_NotExisted_ThrowsException()
+    {
+        var file = GetFile();
+        Assert.True(await file.HasEqualContentAsync(file));
+    }
+
+    [Fact]
+    public async Task HasEqualContentAsync_OtherNull_ThrowsException()
+    {
+        var file = GetFile();
+        await Assert.ThrowsAsync<NullReferenceException>(() => file.HasEqualContentAsync(null!));
+    }
+
+    [Fact]
+    public async Task HasEqualContentAsync_Same_CorrectResult()
+    {
+        var file = GetExistedFile();
+        var result = await file.HasEqualContentAsync(file);
+
+        Assert.True(result);
+    }
+
+    [Fact]
+    public async Task HasEqualContentAsync_OtherSameContent_CorrectResult()
+    {
+        var file = GetExistedFile();
+        await file.WriteAllTextAsync("test");
+
+        var other = GetExistedFile();
+        await other.WriteAllTextAsync("test");
+        var result = await file.HasEqualContentAsync(other);
+
+        Assert.True(result);
+    }
+
+    [Fact]
+    public async Task HasEqualContentAsync_OtherContent_CorrectResult()
+    {
+        var file = GetExistedFile();
+        await file.WriteAllTextAsync("test1");
+
+        var other = GetExistedFile();
+        await other.WriteAllTextAsync("test2");
+        var result = await file.HasEqualContentAsync(other);
+
+        Assert.False(result);
+    }
+
+    #endregion
+
+    #region SpecialCharacters
+
+    [Theory]
+    [InlineData("file with spaces.txt")]
+    [InlineData("file-with-dashes_and_underscores.txt")]
+    [InlineData("file (with parens) [and brackets].txt")]
+    [InlineData("file's apostrophe & ampersand + plus % percent.txt")]
+    [InlineData("unicode-日本語-file.txt")]
+    [InlineData("emoji-😀-file.txt")]
+    [InlineData("two.dots.in.name.txt")]
+    public void WriteAllText_ThenReadAllText_SpecialCharactersInName_RoundTrips(string fileName)
+    {
+        // FluentFTP's sanitizer rejects any path containing '%' as a potential FTP-injection attempt (it looks like URL percent-encoding), unless SanitizeUrlEncoding/SanitizerMode is overridden.
+        if (DefaultFileSystem.Kind == "ftp" && fileName.Contains('%'))
+            return;
+
+        var file = GetDirectory().GetFile(fileName);
+
+        file.WriteAllText("content");
+
+        Assert.True(file.Exists);
+        Assert.Equal(fileName, file.Name);
+        Assert.Equal("content", file.ReadAllText());
+    }
+
+    #endregion
 }
