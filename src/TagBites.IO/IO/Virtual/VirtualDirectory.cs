@@ -108,7 +108,12 @@ public class VirtualDirectory
         protected override void OnItemRemoved(int index, VirtualDirectoryEntry item)
         {
             base.OnItemRemoved(index, item);
+
             _entriesMap.Remove(item.Name.ToLower());
+
+            // Aliases are registered together with the name, so they have to be dropped together with it - otherwise they keep resolving to a removed entry.
+            foreach (var alias in item.Aliases)
+                _entriesMap.Remove(alias.ToLower());
         }
     }
 }

@@ -39,6 +39,24 @@ public class VirtualFileSystemTests
     }
 
     [Fact]
+    public void Entries_RemovedEntry_ReleasesItsAliases()
+    {
+        var backing = FileSystem.CreateMemory();
+        backing.GetFile("file.txt").WriteAllText("hello");
+
+        var virtualDirectory = new VirtualDirectory();
+        var entry = new VirtualDirectoryEntry(backing.GetDirectory("/"), "a", "aa1");
+        virtualDirectory.Entries.Add(entry);
+        virtualDirectory.Entries.Remove(entry);
+
+        // Re-adding the same aliases must not collide with registrations left over from the removed entry.
+        virtualDirectory.Entries.Add(new VirtualDirectoryEntry(backing.GetDirectory("/"), "a", "aa1"));
+        var root = virtualDirectory.ToDirectory();
+
+        Assert.Equal("hello", root.GetFile("aa1/file.txt").ReadAllText());
+    }
+
+    [Fact]
     public void ToDirectory_NestedEmptyVirtualDirectory_ListsMountedChildren()
     {
         var backing1 = FileSystem.CreateMemory();
