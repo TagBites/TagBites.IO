@@ -1,7 +1,7 @@
 using System.IO;
 using TagBites.IO.Operations;
 
-namespace TagBites.IO.Tests.Core;
+namespace TagBites.IO.Tests.FileSystems;
 
 // Keeps every overwritten content of a file as a version, so the public file history API has a backing store to run against - no shipped provider implements IFileSystemHistoryOperations.
 internal sealed class VersioningFileSystemOperations : IFileSystemWriteOperations, IFileSystemHistoryOperations

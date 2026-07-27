@@ -1,6 +1,6 @@
 using System.IO;
 using TagBites.IO.Operations;
-using TagBites.IO.Tests.Core;
+using TagBites.IO.Tests.FileSystems;
 using Xunit;
 
 namespace TagBites.IO.Tests;
