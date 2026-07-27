@@ -198,8 +198,8 @@ public class ListCollectionTests
 
         Assert.Equal(1, collection.IndexOf("b"));
         Assert.Equal(-1, collection.IndexOf("c"));
-        Assert.True(collection.Contains("a"));
-        Assert.False(collection.Contains("c"));
+        Assert.Contains("a", collection);
+        Assert.DoesNotContain("c", collection);
     }
 
     [Fact]
@@ -327,9 +327,9 @@ public class ListCollectionTests
     {
         var collection = new ReadOnlyListCollection { "a" };
 
-        Assert.Equal(1, collection.Count);
+        Assert.Single(collection);
         Assert.Equal("a", collection[0]);
-        Assert.True(collection.Contains("a"));
+        Assert.Contains("a", collection);
     }
 
     private class RecordingListCollection : ListCollection<string>
