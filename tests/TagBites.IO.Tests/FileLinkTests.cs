@@ -142,17 +142,17 @@ public abstract class FileLinkTests : UnitTestBase
     #endregion
 
 
-    #region Read
+    #region OpenRead
 
     [Fact]
-    public void Read_NotExisted_ThrowsException()
+    public void OpenRead_NotExisted_ThrowsFileNotFoundException()
     {
         var file = GetFile();
         Assert.Throws<FileNotFoundException>(() => file.OpenRead().Dispose());
     }
 
     [Fact]
-    public void Read_Existed_ThrowsException()
+    public void OpenRead_Existed_ReturnsReadOnlyStream()
     {
         var file = GetExistedFile();
         using var stream = file.OpenRead();
@@ -163,17 +163,17 @@ public abstract class FileLinkTests : UnitTestBase
 
     #endregion
 
-    #region ReadAsync
+    #region OpenReadAsync
 
     [Fact]
-    public async Task ReadAsync_NotExisted_ThrowsException()
+    public async Task OpenReadAsync_NotExisted_ThrowsFileNotFoundExceptionAsync()
     {
         var file = GetFile();
         await Assert.ThrowsAsync<FileNotFoundException>(async () => await (await file.OpenReadAsync()).DisposeAsync());
     }
 
     [Fact]
-    public async Task ReadAsync_Existed_ThrowsException()
+    public async Task OpenReadAsync_Existed_ReturnsReadOnlyStreamAsync()
     {
         var file = GetExistedFile();
         await using var stream = await file.OpenReadAsync();

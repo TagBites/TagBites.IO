@@ -18,10 +18,10 @@ public class FileSystemExtensionsTests : UnitTestBase
         [Encoding.UTF8]
     ];
 
-    #region ReadAllBytesAsync
+    #region ReadAllBytes
 
     [Fact]
-    [Trait("Category", nameof(FileSystemExtensions.WriteAllText))]
+    [Trait("Category", nameof(FileSystemExtensions.ReadAllBytes))]
     public void ReadAllBytes_DefaultEncoding_CorrectResult()
     {
         var content = "test content \n test content"u8.ToArray();
@@ -39,7 +39,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     #region ReadAllBytesAsync
 
     [Fact]
-    [Trait("Category", nameof(FileSystemExtensions.WriteAllText))]
+    [Trait("Category", nameof(FileSystemExtensions.ReadAllBytesAsync))]
     public async Task ReadAllBytesAsync_DefaultEncoding_CorrectResult()
     {
         var content = "test content \n test content"u8.ToArray();
@@ -184,7 +184,6 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.RenameAsync))]
     public async Task RenameAsync_Valid_CorrectResult()
     {
-        // TODO waiting for result
         var directory = GetExistedDirectory();
         var newDirectoryName = GetName(1);
         var newDirectory = await directory.RenameAsync(newDirectoryName);
@@ -200,7 +199,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.Move))]
     public void Move_NotExistedFile_ThrowsException()
     {
-        var source = GetDirectory(0).GetFile(GetName(0) + ".txt"); ;
+        var source = GetDirectory(0).GetFile(GetName(0) + ".txt");
         var destination = GetExistedDirectory().GetFile(GetName(1) + ".txt");
         Assert.ThrowsAny<Exception>(() => source.Move(destination));
     }
