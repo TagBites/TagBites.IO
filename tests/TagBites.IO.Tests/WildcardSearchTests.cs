@@ -11,7 +11,7 @@ public class WildcardSearchTests
     [InlineData("*b*", "ab.txt,b.log,sub")]
     [InlineData("nomatch*", "")]
     [InlineData("A.TXT", "a.txt")]
-    public void SearchPattern_MatchesExpectedLinks(string searchPattern, string expected)
+    public void SearchPattern_MatchesExpectedLinks(string? searchPattern, string expected)
     {
         var directory = CreateTree();
 
@@ -23,7 +23,7 @@ public class WildcardSearchTests
     [Theory]
     [InlineData("?.txt", "a.txt")]
     [InlineData("??.txt", "ab.txt")]
-    public void SearchPattern_SingleCharacterWildcard_MatchesExpectedLinks(string searchPattern, string expected)
+    public void SearchPattern_SingleCharacterWildcard_MatchesExpectedLinks(string? searchPattern, string expected)
     {
         var directory = CreateTree();
 

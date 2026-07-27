@@ -10,9 +10,9 @@ public class FileSystemTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    public void GetExisting_NullOrEmptyRelativeFullName_ReturnNull(string relativeName)
+    public void GetExisting_NullOrEmptyRelativeFullName_ReturnNull(string? relativeName)
     {
-        Assert.Throws<ArgumentException>(() => FileSystem.Local.GetExisting(relativeName));
+        Assert.Throws<ArgumentException>(() => FileSystem.Local.GetExisting(relativeName!));
     }
 
     [Fact]
@@ -55,9 +55,9 @@ public class FileSystemTests
     [InlineData(null)]
     [InlineData("")]
     //[InlineData(".")]
-    public void GetFile_NullEmptyFullName_ThrowsException(string fullName)
+    public void GetFile_NullEmptyFullName_ThrowsException(string? fullName)
     {
-        Assert.Throws<ArgumentException>(() => FileSystem.Local.GetFile(fullName));
+        Assert.Throws<ArgumentException>(() => FileSystem.Local.GetFile(fullName!));
     }
 
     [Fact]
@@ -76,9 +76,9 @@ public class FileSystemTests
     [InlineData(null)]
     [InlineData("")]
     //[InlineData(".")]
-    public void GetDirectory_NullEmptyFullName_ThrowsException(string fullName)
+    public void GetDirectory_NullEmptyFullName_ThrowsException(string? fullName)
     {
-        Assert.Throws<ArgumentException>(() => FileSystem.Local.GetDirectory(fullName));
+        Assert.Throws<ArgumentException>(() => FileSystem.Local.GetDirectory(fullName!));
     }
 
     [Fact]
