@@ -170,4 +170,110 @@ public class PathTests
     }
 
     #endregion
+
+    #region CorrectSeparators
+
+    [Theory]
+    [InlineData("a\\b\\c", "a/b/c")]
+    [InlineData("a/b/c", "a/b/c")]
+    [InlineData("a\\b/c", "a/b/c")]
+    [InlineData("a//b", "a/b")]
+    [InlineData("a\\\\b", "a/b")]
+    [InlineData("a///b", "a/b")]
+    [InlineData("a/b/", "a/b")]
+    [InlineData("/a", "/a")]
+    [InlineData("//a", "/a")]
+    public void CorrectSeparators_UnifiesAndCollapses(string path, string expected)
+    {
+        Assert.Equal(expected, Path.CorrectSeparators(path, '/'));
+    }
+
+    [Theory]
+    [InlineData("a/b/c", "a\\b\\c")]
+    [InlineData("C:/", "C:\\")]
+    [InlineData("C:\\a\\", "C:\\a")]
+    public void CorrectSeparators_KeepsDriveRootSeparator(string path, string expected)
+    {
+        // A trailing separator is trimmed everywhere except right after a drive letter, where it is part of the root.
+        Assert.Equal(expected, Path.CorrectSeparators(path, '\\'));
+    }
+
+    [Theory]
+    [InlineData("\\\\server\\share", "\\\\server\\share")]
+    [InlineData("//server/share", "\\\\server\\share")]
+    public void CorrectSeparators_AcceptNetworkPath_KeepsLeadingDoubleSeparator(string path, string expected)
+    {
+        Assert.Equal(expected, Path.CorrectSeparators(path, '\\', true));
+    }
+
+    [Fact]
+    public void CorrectSeparators_NetworkPathNotAccepted_CollapsesLeadingSeparators()
+    {
+        Assert.Equal("\\server\\share", Path.CorrectSeparators("\\\\server\\share", '\\'));
+    }
+
+    #endregion
+
+    #region Argument validation
+
+    [Theory]
+    [InlineData("name")]
+    [InlineData("a/b")]
+    [InlineData("a b")]
+    public void ArgumentIsValidDirectoryName_Valid_DoesNotThrow(string value)
+    {
+        Path.ArgumentIsValidDirectoryName(value, nameof(value));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("a\0b")]
+    public void ArgumentIsValidDirectoryName_Invalid_ThrowsArgumentException(string value)
+    {
+        var exception = Assert.Throws<ArgumentException>(() => Path.ArgumentIsValidDirectoryName(value, "directoryName"));
+        Assert.Equal("directoryName", exception.ParamName);
+    }
+
+    [Theory]
+    [InlineData("file.txt")]
+    [InlineData("file")]
+    public void ArgumentIsValidFileName_Valid_DoesNotThrow(string value)
+    {
+        Path.ArgumentIsValidFileName(value, nameof(value));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("a/b.txt")]
+    [InlineData("a\\b.txt")]
+    public void ArgumentIsValidFileName_Invalid_ThrowsArgumentException(string value)
+    {
+        // A file name must be a single segment, so a separator makes it invalid even though the same text is a valid path.
+        var exception = Assert.Throws<ArgumentException>(() => Path.ArgumentIsValidFileName(value, "fileName"));
+        Assert.Equal("fileName", exception.ParamName);
+    }
+
+    [Theory]
+    [InlineData("file.txt")]
+    [InlineData("a/b/file.txt")]
+    [InlineData("a\\b\\file.txt")]
+    public void ArgumentIsValidFullFileName_Valid_DoesNotThrow(string value)
+    {
+        Path.ArgumentIsValidFullFileName(value, nameof(value));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("a/")]
+    [InlineData("a\0b/file.txt")]
+    public void ArgumentIsValidFullFileName_Invalid_ThrowsArgumentException(string value)
+    {
+        var exception = Assert.Throws<ArgumentException>(() => Path.ArgumentIsValidFullFileName(value, "fullFileName"));
+        Assert.Equal("fullFileName", exception.ParamName);
+    }
+
+    #endregion
 }
