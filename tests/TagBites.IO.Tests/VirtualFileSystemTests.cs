@@ -198,6 +198,79 @@ public class VirtualFileSystemTests
     }
 
     [Fact]
+    public void IsUpToDateResolve_ReportsNotUpToDate_ResolvesEntriesAgain()
+    {
+        var virtualDirectory = new VirtualDirectory();
+        var resolveCount = 0;
+        virtualDirectory.EntriesResolve += (_, _) => resolveCount++;
+        virtualDirectory.IsUpToDateResolve += (_, e) => e.IsUpToDate = false;
+
+        var root = virtualDirectory.ToDirectory();
+        root.GetFiles();
+        root.GetFiles();
+
+        Assert.Equal(2, resolveCount);
+    }
+
+    [Fact]
+    public void IsUpToDateResolve_ReportsUpToDate_KeepsResolvedEntries()
+    {
+        var virtualDirectory = new VirtualDirectory();
+        var resolveCount = 0;
+        virtualDirectory.EntriesResolve += (_, _) => resolveCount++;
+        virtualDirectory.IsUpToDateResolve += (_, _) => { };
+
+        var root = virtualDirectory.ToDirectory();
+        root.GetFiles();
+        root.GetFiles();
+
+        Assert.Equal(1, resolveCount);
+    }
+
+    [Fact]
+    public void EntriesResolve_WaitFor_IsAwaitedBeforeEntriesAreUsed()
+    {
+        var backing = FileSystem.CreateMemory();
+        backing.GetFile("file.txt").WriteAllText("hello");
+
+        var virtualDirectory = new VirtualDirectory();
+        virtualDirectory.EntriesResolve += (_, e) => e.WaitFor(Task.Run(async () =>
+        {
+            await Task.Delay(20);
+            e.Entries.Add(new VirtualDirectoryEntry(backing.GetDirectory("/"), "mounted"));
+        }));
+
+        var root = virtualDirectory.ToDirectory();
+
+        Assert.Equal("hello", root.GetFile("mounted/file.txt").ReadAllText());
+    }
+
+    [Fact]
+    public void EntriesResolve_WaitForNull_ThrowsArgumentNullException()
+    {
+        var virtualDirectory = new VirtualDirectory();
+        virtualDirectory.EntriesResolve += (_, e) => e.WaitFor(null!);
+
+        var root = virtualDirectory.ToDirectory();
+
+        Assert.ThrowsAny<ArgumentNullException>(() => root.GetFiles());
+    }
+
+    [Fact]
+    public void Entries_AfterToDirectory_IsReadOnly()
+    {
+        var virtualDirectory = new VirtualDirectory
+        {
+            Entries = { new VirtualDirectoryEntry("b") }
+        };
+
+        virtualDirectory.ToDirectory();
+
+        Assert.True(virtualDirectory.Entries.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => virtualDirectory.Entries.Add(new VirtualDirectoryEntry("c")));
+    }
+
+    [Fact]
     public void NeedRefresh_ForcesEntriesToResolveAgain()
     {
         var virtualDirectory = new VirtualDirectory();
