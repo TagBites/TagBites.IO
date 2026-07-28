@@ -99,6 +99,95 @@ public class StreamTests
     }
 
     [Fact]
+    public void ProxyStream_ReadByteAndWriteByte_GoThroughInnerStream()
+    {
+        var inner = new MemoryStream();
+        using var stream = new NotifyOnCloseStream(inner, null);
+
+        stream.WriteByte(42);
+        stream.Position = 0;
+
+        Assert.Equal(42, stream.ReadByte());
+        Assert.Equal(-1, stream.ReadByte());
+    }
+
+    [Fact]
+    public void ProxyStream_BeginEndWrite_WritesToInnerStream()
+    {
+        var inner = new MemoryStream();
+        using (var stream = new NotifyOnCloseStream(inner, null))
+        {
+            var buffer = Encoding.UTF8.GetBytes("content");
+            stream.EndWrite(stream.BeginWrite(buffer, 0, buffer.Length, null!, null!));
+        }
+
+        Assert.Equal("content", Encoding.UTF8.GetString(inner.ToArray()));
+    }
+
+    [Fact]
+    public void ProxyStream_BeginEndRead_ReadsFromInnerStream()
+    {
+        using var stream = new NotifyOnCloseStream(ToStream("content"), null);
+        var buffer = new byte[7];
+
+        var read = stream.EndRead(stream.BeginRead(buffer, 0, buffer.Length, null!, null!));
+
+        Assert.Equal(7, read);
+        Assert.Equal("content", Encoding.UTF8.GetString(buffer));
+    }
+
+    [Fact]
+    public void ProxyStream_Flush_DoesNotThrow()
+    {
+        using var stream = new NotifyOnCloseStream(new MemoryStream(), null);
+
+        stream.WriteByte(1);
+        stream.Flush();
+    }
+
+    [Fact]
+    public async Task ProxyStream_FlushAsync_DoesNotThrowAsync()
+    {
+        using var stream = new NotifyOnCloseStream(new MemoryStream(), null);
+
+        stream.WriteByte(1);
+        await stream.FlushAsync();
+    }
+
+    [Fact]
+    public async Task ProxyStream_CopyToAsync_CopiesInnerContentAsync()
+    {
+        using var stream = new NotifyOnCloseStream(ToStream("content"), null);
+        using var target = new MemoryStream();
+
+        await stream.CopyToAsync(target);
+
+        Assert.Equal("content", Encoding.UTF8.GetString(target.ToArray()));
+    }
+
+    [Fact]
+    public void ProxyStream_Timeouts_ThrowLikeTheInnerStream()
+    {
+        using var stream = new NotifyOnCloseStream(new MemoryStream(), null);
+
+        // MemoryStream does not support timeouts, and the proxy forwards that behavior instead of inventing its own.
+        Assert.False(stream.CanTimeout);
+        Assert.Throws<InvalidOperationException>(() => stream.ReadTimeout);
+        Assert.Throws<InvalidOperationException>(() => stream.WriteTimeout);
+    }
+
+    [Fact]
+    public void ProxyStream_EqualsAndHashCode_ComeFromInnerStream()
+    {
+        var inner = new MemoryStream();
+        using var stream = new NotifyOnCloseStream(inner, null);
+
+        Assert.True(stream.Equals(inner));
+        Assert.Equal(inner.GetHashCode(), stream.GetHashCode());
+        Assert.Equal(inner.ToString(), stream.ToString());
+    }
+
+    [Fact]
     public void ProxyStream_Close_ClosesInnerStream()
     {
         var inner = new MemoryStream();
