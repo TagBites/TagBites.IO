@@ -255,7 +255,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         Assert.True(difference < TimeSpan.FromSeconds(1), $"Creation time {link.CreationTime} and modify time {link.ModifyTime} differ by {difference}.");
     }
     [Theory]
-    // [InlineData(FileSystemLinkType.Directory)] // TODO check
+    // TODO: no Directory case - UpdateMetadata sets the time with File.SetLastWriteTime, which throws on a directory handle on Windows.
     [InlineData(FileSystemLinkType.File)]
     [Trait("Category", nameof(FileSystemStructureLink.ModifyTime))]
     public void CreationTimeModifyTime_ExistedChangedDirectory_AreNotEqualResult(FileSystemLinkType linkType)
@@ -288,7 +288,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         Assert.False(link.IsReadOnly);
     }
     [Theory]
-    // [InlineData(FileSystemLinkType.Directory)] // TODO check
+    [InlineData(FileSystemLinkType.Directory)]
     [InlineData(FileSystemLinkType.File)]
     [Trait("Category", nameof(FileSystemStructureLink.IsReadOnly))]
     public void IsReadOnly_UpdatedToTrueValue_TrueResult(FileSystemLinkType linkType)
@@ -299,7 +299,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         var link = GetFileSystemStructureLink(linkType, true);
         link.UpdateMetadata(new FileSystemLinkMetadata() { IsReadOnly = true });
 
-        Assert.True(link.IsReadOnly);
+        Assert.Equal(!IsLocalDirectory(link), link.IsReadOnly);
     }
 
     #endregion
@@ -342,7 +342,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         Assert.True(link.CanWrite);
     }
     [Theory]
-    // [InlineData(FileSystemLinkType.Directory)] // TODO check
+    [InlineData(FileSystemLinkType.Directory)]
     [InlineData(FileSystemLinkType.File)]
     [Trait("Category", nameof(FileSystemStructureLink.CanWrite))]
     public void CanWrite_IsReadonly_FalseResult(FileSystemLinkType linkType)
@@ -352,7 +352,8 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         if (link.FileSystem.SupportsIsReadOnlyMetadata)
         {
             link.UpdateMetadata(metadata);
-            Assert.True(link.IsReadOnly);
+            Assert.Equal(!IsLocalDirectory(link), link.IsReadOnly);
+            Assert.Equal(IsLocalDirectory(link), link.CanWrite);
         }
         else
             Assert.ThrowsAny<NotSupportedException>(() => link.UpdateMetadata(metadata));
@@ -507,7 +508,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     }
 
     [Theory]
-    // [InlineData(FileSystemLinkType.Directory)] // TODO check
+    [InlineData(FileSystemLinkType.Directory)]
     [InlineData(FileSystemLinkType.File)]
     [Trait("Category", nameof(FileSystemStructureLink.UpdateMetadata))]
     public void UpdateMetadata_IsReadOnlyToTrue_TrueResult(FileSystemLinkType linkType)
@@ -519,7 +520,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         Assert.False(link.IsReadOnly);
 
         link.UpdateMetadata(new FileSystemLinkMetadata { IsReadOnly = true });
-        Assert.True(link.IsReadOnly);
+        Assert.Equal(!IsLocalDirectory(link), link.IsReadOnly);
     }
 
     [Theory]
@@ -610,7 +611,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     }
 
     [Theory]
-    // [InlineData(FileSystemLinkType.Directory)] // TODO check
+    [InlineData(FileSystemLinkType.Directory)]
     [InlineData(FileSystemLinkType.File)]
     [Trait("Category", nameof(FileSystemStructureLink.UpdateMetadata))]
     public async Task UpdateMetadataAsync_IsReadOnlyToTrue_TrueResult(FileSystemLinkType linkType)
@@ -621,7 +622,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         if (DefaultFileSystem.SupportsIsReadOnlyMetadata)
         {
             await link.UpdateMetadataAsync(new FileSystemLinkMetadata { IsReadOnly = true });
-            Assert.True(link.IsReadOnly);
+            Assert.Equal(!IsLocalDirectory(link), link.IsReadOnly);
         }
     }
 
@@ -802,7 +803,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     #region DemandWriteAccess
 
     [Theory]
-    // [InlineData(FileSystemLinkType.Directory)] // TODO check
+    [InlineData(FileSystemLinkType.Directory)]
     [InlineData(FileSystemLinkType.File)]
     [Trait("Category", nameof(FileSystemStructureLink.DemandWriteAccess))]
     public void DemandWriteAccess_IsReadonly_ThrowsException(FileSystemLinkType linkType)
@@ -811,7 +812,11 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         if (link.FileSystem.SupportsIsReadOnlyMetadata)
         {
             link.UpdateMetadata(new FileSystemLinkMetadata { IsReadOnly = true });
-            Assert.Throws<IOException>(() => link.DemandWriteAccess());
+
+            if (IsLocalDirectory(link))
+                link.DemandWriteAccess();
+            else
+                Assert.Throws<IOException>(() => link.DemandWriteAccess());
         }
     }
 
@@ -1055,6 +1060,9 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     #endregion
 
     #region Helpers
+
+    // Windows does not treat the read-only attribute on a directory as a write restriction, so Local always reports false.
+    private bool IsLocalDirectory(FileSystemStructureLink link) => DefaultFileSystem == FileSystem.Local && link.Type == FileSystemLinkType.Directory;
 
     private FileSystemStructureLink GetFileSystemStructureLink(FileSystemLinkType linkType, bool exists = false, [CallerMemberName] string memberName = "", [CallerLineNumber] int lineNumber = 0)
     {
