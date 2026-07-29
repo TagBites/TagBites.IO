@@ -859,6 +859,132 @@ public class FileSystemExtensionsTests : UnitTestBase
 
     [Fact]
     [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public void Copy_ConflictResolveModeOverwrite_ReplacesDestinationContent()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("new");
+        var destination = GetExistedFile(1);
+        destination.WriteAllText("old");
+
+        source.Copy(destination, FileSystemConflictResolveMode.Overwrite);
+
+        Assert.Equal("new", destination.ReadAllText());
+        Assert.True(source.Exists);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public void Move_ConflictResolveModeOverwrite_ReplacesDestinationAndRemovesSource()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("new");
+        var destination = GetExistedFile(1);
+        destination.WriteAllText("old");
+
+        source.Move(destination, FileSystemConflictResolveMode.Overwrite);
+
+        Assert.Equal("new", destination.ReadAllText());
+        Assert.False(source.Exists);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public void Copy_ConflictResolveModeSkip_LeavesDestinationUntouched()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("new");
+        var destination = GetExistedFile(1);
+        destination.WriteAllText("old");
+
+        source.Copy(destination, FileSystemConflictResolveMode.Skip);
+
+        Assert.Equal("old", destination.ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveDelegate))]
+    public void Copy_ConflictResolver_IsCalledWithBothLinks()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("new");
+        var destination = GetExistedFile(1);
+        destination.WriteAllText("old");
+
+        IFileSystemLink? resolvedSource = null;
+        IFileSystemLink? resolvedDestination = null;
+
+        source.Copy(destination, (s, d) =>
+        {
+            resolvedSource = s;
+            resolvedDestination = d;
+            return FileSystemConflictResolveMode.Overwrite;
+        });
+
+        Assert.Equal(source.FullName, resolvedSource!.FullName);
+        Assert.Equal(destination.FullName, resolvedDestination!.FullName);
+        Assert.Equal("new", destination.ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveDelegate))]
+    public void Copy_ConflictResolverReturnsSkip_LeavesDestinationUntouched()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("new");
+        var destination = GetExistedFile(1);
+        destination.WriteAllText("old");
+
+        source.Copy(destination, (_, _) => FileSystemConflictResolveMode.Skip);
+
+        Assert.Equal("old", destination.ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveDelegate))]
+    public void Copy_ConflictResolverReturnsError_ThrowsIOException()
+    {
+        var source = GetExistedFile();
+        var destination = GetExistedFile(1);
+
+        Assert.Throws<IOException>(() => source.Copy(destination, (_, _) => FileSystemConflictResolveMode.Error));
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveDelegate))]
+    public void Copy_ConflictResolver_IsNotCalledWithoutConflict()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("new");
+        var destination = GetDirectory().GetFile("missing.txt");
+
+        var called = false;
+        source.Copy(destination, (_, _) =>
+        {
+            called = true;
+            return FileSystemConflictResolveMode.Error;
+        });
+
+        Assert.False(called);
+        Assert.Equal("new", destination.ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveDelegate))]
+    public async Task MoveAsync_ConflictResolverReturnsOverwrite_ReplacesDestinationAsync()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("new");
+        var destination = GetExistedFile(1);
+        destination.WriteAllText("old");
+
+        await source.MoveAsync(destination, (_, _) => FileSystemConflictResolveMode.Overwrite);
+
+        Assert.Equal("new", destination.ReadAllText());
+        Assert.False(source.Exists);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
     public void Copy_FileConflictMergeDirectories_ThrowsIOException()
     {
         // MergeDirectories only makes sense for directory conflicts - for a file conflict it behaves like Error.
