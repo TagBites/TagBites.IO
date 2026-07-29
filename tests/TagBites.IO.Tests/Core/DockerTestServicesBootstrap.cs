@@ -5,7 +5,6 @@ using Path = System.IO.Path;
 
 namespace TagBites.IO.Tests.Core;
 
-// Starts the test servers from docker-compose.tests.yml once per assembly load, so no manual "docker compose up -d" is needed.
 internal static class DockerTestServicesBootstrap
 {
     [ModuleInitializer]

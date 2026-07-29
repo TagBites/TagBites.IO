@@ -3,7 +3,6 @@ using TagBites.IO.Operations;
 
 namespace TagBites.IO.Tests.FileSystems;
 
-// Records which member the wrappers under test forwarded to, so delegation can be asserted without a real storage behind it.
 internal sealed class FakeSyncOperations : IFileSystemWriteOperations, IFileSystemDirectReadWriteOperations, IFileSystemHistoryOperations
 {
     public List<string> Items { get; } = [];

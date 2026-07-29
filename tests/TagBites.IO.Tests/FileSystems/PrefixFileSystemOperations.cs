@@ -3,7 +3,6 @@ using TagBites.IO.Operations;
 
 namespace TagBites.IO.Tests.FileSystems;
 
-// Models an object storage: keys only, directories exist purely as a prefix of some key. Records the operations the file system asked for, so behavior driven by FileSystemFlags can be observed.
 internal sealed class PrefixFileSystemOperations : IFileSystemWriteOperations
 {
     private readonly Dictionary<string, byte[]> _objects = new();
