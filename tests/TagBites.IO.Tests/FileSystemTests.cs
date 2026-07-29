@@ -123,4 +123,51 @@ public class FileSystemTests
     }
 
     #endregion
+
+    #region Capabilities
+
+    [Fact]
+    public void Memory_ReportsItsCapabilities()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+
+        Assert.True(fileSystem.SupportsWriteOperations);
+        Assert.True(fileSystem.SupportsSyncOperations);
+        Assert.True(fileSystem.SupportsPermissions);
+        Assert.False(fileSystem.SupportsWatcher);
+    }
+
+    [Fact]
+    public void Local_ReportsItsCapabilities()
+    {
+        Assert.True(FileSystem.Local.SupportsWriteOperations);
+        Assert.True(FileSystem.Local.SupportsSyncOperations);
+        Assert.True(FileSystem.Local.SupportsWatcher);
+    }
+
+    [Fact]
+    public void Memory_ReportsMetadataSupport()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+
+        Assert.True(fileSystem.SupportsIsHiddenMetadata);
+        Assert.True(fileSystem.SupportsIsReadOnlyMetadata);
+        Assert.True(fileSystem.SupportsLastWriteTimeMetadata);
+    }
+
+    [Fact]
+    public void Kind_Memory_IsTheWellKnownValue()
+    {
+        Assert.Equal(KnowFileSystemKind.Memory, FileSystem.CreateMemory().Kind);
+        Assert.Equal(KnowFileSystemKind.Local, FileSystem.Local.Kind);
+    }
+
+    [Fact]
+    public void Name_CreateMemory_IsTheGivenName()
+    {
+        Assert.Equal("named", FileSystem.CreateMemory("named").Name);
+        Assert.Null(FileSystem.CreateMemory().Name);
+    }
+
+    #endregion
 }
