@@ -410,6 +410,11 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     public void Delete_Empty_NonExistedResult(FileSystemLinkType linkType)
     {
         var link = GetFileSystemStructureLink(linkType, true);
+
+        // GetFileSystemStructureLink writes content into a file.
+        if (link is FileLink file)
+            file.WriteAllText(string.Empty);
+
         link.Delete();
 
         Assert.False(link.Exists);
@@ -449,6 +454,10 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     public async Task DeleteAsync_Empty_NonExistedResult(FileSystemLinkType linkType)
     {
         var link = GetFileSystemStructureLink(linkType, true);
+
+        if (link is FileLink file)
+            await file.WriteAllTextAsync(string.Empty);
+
         await link.DeleteAsync();
 
         Assert.False(link.Exists);
