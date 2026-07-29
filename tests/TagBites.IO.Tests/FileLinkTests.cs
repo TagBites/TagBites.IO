@@ -538,4 +538,83 @@ public abstract class FileLinkTests : UnitTestBase
     }
 
     #endregion
+
+    #region Open
+
+    [Fact]
+    [Trait("Category", nameof(FileLink.Open))]
+    public void Open_Read_ReadsContent()
+    {
+        var file = GetExistedFile();
+        file.WriteAllText("content");
+
+        using var stream = file.Open(FileAccess.Read);
+
+        Assert.True(stream.CanRead);
+        Assert.Equal("content", ReadAllText(stream));
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileLink.Open))]
+    public void Open_WriteNewFile_WritesContent()
+    {
+        var file = GetFile();
+
+        using (var stream = file.Open(FileAccess.Write))
+            WriteAllText(stream, "written");
+
+        Assert.Equal("written", file.ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileLink.Open))]
+    public void Open_WriteExistingFile_Fails()
+    {
+        var file = GetExistedFile();
+
+        // Open never overwrites - that is what OpenWrite is for, and it defaults to overwriting. Providers with direct stream access fail on Open, the rest defer the write and fail on close, so the assertion has to cover both.
+        Assert.ThrowsAny<IOException>(() =>
+        {
+            using var stream = file.Open(FileAccess.Write);
+        });
+
+        Assert.Equal("test", file.ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileLink.Open))]
+    public void Open_ReadWriteNewFile_AllowsBothDirections()
+    {
+        var file = GetFile();
+
+        using var stream = file.Open(FileAccess.ReadWrite);
+
+        Assert.True(stream.CanRead);
+        Assert.True(stream.CanWrite);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileLink.OpenAsync))]
+    public async Task OpenAsync_Read_ReadsContentAsync()
+    {
+        var file = GetExistedFile();
+        file.WriteAllText("content");
+
+        using var stream = await file.OpenAsync(FileAccess.Read);
+
+        Assert.Equal("content", ReadAllText(stream));
+    }
+
+    private static string ReadAllText(Stream stream)
+    {
+        using var reader = new StreamReader(stream, Encoding.UTF8, false, 1024, true);
+        return reader.ReadToEnd();
+    }
+    private static void WriteAllText(Stream stream, string content)
+    {
+        var buffer = Encoding.UTF8.GetBytes(content);
+        stream.Write(buffer, 0, buffer.Length);
+    }
+
+    #endregion
 }

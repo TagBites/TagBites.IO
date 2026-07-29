@@ -754,4 +754,53 @@ public abstract class DirectoryLinkTests : UnitTestBase
     }
 
     #endregion
+
+    #region GetExistingLinkAsync
+
+    [Fact]
+    [Trait("Category", nameof(DirectoryLink.GetExistingLinkAsync))]
+    public async Task GetExistingLinkAsync_ExistingFile_ReturnsFileLinkAsync()
+    {
+        var directory = GetExistedDirectory();
+        directory.GetFile("a.txt").WriteAllText("content");
+
+        var link = await directory.GetExistingLinkAsync("a.txt");
+
+        Assert.IsType<FileLink>(link);
+        Assert.Equal(directory.GetFile("a.txt").FullName, link!.FullName);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(DirectoryLink.GetExistingLinkAsync))]
+    public async Task GetExistingLinkAsync_ExistingDirectory_ReturnsDirectoryLinkAsync()
+    {
+        var directory = GetExistedDirectory();
+        directory.GetDirectory("child").Create();
+
+        var link = await directory.GetExistingLinkAsync("child");
+
+        Assert.IsType<DirectoryLink>(link);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(DirectoryLink.GetExistingLinkAsync))]
+    public async Task GetExistingLinkAsync_MissingLink_ReturnsNullAsync()
+    {
+        var directory = GetExistedDirectory();
+
+        Assert.Null(await directory.GetExistingLinkAsync("missing.txt"));
+    }
+
+    [Fact]
+    [Trait("Category", nameof(DirectoryLink.GetExistingLinkAsync))]
+    public async Task GetExistingLinkAsync_EmptyName_ReturnsTheDirectoryItselfAsync()
+    {
+        var directory = GetExistedDirectory();
+
+        var link = await directory.GetExistingLinkAsync(string.Empty);
+
+        Assert.Same(directory, link);
+    }
+
+    #endregion
 }
