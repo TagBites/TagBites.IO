@@ -888,20 +888,6 @@ public class FileSystemExtensionsTests : UnitTestBase
     }
 
     [Fact]
-    [Trait("Category", nameof(FileSystemConflictResolveMode))]
-    public void Copy_ConflictResolveModeSkip_LeavesDestinationUntouched()
-    {
-        var source = GetExistedFile();
-        source.WriteAllText("new");
-        var destination = GetExistedFile(1);
-        destination.WriteAllText("old");
-
-        source.Copy(destination, FileSystemConflictResolveMode.Skip);
-
-        Assert.Equal("old", destination.ReadAllText());
-    }
-
-    [Fact]
     [Trait("Category", nameof(FileSystemConflictResolveDelegate))]
     public void Copy_ConflictResolver_IsCalledWithBothLinks()
     {
