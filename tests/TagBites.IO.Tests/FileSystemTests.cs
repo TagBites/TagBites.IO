@@ -63,9 +63,11 @@ public class FileSystemTests
     [Fact]
     public void GetFile_CorrectResult()
     {
-        var directory = FileSystem.Local.GetFile("test");
+        var file = FileSystem.Local.GetFile("test");
 
-        Assert.NotNull(directory);
+        Assert.Equal("test", file.Name);
+        Assert.Equal(FileSystemLinkType.File, file.Type);
+        Assert.Same(FileSystem.Local, file.FileSystem);
     }
 
     #endregion
@@ -86,7 +88,9 @@ public class FileSystemTests
     {
         var directory = FileSystem.Local.GetDirectory("test");
 
-        Assert.NotNull(directory);
+        Assert.Equal("test", directory.Name);
+        Assert.Equal(FileSystemLinkType.Directory, directory.Type);
+        Assert.Same(FileSystem.Local, directory.FileSystem);
     }
 
     #endregion

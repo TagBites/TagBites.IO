@@ -47,12 +47,14 @@ public abstract class DirectoryLinkTests : UnitTestBase
     }
 
     [Fact]
-    public void GetExistingLink_Directory_CorrectResult()
+    public void GetExistingLink_ExistingFile_ReturnsFileLink()
     {
         var file = GetExistedFile();
+
         var result = file.Parent!.GetExistingLink(file.Name);
 
-        Assert.NotNull(result);
+        Assert.IsType<FileLink>(result);
+        Assert.Equal(file.FullName, result.FullName);
     }
 
     #endregion
@@ -62,9 +64,13 @@ public abstract class DirectoryLinkTests : UnitTestBase
     [Fact]
     public void GetFile_CorrectResult()
     {
-        var result = GetDirectory().GetFile("test");
+        var directory = GetDirectory();
 
-        Assert.NotNull(result);
+        var result = directory.GetFile("test");
+
+        Assert.Equal("test", result.Name);
+        Assert.Equal(FileSystemLinkType.File, result.Type);
+        Assert.Equal(directory.FullName, result.ParentFullName);
     }
 
     #endregion
