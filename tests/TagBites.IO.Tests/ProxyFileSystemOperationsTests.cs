@@ -1,5 +1,6 @@
 using System.IO;
 using TagBites.IO.Operations;
+using TagBites.IO.Tests.FileSystems;
 using Xunit;
 
 namespace TagBites.IO.Tests;
@@ -86,10 +87,12 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public void Dispose_DisposesTheInnerFileSystem()
     {
-        var inner = FileSystem.CreateMemory();
-        var fileSystem = CreateProxy(inner, out _);
+        var operations = new FakeSyncOperations();
+        var fileSystem = CreateProxy(new FileSystem(operations), out _);
 
         fileSystem.Dispose();
+
+        Assert.True(operations.Disposed);
     }
 
     [Fact]

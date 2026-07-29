@@ -3,7 +3,7 @@ using TagBites.IO.Operations;
 
 namespace TagBites.IO.Tests.FileSystems;
 
-internal sealed class FakeSyncOperations : IFileSystemWriteOperations, IFileSystemDirectReadWriteOperations, IFileSystemHistoryOperations
+internal sealed class FakeSyncOperations : IFileSystemWriteOperations, IFileSystemDirectReadWriteOperations, IFileSystemHistoryOperations, IDisposable
 {
     public List<string> Items { get; } = [];
 
@@ -13,6 +13,11 @@ internal sealed class FakeSyncOperations : IFileSystemWriteOperations, IFileSyst
     public FileAccess SupportedDirectAccess { get; set; } = FileAccess.ReadWrite;
     public bool ReadAccess { get; set; } = true;
     public bool WriteAccess { get; set; } = true;
+
+    public bool Disposed { get; private set; }
+
+
+    public void Dispose() => Disposed = true;
 
 
     public IFileSystemStructureLinkInfo? GetLinkInfo(string fullName) => Record<IFileSystemStructureLinkInfo>(nameof(GetLinkInfo), new FileSystem.NotFoundFileSystemLinkInfo(fullName));
