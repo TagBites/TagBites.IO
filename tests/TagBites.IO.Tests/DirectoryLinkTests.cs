@@ -106,7 +106,8 @@ public abstract class DirectoryLinkTests : UnitTestBase
     [Fact]
     public void Create_Existent_PositiveResult()
     {
-        var directory = GetDirectory();
+        var directory = GetExistedDirectory();
+
         directory.Create();
 
         Assert.True(directory.Exists);
@@ -150,7 +151,8 @@ public abstract class DirectoryLinkTests : UnitTestBase
     [Fact]
     public async Task CreateAsync_Existent_PositiveResult()
     {
-        var directory = GetDirectory();
+        var directory = GetExistedDirectory();
+
         await directory.CreateAsync();
 
         Assert.True(directory.Exists);
