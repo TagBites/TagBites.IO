@@ -93,31 +93,26 @@ public class UnitTestBase : IDisposable
     }
     protected string GetName(int? index = null, [CallerMemberName] string memberName = "", [CallerLineNumber] int lineNumber = 0)
     {
-        var testFileName = GenerateName(index, memberName, lineNumber);
-        var testFilePath = Path.Combine(TestDirectory, testFileName);
+        const int maxPathLength = 260 - 5;
+        const int fileExtensionLength = 4;
+        const int minMemberNameLength = 8;
 
-        const int maxLength = 260 - 5;
+        // GetExistedFile puts the generated name in the path twice - TestDirectory\<name>\<name>.txt - so both copies share the budget.
+        var budget = (maxPathLength - TestDirectory.Length - fileExtensionLength - 2) / 2;
+        var name = GenerateName(index, memberName, lineNumber);
 
-        var excessLength = testFilePath.Length - maxLength;
-
-        if (excessLength > 0)
+        if (name.Length > budget)
         {
-            if (excessLength < memberName.Length + "...".Length)
-            {
-                memberName = memberName.Substring(0, memberName.Length / 2 - excessLength / 2) + "..." + memberName.Substring(memberName.Length / 2 + excessLength / 2);
+            var fixedLength = name.Length - memberName.Length;
 
-                testFileName = GenerateName(index, memberName, lineNumber);
-                testFilePath = Path.Combine(TestDirectory, testFileName);
-            }
-            else
-            {
-                return Guid.NewGuid().ToString("N").Substring(0, 10);
-            }
+            name = budget - fixedLength >= minMemberNameLength
+                ? GenerateName(index, memberName.Substring(0, budget - fixedLength), lineNumber)
+                : Guid.NewGuid().ToString("N").Substring(0, 10);
         }
 
-        Debug.Assert(testFilePath.Length <= maxLength + "...".Length);
+        Debug.Assert(name.Length <= budget);
 
-        return testFileName;
+        return name;
     }
     private string GenerateName(int? index, string memberName, int lineNumber) =>
         string.Format(
