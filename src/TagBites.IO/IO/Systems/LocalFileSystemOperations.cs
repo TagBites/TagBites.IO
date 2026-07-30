@@ -138,7 +138,10 @@ internal class LocalFileSystemOperations :
 
         var searchPattern = !options.HasSearchPattern ? "*" : options.SearchPattern!;
 
-        return ToLocalInfo(directory)
+        if (ToLocalInfo(directory) is not { } info)
+            return [];
+
+        return info
             .GetFileSystemInfos(searchPattern, options.Recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly)
             .Select(x => x is FileInfo fs ? (IFileSystemStructureLinkInfo)new LocalFileInfo(fs) : new LocalDirectoryInfo((DirectoryInfo)x))
             .ToList();
@@ -187,7 +190,7 @@ internal class LocalFileSystemOperations :
             : ToLocalInfo((DirectoryLink)link);
     }
     private static FileInfo? ToLocalInfo(FileLink link) => (link.Info as LocalFileInfo)?.Info;
-    private static DirectoryInfo ToLocalInfo(DirectoryLink link) => ((LocalDirectoryInfo)link.Info).Info;
+    private static DirectoryInfo? ToLocalInfo(DirectoryLink link) => (link.Info as LocalDirectoryInfo)?.Info;
 
     public string CorrectPath(string path) => Path.CorrectSeparators(path, DirectorySeparator, true);
 

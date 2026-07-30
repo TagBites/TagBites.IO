@@ -397,8 +397,7 @@ public abstract class DirectoryLinkTests : UnitTestBase
     [InlineData("*c", true)]
     public void GetFiles_Empty_CorrectResult(string? searchPattern, bool recursive)
     {
-        // TODO MT: throws incorrect cast exception if it is not existed.
-        var directory = GetExistedDirectory();
+        var directory = GetDirectory();
         var files = directory.GetFiles(searchPattern, recursive);
 
         Assert.Empty(files);
@@ -446,8 +445,7 @@ public abstract class DirectoryLinkTests : UnitTestBase
     [InlineData("*c", true)]
     public async Task GetFilesAsync_Empty_CorrectResult(string? searchPattern, bool recursive)
     {
-        // TODO MT: throws incorrect cast exception if it is not existed.
-        var directory = GetExistedDirectory();
+        var directory = GetDirectory();
         var files = await directory.GetFilesAsync(searchPattern, recursive);
 
         Assert.Empty(files);
@@ -495,8 +493,7 @@ public abstract class DirectoryLinkTests : UnitTestBase
     [InlineData("*test", true)]
     public void GetDirectories_Empty_CorrectResult(string? searchPattern, bool recursive)
     {
-        // TODO MT: throws incorrect cast exception if it is not existed.
-        var directory = GetExistedDirectory();
+        var directory = GetDirectory();
         var files = directory.GetDirectories(searchPattern, recursive);
 
         Assert.Empty(files);
@@ -546,8 +543,7 @@ public abstract class DirectoryLinkTests : UnitTestBase
     [InlineData("*test", true)]
     public async Task GetDirectoriesAsync_Empty_CorrectResult(string? searchPattern, bool recursive)
     {
-        // TODO MT: throws incorrect cast exception if it is not existed.
-        var directory = GetExistedDirectory();
+        var directory = GetDirectory();
         var files = await directory.GetDirectoriesAsync(searchPattern, recursive);
 
         Assert.Empty(files);
@@ -597,8 +593,7 @@ public abstract class DirectoryLinkTests : UnitTestBase
     [InlineData("*c", true)]
     public void GetLinks_Empty_CorrectResult(string? searchPattern, bool recursive)
     {
-        // TODO MT: throws incorrect cast exception if it is not existed.
-        var directory = GetExistedDirectory();
+        var directory = GetDirectory();
         var files = directory.GetLinks(searchPattern, recursive);
 
         Assert.Empty(files);
@@ -646,8 +641,7 @@ public abstract class DirectoryLinkTests : UnitTestBase
     [InlineData("*c", true)]
     public async Task GetLinksAsync_Empty_CorrectResult(string? searchPattern, bool recursive)
     {
-        // TODO MT: throws incorrect cast exception if it is not existed.
-        var directory = GetExistedDirectory();
+        var directory = GetDirectory();
         var files = await directory.GetLinksAsync(searchPattern, recursive);
 
         Assert.Empty(files);
