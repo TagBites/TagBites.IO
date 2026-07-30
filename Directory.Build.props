@@ -33,7 +33,6 @@
 
   <!-- Includes -->
   <Import Condition="exists('Version.props')" Project="Version.props" />
-  <Import Condition="exists('Licensing.props')" Project="Licensing.props" /> 
-  <Import Condition="exists('Package.props')" Project="Package.props" /> 
+  <Import Condition="exists('Package.props')" Project="Package.props" />
 
 </Project>
