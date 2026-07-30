@@ -16,4 +16,5 @@ jobs:
     - uses: TagBites/actions/dotnet-build@master
       with:
         solution: TagBites.IO.sln
-    - uses: TagBites/actions/dotnet-test@master
+    - name: Test
+      run: dotnet test TagBites.IO.sln --no-build --verbosity minimal -c Release
