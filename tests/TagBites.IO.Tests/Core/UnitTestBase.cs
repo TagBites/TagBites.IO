@@ -133,14 +133,30 @@ public class UnitTestBase : IDisposable
             DefaultFileSystem.Dispose();
 
             if (DefaultFileSystem == FileSystem.Local)
-                Directory.Delete(TestDirectory, recursive: true);
+                DeleteTestDirectory();
         }
-        catch { }
+        catch { /* ignored */ }
     }
     public void Dispose()
     {
         Dispose(true);
         GC.SuppressFinalize(this);
+    }
+
+    private void DeleteTestDirectory()
+    {
+        if (!Directory.Exists(TestDirectory))
+            return;
+
+        // Tests covering read only behavior leave read only files behind, and Directory.Delete refuses to remove them.
+        foreach (var path in Directory.EnumerateFiles(TestDirectory, "*", SearchOption.AllDirectories))
+        {
+            var attributes = File.GetAttributes(path);
+            if ((attributes & FileAttributes.ReadOnly) != 0)
+                File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+        }
+
+        Directory.Delete(TestDirectory, recursive: true);
     }
 
     #endregion

@@ -13,4 +13,17 @@ public class UnitTestBaseTests : UnitTestBase
 
         Assert.True(file.FullName.Length < 260, file.FullName);
     }
+
+    [Fact]
+    public void GetExistedFile_ReadonlyFile_IsRemovedOnDispose()
+    {
+        var file = GetExistedFile();
+        file.UpdateMetadata(new FileSystemLinkMetadata { IsReadOnly = true });
+
+        var directory = TestDirectory;
+
+        Dispose();
+
+        Assert.False(System.IO.Directory.Exists(directory));
+    }
 }
