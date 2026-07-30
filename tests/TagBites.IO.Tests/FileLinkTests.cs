@@ -567,6 +567,49 @@ public abstract class FileLinkTests : UnitTestBase
     }
 
     [Fact]
+    [Trait("Category", nameof(FileLink.OpenWrite))]
+    public void OpenWrite_ReadonlyFile_Fails()
+    {
+        var file = GetExistedFile();
+        var metadata = new FileSystemLinkMetadata { IsReadOnly = true };
+
+        if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
+        {
+            Assert.ThrowsAny<NotSupportedException>(() => file.UpdateMetadata(metadata));
+            return;
+        }
+
+        file.UpdateMetadata(metadata);
+        Assert.True(file.IsReadOnly);
+
+        Assert.ThrowsAny<IOException>(() =>
+        {
+            using var stream = file.OpenWrite();
+        });
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileLink.OpenReadWrite))]
+    public void OpenReadWrite_ReadonlyFile_Fails()
+    {
+        var file = GetExistedFile();
+        var metadata = new FileSystemLinkMetadata { IsReadOnly = true };
+
+        if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
+        {
+            Assert.ThrowsAny<NotSupportedException>(() => file.UpdateMetadata(metadata));
+            return;
+        }
+
+        file.UpdateMetadata(metadata);
+
+        Assert.ThrowsAny<IOException>(() =>
+        {
+            using var stream = file.OpenReadWrite();
+        });
+    }
+
+    [Fact]
     [Trait("Category", nameof(FileLink.Open))]
     public void Open_WriteExistingFile_Fails()
     {
