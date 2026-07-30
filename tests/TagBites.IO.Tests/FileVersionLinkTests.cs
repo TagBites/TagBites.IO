@@ -189,6 +189,93 @@ public class FileVersionLinkTests : UnitTestBase
     }
 
     [Fact]
+    public async Task ReadAsync_WithoutReadAccess_ThrowsIOExceptionAsync()
+    {
+        var file = CreateFile("first", out var operations);
+        file.WriteAllText("second");
+        var version = file.GetHistoryVersions()[0];
+        operations.ReadAccess = false;
+
+        await Assert.ThrowsAsync<IOException>(() => version.ReadAsync());
+    }
+
+    [Fact]
+    public void Delete_WithoutWriteAccess_ThrowsIOException()
+    {
+        var file = CreateFile("first", out var operations);
+        file.WriteAllText("second");
+        var version = file.GetHistoryVersions()[0];
+        operations.WriteAccess = false;
+
+        Assert.Throws<IOException>(() => version.Delete());
+        Assert.Single(file.GetHistoryVersions());
+    }
+
+    [Fact]
+    public async Task DeleteAsync_WithoutWriteAccess_ThrowsIOExceptionAsync()
+    {
+        var file = CreateFile("first", out var operations);
+        file.WriteAllText("second");
+        var version = file.GetHistoryVersions()[0];
+        operations.WriteAccess = false;
+
+        await Assert.ThrowsAsync<IOException>(() => version.DeleteAsync());
+        Assert.Single(file.GetHistoryVersions());
+    }
+
+    [Fact]
+    public void Restore_WithoutReadAccess_ThrowsIOException()
+    {
+        var file = CreateFile("first", out var operations);
+        file.WriteAllText("second");
+        var version = file.GetHistoryVersions()[0];
+        operations.ReadAccess = false;
+
+        Assert.Throws<IOException>(() => version.Restore());
+        Assert.Equal("second", file.ReadAllText());
+    }
+
+    [Fact]
+    public async Task RestoreAsync_WithoutReadAccess_ThrowsIOExceptionAsync()
+    {
+        var file = CreateFile("first", out var operations);
+        file.WriteAllText("second");
+        var version = file.GetHistoryVersions()[0];
+        operations.ReadAccess = false;
+
+        await Assert.ThrowsAsync<IOException>(() => version.RestoreAsync());
+        Assert.Equal("second", file.ReadAllText());
+    }
+
+    [Fact]
+    public void Restore_ReadonlySource_ThrowsWithoutReadingTheVersion()
+    {
+        var file = CreateFile("first", out var operations);
+        file.WriteAllText("second");
+        var version = file.GetHistoryVersions()[0];
+        file.UpdateMetadata(new FileSystemLinkMetadata { IsReadOnly = true });
+
+        var readCount = operations.ReadFileVersionCount;
+
+        Assert.Throws<IOException>(() => version.Restore());
+        Assert.Equal(readCount, operations.ReadFileVersionCount);
+    }
+
+    [Fact]
+    public async Task RestoreAsync_ReadonlySource_ThrowsWithoutReadingTheVersionAsync()
+    {
+        var file = CreateFile("first", out var operations);
+        file.WriteAllText("second");
+        var version = file.GetHistoryVersions()[0];
+        file.UpdateMetadata(new FileSystemLinkMetadata { IsReadOnly = true });
+
+        var readCount = operations.ReadFileVersionCount;
+
+        await Assert.ThrowsAsync<IOException>(() => version.RestoreAsync());
+        Assert.Equal(readCount, operations.ReadFileVersionCount);
+    }
+
+    [Fact]
     public void DemandReadAccess_WithAccess_DoesNotThrow()
     {
         var file = CreateFile("first");

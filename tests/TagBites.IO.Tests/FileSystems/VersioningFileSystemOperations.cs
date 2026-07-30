@@ -14,6 +14,8 @@ internal sealed class VersioningFileSystemOperations : IFileSystemWriteOperation
     public bool ReadAccess { get; set; } = true;
     public bool WriteAccess { get; set; } = true;
 
+    public int ReadFileVersionCount { get; private set; }
+
     private IFileSystemWriteOperations Operations => (IFileSystemWriteOperations)_inner.WriteOperations!;
 
 
@@ -40,6 +42,8 @@ internal sealed class VersioningFileSystemOperations : IFileSystemWriteOperation
 
     public Stream ReadFileVersion(FileVersionLink file)
     {
+        ReadFileVersionCount++;
+
         var version = Find(file) ?? throw new FileNotFoundException(file.FullName);
         return new MemoryStream(version.Content, false);
     }
