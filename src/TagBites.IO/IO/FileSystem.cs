@@ -1304,16 +1304,21 @@ public sealed class FileSystem : IDisposable
         link.DemandReadAccess();
         link.Parent?.DemandWriteAccess();
 
-        try
+        var e = new FileSystemLinkChangeEventArgs(link, FileSystemLinkEventType.Change);
+        Changing?.Invoke(this, e);
         {
-            var info = WriteOperations!.UpdateMetadata(link, metadata);
-            link.Update(info);
+            try
+            {
+                var info = WriteOperations!.UpdateMetadata(link, metadata);
+                link.Update(info);
+            }
+            catch
+            {
+                link.NeedRefresh();
+                throw;
+            }
         }
-        catch
-        {
-            link.NeedRefresh();
-            throw;
-        }
+        Changed?.Invoke(this, e);
     }
     internal async Task UpdateMetadataAsyncInternal(FileSystemStructureLink link, IFileSystemLinkMetadata metadata)
     {
@@ -1337,16 +1342,21 @@ public sealed class FileSystem : IDisposable
             parent.DemandWriteAccess();
         }
 
-        try
+        var e = new FileSystemLinkChangeEventArgs(link, FileSystemLinkEventType.Change);
+        Changing?.Invoke(this, e);
         {
-            var info = await WriteOperationsAsync!.UpdateMetadataAsync(link, metadata).ConfigureAwait(false);
-            link.Update(info);
+            try
+            {
+                var info = await WriteOperationsAsync!.UpdateMetadataAsync(link, metadata).ConfigureAwait(false);
+                link.Update(info);
+            }
+            catch
+            {
+                link.NeedRefresh();
+                throw;
+            }
         }
-        catch
-        {
-            link.NeedRefresh();
-            throw;
-        }
+        Changed?.Invoke(this, e);
     }
 
     internal bool HasEqualContentInternal(IFileResourceLink item1, IFileResourceLink item2)

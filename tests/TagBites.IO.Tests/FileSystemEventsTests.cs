@@ -1,4 +1,6 @@
+using System.IO;
 using TagBites.IO.Tests.Core;
+using TagBites.IO.Tests.FileSystems;
 using Xunit;
 
 namespace TagBites.IO.Tests;
@@ -23,6 +25,48 @@ public class FileSystemEventsTests : UnitTestBase
         file.WriteAllText("content");
 
         Assert.Equal(new[] { $"Creating:{file.FullName}", $"Created:{file.FullName}" }, events);
+    }
+
+    [Fact]
+    public void UpdateMetadata_ExistingFile_RaisesChangingThenChanged()
+    {
+        var file = GetExistedFile();
+        var events = new List<string>();
+        DefaultFileSystem.Changing += (_, e) => events.Add($"Changing:{e.Link.FullName}");
+        DefaultFileSystem.Changed += (_, e) => events.Add($"Changed:{e.Link.FullName}");
+
+        file.UpdateMetadata(new FileSystemLinkMetadata { IsHidden = true });
+
+        Assert.Equal(new[] { $"Changing:{file.FullName}", $"Changed:{file.FullName}" }, events);
+    }
+
+    [Fact]
+    public async Task UpdateMetadataAsync_ExistingFile_RaisesChangingThenChangedAsync()
+    {
+        var file = GetExistedFile();
+        var events = new List<string>();
+        DefaultFileSystem.Changing += (_, e) => events.Add($"Changing:{e.Link.FullName}");
+        DefaultFileSystem.Changed += (_, e) => events.Add($"Changed:{e.Link.FullName}");
+
+        await file.UpdateMetadataAsync(new FileSystemLinkMetadata { IsHidden = true });
+
+        Assert.Equal(new[] { $"Changing:{file.FullName}", $"Changed:{file.FullName}" }, events);
+    }
+
+    [Fact]
+    public void UpdateMetadata_ParentWithoutWriteAccess_RaisesNothing()
+    {
+        var fileSystem = PermissionFileSystemOperations.CreateFileSystem(out var operations);
+        fileSystem.GetFile("/parent/file.txt").WriteAllText("content");
+        operations.WriteDenied.Add("/parent");
+
+        var events = new List<string>();
+        fileSystem.Changing += (_, _) => events.Add("Changing");
+        fileSystem.Changed += (_, _) => events.Add("Changed");
+
+        Assert.ThrowsAny<IOException>(() => fileSystem.GetFile("/parent/file.txt").UpdateMetadata(new FileSystemLinkMetadata { IsHidden = true }));
+
+        Assert.Empty(events);
     }
 
     [Fact]
