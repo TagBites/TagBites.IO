@@ -312,4 +312,42 @@ public class VirtualFileSystemTests
             CultureInfo.CurrentCulture = culture;
         }
     }
+
+    [Fact]
+    public void Entries_DuplicateAlias_LeavesTheCollectionUnchanged()
+    {
+        var backing = FileSystem.CreateMemory();
+
+        var virtualDirectory = new VirtualDirectory
+        {
+            Entries = { new VirtualDirectoryEntry(backing.GetDirectory("/"), "a", "shared") }
+        };
+
+        Assert.ThrowsAny<ArgumentException>(() =>
+            virtualDirectory.Entries.Add(new VirtualDirectoryEntry(backing.GetDirectory("/"), "b", "shared")));
+
+        Assert.Single(virtualDirectory.Entries);
+    }
+
+    [Fact]
+    public void Entries_RemovingAnEntryThatFailedToInsert_KeepsTheOriginalAlias()
+    {
+        var backing = FileSystem.CreateMemory();
+        backing.GetFile("file.txt").WriteAllText("hello");
+
+        var virtualDirectory = new VirtualDirectory
+        {
+            Entries = { new VirtualDirectoryEntry(backing.GetDirectory("/"), "a", "shared") }
+        };
+
+        try { virtualDirectory.Entries.Add(new VirtualDirectoryEntry(backing.GetDirectory("/"), "b", "shared")); }
+        catch (ArgumentException) { /* the collision under test */ }
+
+        while (virtualDirectory.Entries.Count > 1)
+            virtualDirectory.Entries.RemoveAt(virtualDirectory.Entries.Count - 1);
+
+        var root = virtualDirectory.ToDirectory();
+
+        Assert.Equal("hello", root.GetFile("shared/file.txt").ReadAllText());
+    }
 }

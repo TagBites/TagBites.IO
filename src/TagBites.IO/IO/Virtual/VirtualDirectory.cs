@@ -96,12 +96,19 @@ public class VirtualDirectory
 
         public object? Find(string name) => _entriesMap.TryGetValue(name, out var v) ? v : null;
 
+        protected override void OnItemInserting(int index, VirtualDirectoryEntry item)
+        {
+            // Collisions are rejected before the item enters the list, so a failed insert leaves the collection untouched.
+            foreach (var key in GetKeys(item))
+                if (_entriesMap.ContainsKey(key))
+                    throw new ArgumentException($"Name or alias '{key}' is already registered.", nameof(item));
+
+            base.OnItemInserting(index, item);
+        }
         protected override void OnItemInserted(int index, VirtualDirectoryEntry item)
         {
-            _entriesMap.Add(item.Name, item.Value);
-
-            foreach (var alias in item.Aliases)
-                _entriesMap.Add(alias, item.Value);
+            foreach (var key in GetKeys(item))
+                _entriesMap[key] = item.Value;
 
             base.OnItemInserted(index, item);
         }
@@ -109,11 +116,17 @@ public class VirtualDirectory
         {
             base.OnItemRemoved(index, item);
 
-            _entriesMap.Remove(item.Name);
-
             // Aliases are registered together with the name, so they have to be dropped together with it - otherwise they keep resolving to a removed entry.
+            foreach (var key in GetKeys(item))
+                _entriesMap.Remove(key);
+        }
+
+        private static IEnumerable<string> GetKeys(VirtualDirectoryEntry item)
+        {
+            yield return item.Name;
+
             foreach (var alias in item.Aliases)
-                _entriesMap.Remove(alias);
+                yield return alias;
         }
     }
 }
