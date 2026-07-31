@@ -1,4 +1,6 @@
+using System.IO;
 using TagBites.IO.Tests.Core;
+using TagBites.IO.Tests.FileSystems;
 using Xunit;
 
 namespace TagBites.IO.Tests;
@@ -52,6 +54,55 @@ public class FileSystemLinkSynchronizerTests : UnitTestBase
 
         Assert.False(synchronizer.Enabled);
         Assert.Null(synchronizer.Synchronized);
+    }
+
+    [Fact]
+    public async Task ForceSyncAsync_DestinationWithoutWriteAccess_RaisesSyncFailed()
+    {
+        var fileSystem = PermissionFileSystemOperations.CreateFileSystem(out var operations);
+        fileSystem.GetFile("/source/a.txt").WriteAllText("a");
+
+        using var synchronizer = new FileSystemLinkSynchronizer();
+        var source = fileSystem.GetDirectory("/source");
+        var destination = fileSystem.GetDirectory("/destination");
+        operations.WriteDenied.Add("/destination");
+
+        FileSystemLinkSyncFailedEventArgs? failure = null;
+        synchronizer.SyncFailed += (_, e) => failure ??= e;
+
+        synchronizer.Add(source, destination, FileSystemSynchronizeMode.OneWay);
+        await synchronizer.ForceSyncAsync();
+
+        Assert.NotNull(failure);
+        Assert.Same(source, failure!.Source);
+        Assert.Same(destination, failure.Destination);
+        Assert.IsAssignableFrom<IOException>(failure.Exception);
+        Assert.Equal(1, failure.Attempt);
+        Assert.True(failure.WillRetry);
+    }
+
+    [Fact]
+    public async Task ForceSyncAsync_HandlerThrows_DoesNotStopTheSynchronizer()
+    {
+        var fileSystem = PermissionFileSystemOperations.CreateFileSystem(out var operations);
+        fileSystem.GetFile("/source/a.txt").WriteAllText("a");
+
+        using var synchronizer = new FileSystemLinkSynchronizer();
+        var source = fileSystem.GetDirectory("/source");
+        var destination = fileSystem.GetDirectory("/destination");
+        operations.WriteDenied.Add("/destination");
+
+        var raised = 0;
+        synchronizer.SyncFailed += (_, _) =>
+        {
+            raised++;
+            throw new InvalidOperationException("from the handler");
+        };
+
+        synchronizer.Add(source, destination, FileSystemSynchronizeMode.OneWay);
+        await synchronizer.ForceSyncAsync();
+
+        Assert.True(raised > 0);
     }
 
     [Fact]

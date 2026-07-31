@@ -6,6 +6,8 @@ namespace TagBites.IO;
 [PublicAPI]
 public class FileSystemLinkSynchronizer : IDisposable
 {
+    private const int MaxAttempts = 10;
+
     private readonly object _rootLocker = new();
     private readonly object _synchLocker = new();
     private readonly List<Item> _items = new();
@@ -14,6 +16,16 @@ public class FileSystemLinkSynchronizer : IDisposable
     private bool _synchronized;
     private Task? _synchTask;
     private readonly LinkedList<PendingSynch> _pendingSynch = new();
+
+    /// <summary>
+    /// Occurs when a synchronization attempt fails.
+    /// </summary>
+    /// <remarks>
+    /// A failed pair is retried up to ten times before it is abandoned, and the event is raised for every attempt.
+    /// Handlers run on the background synchronization thread, and an exception thrown by a handler is ignored so
+    /// that it cannot stop the synchronizer.
+    /// </remarks>
+    public event EventHandler<FileSystemLinkSyncFailedEventArgs>? SyncFailed;
 
     /// <summary>
     /// Gets or sets a value indicating whether the synchronizer is enabled.
@@ -392,11 +404,19 @@ public class FileSystemLinkSynchronizer : IDisposable
                 source.SyncWith(destination, pair.Mode);
             }
         }
-        catch
+        catch (Exception exception)
         {
-            // TODO replace with exception handler
             item.Attempt++;
-            if (item.Attempt > 10)
+
+            var willRetry = item.Attempt <= MaxAttempts;
+
+            if (SyncFailed is { } handler)
+            {
+                try { handler(this, new FileSystemLinkSyncFailedEventArgs(source, destination, exception, item.Attempt, willRetry)); }
+                catch { /* ignored */ }
+            }
+
+            if (!willRetry)
                 return;
 
 #pragma warning disable 4014
