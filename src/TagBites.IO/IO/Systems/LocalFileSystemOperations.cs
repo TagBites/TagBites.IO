@@ -43,7 +43,7 @@ internal class LocalFileSystemOperations :
     {
         var fileStream = File.OpenRead(file.FullName);
 
-#if NETSTANDARD2_1
+#if NETSTANDARD2_1 || NET5_0_OR_GREATER
         await using (fileStream.ConfigureAwait(false))
 #else
         using (fileStream)
@@ -64,7 +64,7 @@ internal class LocalFileSystemOperations :
             ? File.Create(file.FullName)
             : File.Open(file.FullName, FileMode.CreateNew);
 
-#if NETSTANDARD2_1
+#if NETSTANDARD2_1 || NET5_0_OR_GREATER
         await using (fileStream.ConfigureAwait(false))
 #else
         using (fileStream)
@@ -93,6 +93,7 @@ internal class LocalFileSystemOperations :
 #if NET5_0_OR_GREATER
         File.Move(source.FullName, destination.FullName, overwrite);
 #else
+
         if (overwrite && File.Exists(destination.FullName))
             File.Delete(destination.FullName);
 
@@ -272,7 +273,8 @@ internal class LocalFileSystemOperations :
 
                 case FileSystemLinkType.File:
                     var file = (FileLink)link;
-                    Watcher = new FileSystemWatcher(file.DirectoryName, file.Name);
+                    var directoryName = file.DirectoryName ?? throw new NotSupportedException($"Watching {link.FullName} is not supported, the file has no parent directory.");
+                    Watcher = new FileSystemWatcher(directoryName, file.Name);
                     break;
 
                 default:

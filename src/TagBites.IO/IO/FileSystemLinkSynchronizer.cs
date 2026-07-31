@@ -237,7 +237,7 @@ public class FileSystemLinkSynchronizer : IDisposable
         }
     }
 
-    private void Watcher_Changed(object sender, FileSystemLinkChangeEventArgs e)
+    private void Watcher_Changed(object? sender, FileSystemLinkChangeEventArgs e)
     {
         if (Enabled)
         {
@@ -349,7 +349,7 @@ public class FileSystemLinkSynchronizer : IDisposable
                     return;
                 }
 
-                item = _pendingSynch.First.Value;
+                item = _pendingSynch.First!.Value;
                 _pendingSynch.RemoveFirst();
 
                 if (item.OnlyWhenEnabled && !Enabled)

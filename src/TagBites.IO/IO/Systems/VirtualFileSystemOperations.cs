@@ -502,10 +502,10 @@ internal sealed class VirtualFileSystemOperations :
         }
 
 
-        private void OnCreated(object sender, FileSystemLinkChangeEventArgs e) => Created?.Invoke(this, new FileSystemLinkChangeEventArgs(Link, e.EventType));
-        private void OnChanged(object sender, FileSystemLinkChangeEventArgs e) => Changed?.Invoke(this, new FileSystemLinkChangeEventArgs(Link, e.EventType));
-        private void OnDeleted(object sender, FileSystemLinkChangeEventArgs e) => Deleted?.Invoke(this, new FileSystemLinkChangeEventArgs(Link, e.EventType));
-        private void OnMoved(object sender, FileSystemLinkMoveEventArgs e) => Moved?.Invoke(this, new FileSystemLinkMoveEventArgs(Link, e.Destination)); // TODO change destination
+        private void OnCreated(object? sender, FileSystemLinkChangeEventArgs e) => Created?.Invoke(this, new FileSystemLinkChangeEventArgs(Link, e.EventType));
+        private void OnChanged(object? sender, FileSystemLinkChangeEventArgs e) => Changed?.Invoke(this, new FileSystemLinkChangeEventArgs(Link, e.EventType));
+        private void OnDeleted(object? sender, FileSystemLinkChangeEventArgs e) => Deleted?.Invoke(this, new FileSystemLinkChangeEventArgs(Link, e.EventType));
+        private void OnMoved(object? sender, FileSystemLinkMoveEventArgs e) => Moved?.Invoke(this, new FileSystemLinkMoveEventArgs(Link, e.Destination)); // TODO change destination
 
         public void Dispose() => _watcher.Dispose();
     }

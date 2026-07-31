@@ -31,9 +31,9 @@ public class ProxyStream : Stream
     public override long Seek(long offset, SeekOrigin origin) => _stream.Seek(offset, origin);
     public override void SetLength(long value) => _stream.SetLength(value);
 
-    public override IAsyncResult BeginRead(byte[] buffer, int offset, int count, AsyncCallback callback, object state) => _stream.BeginRead(buffer, offset, count, callback, state);
+    public override IAsyncResult BeginRead(byte[] buffer, int offset, int count, AsyncCallback? callback, object? state) => _stream.BeginRead(buffer, offset, count, callback, state);
     public override int EndRead(IAsyncResult asyncResult) => _stream.EndRead(asyncResult);
-    public override IAsyncResult BeginWrite(byte[] buffer, int offset, int count, AsyncCallback callback, object state) => _stream.BeginWrite(buffer, offset, count, callback, state);
+    public override IAsyncResult BeginWrite(byte[] buffer, int offset, int count, AsyncCallback? callback, object? state) => _stream.BeginWrite(buffer, offset, count, callback, state);
     public override void EndWrite(IAsyncResult asyncResult) => _stream.EndWrite(asyncResult);
 
     public override int ReadByte() => _stream.ReadByte();
@@ -44,7 +44,9 @@ public class ProxyStream : Stream
 
     public override Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken) => _stream.CopyToAsync(destination, bufferSize, cancellationToken);
 
-    public override object? InitializeLifetimeService() => _stream.InitializeLifetimeService();
+#if !NET5_0_OR_GREATER
+    public override object InitializeLifetimeService() => _stream.InitializeLifetimeService();
+#endif
 
     /// <summary>
     /// Execution order: DisposeAsync() => Dispose() => Close(), Dispose is called as first instruction in Close.
@@ -57,5 +59,5 @@ public class ProxyStream : Stream
 
     public override bool Equals(object? obj) => _stream.Equals(obj);
     public override int GetHashCode() => _stream.GetHashCode();
-    public override string ToString() => _stream.ToString();
+    public override string ToString() => _stream.ToString()!;
 }

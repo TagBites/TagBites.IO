@@ -205,18 +205,18 @@ internal class ListCollection<T> : IList<T>, IList
     object ICollection.SyncRoot => ((ICollection)_list).SyncRoot;
     bool IList.IsFixedSize => IsReadOnly;
 
-    object IList.this[int index]
+    object? IList.this[int index]
     {
-        get => this[index]!;
-        set => this[index] = (T)value;
+        get => this[index];
+        set => this[index] = (T)value!;
     }
 
 
-    bool IList.Contains(object value)
+    bool IList.Contains(object? value)
     {
         return ((IList)this).IndexOf(value) != -1;
     }
-    int IList.IndexOf(object value)
+    int IList.IndexOf(object? value)
     {
         if (value is T item)
             return IndexOf(item);
@@ -233,18 +233,18 @@ internal class ListCollection<T> : IList<T>, IList
         Insert(index, item);
     }
 
-    int IList.Add(object value)
+    int IList.Add(object? value)
     {
         var index = Count;
-        Add((T)value);
+        Add((T)value!);
         return index;
     }
-    void IList.Insert(int index, object value)
+    void IList.Insert(int index, object? value)
     {
-        Insert(index, (T)value);
+        Insert(index, (T)value!);
     }
 
-    void IList.Remove(object value)
+    void IList.Remove(object? value)
     {
         if (value is T item)
             Remove(item);

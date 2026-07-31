@@ -2362,10 +2362,10 @@ public sealed class FileSystem : IDisposable
         }
 
 
-        private void FileSystem_Created(object sender, FileSystemLinkChangeEventArgs e) => OnCreated(e.Link);
-        private void FileSystem_Changed(object sender, FileSystemLinkChangeEventArgs e) => OnChanged(e.Link);
-        private void FileSystem_Deleted(object sender, FileSystemLinkChangeEventArgs e) => OnDeleted(e.Link);
-        private void FileSystem_Moved(object sender, FileSystemLinkMoveEventArgs e)
+        private void FileSystem_Created(object? sender, FileSystemLinkChangeEventArgs e) => OnCreated(e.Link);
+        private void FileSystem_Changed(object? sender, FileSystemLinkChangeEventArgs e) => OnChanged(e.Link);
+        private void FileSystem_Deleted(object? sender, FileSystemLinkChangeEventArgs e) => OnDeleted(e.Link);
+        private void FileSystem_Moved(object? sender, FileSystemLinkMoveEventArgs e)
         {
             if (e.Link.FileSystem == e.Destination.FileSystem)
                 OnMoved(e.Link, e.Destination);
