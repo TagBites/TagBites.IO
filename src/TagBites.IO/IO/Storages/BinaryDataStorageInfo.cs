@@ -31,8 +31,8 @@ public class BinaryDataStorageInfo
         if (string.IsNullOrEmpty(prefix) || !prefix.EndsWith(suffix))
             throw new ArgumentException("Prefix can not by empty and must end with \"://\".", nameof(prefix));
 
-        Prefix = prefix.ToLower();
-        Code = Prefix.Substring(0, prefix.Length - suffix.Length);
+        Prefix = prefix.ToLowerInvariant();
+        Code = Prefix.Substring(0, Prefix.Length - suffix.Length);
         Storage = storage ?? throw new ArgumentNullException(nameof(storage));
 
         if (Code.Length == 0 || Code.Any(x => !char.IsLetterOrDigit(x) && x != '-' && x != '_'))

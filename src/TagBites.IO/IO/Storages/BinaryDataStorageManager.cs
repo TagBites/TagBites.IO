@@ -59,7 +59,7 @@ public class BinaryDataStorageManager
             throw CreatePreferredStorageNotFoundException(resource);
 
         var path = storage.Storage.Write(extension, data);
-        if (!path.StartsWith(storage.Prefix))
+        if (!path.StartsWith(storage.Prefix, StringComparison.OrdinalIgnoreCase))
             path = storage.Prefix + path;
 
         return path;
@@ -162,7 +162,7 @@ public class BinaryDataStorageManager
             // ReSharper disable once ForCanBeConvertedToForeach
             // ReSharper disable once LoopCanBeConvertedToQuery
             for (var i = 0; i < Storages.Count; i++)
-                if (contentPathWithStoragePrefix.StartsWith(Storages[i].Prefix))
+                if (contentPathWithStoragePrefix.StartsWith(Storages[i].Prefix, StringComparison.OrdinalIgnoreCase))
                     return Storages[i];
         }
 
@@ -177,7 +177,7 @@ public class BinaryDataStorageManager
             // ReSharper disable once ForCanBeConvertedToForeach
             for (var i = 0; i < Storages.Count; i++)
             {
-                if (contentPathWithStoragePrefix.StartsWith(Storages[i].Prefix))
+                if (contentPathWithStoragePrefix.StartsWith(Storages[i].Prefix, StringComparison.OrdinalIgnoreCase))
                 {
                     contentPathInStorage = contentPathWithStoragePrefix.Substring(Storages[i].Prefix.Length);
                     return Storages[i];

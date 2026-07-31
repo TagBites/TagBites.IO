@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text;
 using TagBites.IO.Storages;
@@ -288,6 +289,38 @@ public class BinaryDataStorageTests
         var manager = new BinaryDataStorageManager();
 
         Assert.Null(manager.GetPreferredStorage(new FakeFileResourceLink()));
+    }
+
+    [Fact]
+    public void RegisterStorage_TurkishCulture_PrefixDoesNotDependOnCulture()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("tr-TR");
+
+            var manager = new BinaryDataStorageManager();
+            manager.RegisterStorage("FILES://", new FakeBinaryDataStorage());
+
+            Assert.Equal("files://", manager.Storages[0].Prefix);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
+    }
+
+    [Fact]
+    public void Read_ContentPathWithDifferentPrefixCasing_FindsTheStorage()
+    {
+        var storage = new FakeBinaryDataStorage();
+        var manager = new BinaryDataStorageManager();
+        manager.RegisterStorage("files://", storage);
+
+        var path = manager.Write(new FakeFileResourceLink { Extension = ".txt" }, ToStream("content"));
+        var reprefixed = "FILES://" + path.Substring("files://".Length);
+
+        Assert.Equal("content", ReadAllText(manager.Read(reprefixed)));
     }
 
     private static Stream ToStream(string content) => new MemoryStream(Encoding.UTF8.GetBytes(content));
