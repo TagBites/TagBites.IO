@@ -3,17 +3,19 @@
   <!-- Targets -->
   <PropertyGroup>
     <TargetFrameworks>netstandard2.0;netstandard2.1</TargetFrameworks>
+    <RootNamespace>TagBites</RootNamespace>
   </PropertyGroup>
 
   <!-- Build -->
   <PropertyGroup>
-    <RootNamespace>TagBites</RootNamespace>
-    <Nullable>enable</Nullable>
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
   </PropertyGroup>
 
+  <!-- Package info -->
   <PropertyGroup>
-    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Description>Lightweight, unified file system API for .NET. Read, write, copy, move, sync and version files the same way whether they live on the local disk, an in-memory virtual tree, or any other TagBites.IO-supported storage (FTP, HTTP, ZIP, Dropbox, Google Cloud Storage, S3, ...).</Description>
+    <PackageTags>file;files;filesystem;storage;sync;abstraction;virtual-filesystem</PackageTags>
+    <PackageProjectUrl>https://www.tagbites.com/io</PackageProjectUrl>
   </PropertyGroup>
 
   <!-- Usings -->
