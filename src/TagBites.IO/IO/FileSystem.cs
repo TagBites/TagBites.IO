@@ -390,7 +390,7 @@ public sealed class FileSystem : IDisposable
             if (newPath.Length == 0 || newPath == path)
                 return null;
 
-            if (newPath.StartsWith("\\\\") && newPath.IndexOf('\\', 2) is var s && (s < 0 || s == newPath.Length - 1))
+            if (newPath.StartsWith("\\\\", StringComparison.Ordinal) && newPath.IndexOf('\\', 2) is var s && (s < 0 || s == newPath.Length - 1))
                 return null;
 
             return newPath;

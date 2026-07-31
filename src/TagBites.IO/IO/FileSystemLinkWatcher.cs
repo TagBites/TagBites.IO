@@ -163,7 +163,7 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
                 return null;
 
             var prefix = Link.FileSystem.GetPathPrefix(Link.FullName);
-            if (!correctPath.StartsWith(prefix))
+            if (!correctPath.StartsWith(prefix, StringComparison.Ordinal))
                 return null;
 
             if (!Recursive)
@@ -179,7 +179,7 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
 
         if (link == null)
         {
-            var isDirectory = correctPath.EndsWith(FileSystem.DirectorySeparatorString) || string.IsNullOrEmpty(Path.GetExtension(correctPath));
+            var isDirectory = correctPath.EndsWith(FileSystem.DirectorySeparatorString, StringComparison.Ordinal) || string.IsNullOrEmpty(Path.GetExtension(correctPath));
             link = isDirectory
                 ? FileSystem.GetDirectory(correctPath)
                 : FileSystem.GetFile(correctPath);

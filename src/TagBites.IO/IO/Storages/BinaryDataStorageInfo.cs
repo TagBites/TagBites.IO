@@ -28,7 +28,7 @@ public class BinaryDataStorageInfo
     {
         const string suffix = "://";
 
-        if (string.IsNullOrEmpty(prefix) || !prefix.EndsWith(suffix))
+        if (string.IsNullOrEmpty(prefix) || !prefix.EndsWith(suffix, StringComparison.Ordinal))
             throw new ArgumentException("Prefix can not by empty and must end with \"://\".", nameof(prefix));
 
         Prefix = prefix.ToLowerInvariant();
