@@ -23,7 +23,7 @@ public class UnitTestBase : IDisposable
         {
             if (DefaultFileSystem == FileSystem.Local)
             {
-                TestDirectory = Path.Combine(Directory.GetCurrentDirectory(), "UnitTests", GetType().Name);
+                TestDirectory = Path.Combine(AppContext.BaseDirectory, "UnitTests", GetType().Name);
                 Directory.CreateDirectory(TestDirectory);
             }
             else

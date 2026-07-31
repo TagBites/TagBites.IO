@@ -1,5 +1,6 @@
 using TagBites.IO.Systems;
 using Xunit;
+using Path = TagBites.Utils.Path;
 
 namespace TagBites.IO.Tests;
 

@@ -7,7 +7,7 @@ namespace TagBites.IO.Tests.Providers;
 
 internal static class ZipTestArchive
 {
-    public static string CreatePath() => Path.Combine(Path.GetTempPath(), $"tagbites-io-tests-{Guid.NewGuid():N}.zip");
+    public static string CreatePath() => Path.Combine(AppContext.BaseDirectory, $"zip-{Guid.NewGuid():N}.zip");
 
     public static void Delete(string path)
     {
