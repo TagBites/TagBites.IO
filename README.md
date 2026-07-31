@@ -1,14 +1,36 @@
 # TagBites.IO
 
+[![Nuget](https://img.shields.io/nuget/v/TagBites.IO.svg)](https://www.nuget.org/packages/TagBites.IO/)
+![.NET Standard 2.0](https://img.shields.io/badge/.NET%20Standard-2.0%20%7C%202.1-512BD4)
+[![License](https://img.shields.io/github/license/TagBites/TagBites.IO)](https://github.com/TagBites/TagBites.IO/blob/master/LICENSE.md)
+
 Lightweight, unified file system API for .NET. Read, write, copy, move, sync and version files the same way whether they live on the local disk, an in-memory virtual tree, or any other TagBites.IO-supported storage (FTP, SFTP, SMB, WebDAV, HTTP, ZIP, Dropbox, OneDrive, Google Cloud Storage, Azure Blob Storage, S3, ...).
 
 The `FileSystem` API stays the same when the underlying storage changes - local disk in development, S3 or FTP in production - so the rest of the code does not change.
+
+## Why TagBites.IO?
+
+`System.IO` covers the local disk. Every other storage arrives with its own client - `FluentFTP`, `AWSSDK.S3`, `Azure.Storage.Blobs`, `Dropbox.Api` - and its own vocabulary for the same four operations. Code written against one of them does not move to another.
+
+`Microsoft.Extensions.FileProviders` unifies **reading**. `TagBites.IO` unifies reading, writing, copying, moving and synchronizing, and adds one API for the parts that usually get hand-rolled per storage:
+
+```csharp
+source.SyncWith(destination, FileSystemSynchronizeMode.OneWayWithRemoveNotExisting);
+source.Copy(destination, overwrite: true);
+file.HasEqualContent(other);        // by hash where the provider exposes one
+```
+
+Swapping the storage is a one-line change, which makes local disk in development and remote storage in production a configuration decision rather than a rewrite. In tests, `FileSystem.CreateMemory()` replaces the disk entirely, with no temporary directories to clean up.
+
+**Where it does not help.** It is an abstraction over the common denominator, so storage-specific features - S3 object tagging, Dropbox sharing links, SMB ACLs - are not exposed; reach for the native client there. Capability differs between providers and is reported rather than emulated (`SupportsWriteOperations`, `SupportsIsReadOnlyMetadata`, `SupportsWatcher`, ...), so code that needs a capability must check for it. File history exists in the API, but no shipped provider implements it yet.
 
 ## Install
 
 ```
 dotnet add package TagBites.IO
 ```
+
+Targets `netstandard2.0` and `netstandard2.1`. No dependencies.
 
 Local disk, an in-memory file system, and a virtual composed tree are built in. Remote storages ship as separate packages that plug into the same API:
 
@@ -78,6 +100,8 @@ Every read/write operation has an async counterpart (`ReadAllTextAsync`, `WriteA
 
 The `VirtualDirectory` and `VirtualDirectoryEntry` types (`IO/Virtual`) mount links from several file systems - local, FTP, ZIP, cloud storage - as entries of a single logical directory tree, so consumers only ever see one `FileSystem`.
 
-## License
+## Links
 
-See [https://www.tagbites.com/io](https://www.tagbites.com/io) for licensing terms.
+- [Changelog](https://github.com/TagBites/TagBites.IO/blob/master/CHANGELOG.md)
+- [Security policy](https://github.com/TagBites/TagBites.IO/blob/master/SECURITY.md)
+- [License (MIT)](https://github.com/TagBites/TagBites.IO/blob/master/LICENSE.md)
