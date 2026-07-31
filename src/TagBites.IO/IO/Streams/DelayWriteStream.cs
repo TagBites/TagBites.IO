@@ -29,7 +29,7 @@ internal class DelayWriteStream : ProxyStream
 
     public void SetReadonly() => _readonly = true;
 
-#if NETSTANDARD2_1_OR_GREATER
+#if NETSTANDARD2_1_OR_GREATER || NET5_0_OR_GREATER
     public override async ValueTask DisposeAsync()
     {
         try
