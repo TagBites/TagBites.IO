@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using TagBites.IO.Virtual;
 using Xunit;
@@ -285,5 +286,30 @@ public class VirtualFileSystemTests
         root.GetFiles();
 
         Assert.Equal(2, resolveCount);
+    }
+
+    [Fact]
+    public void ToDirectory_TurkishCulture_ResolvesNameCaseInsensitively()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("tr-TR");
+
+            var backing = FileSystem.CreateMemory();
+            backing.GetFile("file.txt").WriteAllText("hello");
+
+            var virtualDirectory = new VirtualDirectory
+            {
+                Entries = { new VirtualDirectoryEntry(backing.GetDirectory("/"), "Images") }
+            };
+            var root = virtualDirectory.ToDirectory();
+
+            Assert.Equal("hello", root.GetFile("images/file.txt").ReadAllText());
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
     }
 }

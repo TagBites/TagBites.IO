@@ -87,21 +87,21 @@ public class VirtualDirectory
 
     internal class EntryCollection : ListCollection<VirtualDirectoryEntry>
     {
-        private readonly Dictionary<string, object> _entriesMap = new();
+        private readonly Dictionary<string, object> _entriesMap = new(StringComparer.OrdinalIgnoreCase);
 
         public override bool IsReadOnly => IsReadOnlyInternal;
 
         public bool IsReadOnlyInternal { get; set; }
 
 
-        public object? Find(string name) => _entriesMap.TryGetValue(name.ToLower(), out var v) ? v : null;
+        public object? Find(string name) => _entriesMap.TryGetValue(name, out var v) ? v : null;
 
         protected override void OnItemInserted(int index, VirtualDirectoryEntry item)
         {
-            _entriesMap.Add(item.Name.ToLower(), item.Value);
+            _entriesMap.Add(item.Name, item.Value);
 
             foreach (var alias in item.Aliases)
-                _entriesMap.Add(alias.ToLower(), item.Value);
+                _entriesMap.Add(alias, item.Value);
 
             base.OnItemInserted(index, item);
         }
@@ -109,11 +109,11 @@ public class VirtualDirectory
         {
             base.OnItemRemoved(index, item);
 
-            _entriesMap.Remove(item.Name.ToLower());
+            _entriesMap.Remove(item.Name);
 
             // Aliases are registered together with the name, so they have to be dropped together with it - otherwise they keep resolving to a removed entry.
             foreach (var alias in item.Aliases)
-                _entriesMap.Remove(alias.ToLower());
+                _entriesMap.Remove(alias);
         }
     }
 }
