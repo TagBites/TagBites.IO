@@ -200,7 +200,7 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     internal void Update(IFileSystemStructureLinkInfo info)
     {
         if (FileSystem.CorrectPathInternal(info.FullName) != FullName)
-            throw new Exception("Different full name in IFileSystemStructureLinkInfo.FullName.");
+            throw new InvalidOperationException("Different full name in IFileSystemStructureLinkInfo.FullName.");
 
         //_parent = null;
         _info = info;

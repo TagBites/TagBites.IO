@@ -1122,23 +1122,23 @@ public sealed class FileSystem : IDisposable
         var isDirectory = info.IsDirectory;
 
         if (isDirectory == null)
-            throw new Exception("IFileSystemStructureLinkInfo.IsDirectory == null.");
+            throw new InvalidOperationException("IFileSystemStructureLinkInfo.IsDirectory == null.");
 
         if (isDirectory == true)
             item = new DirectoryLink(this, info);
         else if (info is not IFileLinkInfo fileInfo)
-            throw new Exception("IFileSystemStructureLinkInfo.IsDirectory == false and is not type of IFileLinkInfo.");
+            throw new InvalidOperationException("IFileSystemStructureLinkInfo.IsDirectory == false and is not type of IFileLinkInfo.");
         else
             item = new FileLink(this, fileInfo);
 
         var prefix = GetPathPrefix(directoryLink.FullName);
         if (!Path.IsParentDirectory(prefix, item.FullName, DirectorySeparator))
-            throw new Exception($"Link '{item.FullName}' is not child of '{directoryLink.FullName}'.");
+            throw new InvalidOperationException($"Link '{item.FullName}' is not child of '{directoryLink.FullName}'.");
 
         if (item.ParentFullName == directoryLink.FullName)
             item.Parent = directoryLink;
         else if (!recursive)
-            throw new Exception($"Link '{item.FullName}' is not direct child of '{directoryLink.FullName}'.");
+            throw new InvalidOperationException($"Link '{item.FullName}' is not direct child of '{directoryLink.FullName}'.");
 
         return item;
     }

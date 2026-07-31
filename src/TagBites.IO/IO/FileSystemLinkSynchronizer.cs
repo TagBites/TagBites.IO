@@ -79,7 +79,7 @@ public class FileSystemLinkSynchronizer : IDisposable
         {
             item = _items.FirstOrDefault(x => x.Source == source && x.Destination == destination);
             if (item != null)
-                throw new Exception("This pair is already registered.");
+                throw new ArgumentException("This pair is already registered.", nameof(source));
 
             item = new Item(source, destination, mode);
             _items.Add(item);
