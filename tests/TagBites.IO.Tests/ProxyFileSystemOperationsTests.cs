@@ -120,6 +120,164 @@ public class ProxyFileSystemOperationsTests
         Assert.NotNull(watcher);
     }
 
+    [Fact]
+    public void MoveFile_ReachesInnerFileSystem()
+    {
+        var inner = FileSystem.CreateMemory();
+        inner.GetFile("/a.txt").WriteAllText("content");
+        var fileSystem = CreateProxy(inner, out _);
+
+        fileSystem.GetFile("/a.txt").Move(fileSystem.GetFile("/b.txt"));
+
+        Assert.False(inner.GetFile("/a.txt").Exists);
+        Assert.Equal("content", inner.GetFile("/b.txt").ReadAllText());
+    }
+
+    [Fact]
+    public void MoveDirectory_ReachesInnerFileSystem()
+    {
+        var inner = FileSystem.CreateMemory();
+        inner.GetFile("/a/file.txt").WriteAllText("content");
+        var fileSystem = CreateProxy(inner, out _);
+
+        fileSystem.GetDirectory("/a").Move(fileSystem.GetDirectory("/b"));
+
+        Assert.False(inner.GetDirectory("/a").Exists);
+        Assert.Equal("content", inner.GetFile("/b/file.txt").ReadAllText());
+    }
+
+    [Fact]
+    public void DeleteFile_ReachesInnerFileSystem()
+    {
+        var inner = FileSystem.CreateMemory();
+        inner.GetFile("/a.txt").WriteAllText("content");
+        var fileSystem = CreateProxy(inner, out _);
+
+        fileSystem.GetFile("/a.txt").Delete();
+
+        Assert.False(inner.GetFile("/a.txt").Exists);
+    }
+
+    [Fact]
+    public void DeleteDirectory_ReachesInnerFileSystem()
+    {
+        var inner = FileSystem.CreateMemory();
+        inner.GetFile("/a/file.txt").WriteAllText("content");
+        var fileSystem = CreateProxy(inner, out _);
+
+        fileSystem.GetDirectory("/a").Delete(true);
+
+        Assert.False(inner.GetDirectory("/a").Exists);
+    }
+
+    [Fact]
+    public void UpdateMetadata_ReachesInnerFileSystem()
+    {
+        var inner = FileSystem.CreateMemory();
+        inner.GetFile("/a.txt").WriteAllText("content");
+        var fileSystem = CreateProxy(inner, out _);
+
+        fileSystem.GetFile("/a.txt").UpdateMetadata(new FileSystemLinkMetadata { IsHidden = true });
+
+        Assert.True(inner.GetFile("/a.txt").IsHidden);
+    }
+
+    [Fact]
+    public void OpenStream_ForwardsDirectAccessToInnerFileSystem()
+    {
+        var inner = FileSystem.CreateMemory();
+        inner.GetFile("/a.txt").WriteAllText("content");
+        var fileSystem = CreateProxy(inner, out _);
+
+        using var stream = fileSystem.GetFile("/a.txt").OpenRead();
+        using var reader = new StreamReader(stream);
+
+        Assert.Equal("content", reader.ReadToEnd());
+    }
+
+    [Fact]
+    public async Task WriteAndReadAsync_ReachInnerFileSystem()
+    {
+        var inner = FileSystem.CreateMemory();
+        var fileSystem = CreateProxy(inner, out _);
+
+        await fileSystem.GetFile("/a.txt").WriteAllTextAsync("content");
+
+        Assert.Equal("content", await inner.GetFile("/a.txt").ReadAllTextAsync());
+        Assert.Equal("content", await fileSystem.GetFile("/a.txt").ReadAllTextAsync());
+    }
+
+    [Fact]
+    public async Task CreateAndListDirectoryAsync_ReachInnerFileSystem()
+    {
+        var inner = FileSystem.CreateMemory();
+        var fileSystem = CreateProxy(inner, out _);
+
+        await fileSystem.GetDirectory("/a").CreateAsync();
+        await fileSystem.GetFile("/a/file.txt").WriteAllTextAsync("content");
+
+        var files = await fileSystem.GetDirectory("/a").GetFilesAsync();
+
+        Assert.True(inner.GetDirectory("/a").Exists);
+        Assert.Equal(["file.txt"], files.Select(x => x.Name));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_ReachesInnerFileSystem()
+    {
+        var inner = FileSystem.CreateMemory();
+        inner.GetFile("/a/file.txt").WriteAllText("content");
+        var fileSystem = CreateProxy(inner, out _);
+
+        await fileSystem.GetFile("/a/file.txt").DeleteAsync();
+        await fileSystem.GetDirectory("/a").DeleteAsync();
+
+        Assert.False(inner.GetDirectory("/a").Exists);
+    }
+
+    [Fact]
+    public async Task UpdateMetadataAsync_ReachesInnerFileSystem()
+    {
+        var inner = FileSystem.CreateMemory();
+        inner.GetFile("/a.txt").WriteAllText("content");
+        var fileSystem = CreateProxy(inner, out _);
+
+        await fileSystem.GetFile("/a.txt").UpdateMetadataAsync(new FileSystemLinkMetadata { IsReadOnly = true });
+
+        Assert.True(inner.GetFile("/a.txt").IsReadOnly);
+    }
+
+    [Fact]
+    public void ToInnerLink_CalledTwice_ReturnsTheCachedLink()
+    {
+        var inner = FileSystem.CreateMemory();
+        inner.GetFile("/a.txt").WriteAllText("content");
+        var fileSystem = CreateProxy(inner, out var operations);
+        var file = fileSystem.GetFile("/a.txt");
+
+        var first = operations.ToInner(file);
+        var second = operations.ToInner(file);
+
+        Assert.Same(first, second);
+        Assert.Same(inner, first.FileSystem);
+        Assert.Equal(file.FullName, first.FullName);
+    }
+
+    [Fact]
+    public void ToInnerLink_Directory_ReturnsLinkInInnerFileSystem()
+    {
+        var inner = FileSystem.CreateMemory();
+        inner.GetFile("/a/file.txt").WriteAllText("content");
+        var fileSystem = CreateProxy(inner, out var operations);
+        var directory = fileSystem.GetDirectory("/a");
+
+        var first = operations.ToInner(directory);
+        var second = operations.ToInner(directory);
+
+        Assert.Same(first, second);
+        Assert.Same(inner, first.FileSystem);
+    }
+
     private static FileSystem CreateProxy(FileSystem inner, out RecordingProxyOperations operations)
     {
         operations = new RecordingProxyOperations(inner);
@@ -131,6 +289,9 @@ public class ProxyFileSystemOperationsTests
         public List<string> Items { get; } = [];
 
         public FileSystem Inner => System;
+
+        public FileLink ToInner(FileLink link) => ToInnerLink(link);
+        public DirectoryLink ToInner(DirectoryLink link) => ToInnerLink(link);
 
 
         public override IFileLinkInfo WriteFile(FileLink file, Stream stream, bool overwrite)

@@ -289,6 +289,76 @@ public class VirtualFileSystemTests
     }
 
     [Fact]
+    public void Watcher_FileUnderMount_RaisesChangedForTheWatchedLink()
+    {
+        var backing = FileSystem.CreateMemory();
+        var file = backing.GetFile("/file.txt");
+        file.WriteAllText("first");
+
+        var virtualDirectory = new VirtualDirectory
+        {
+            Entries = { new VirtualDirectoryEntry(backing.GetDirectory("/"), "mounted") }
+        };
+        var root = virtualDirectory.ToDirectory();
+
+        using var watcher = root.GetFile("mounted/file.txt").CreateWatcher();
+        var changed = new List<FileSystemLinkChangeEventArgs>();
+        watcher.Changed += (_, e) => changed.Add(e);
+
+        file.WriteAllText("second");
+
+        Assert.NotEmpty(changed);
+        Assert.All(changed, x => Assert.Equal("/mounted/file.txt", x.Link.FullName));
+        Assert.All(changed, x => Assert.Equal(FileSystemLinkEventType.Change, x.EventType));
+    }
+
+    [Fact]
+    public void Watcher_DirectoryUnderMount_ReportsTheWatchedDirectoryNotTheChangedChild()
+    {
+        var backing = FileSystem.CreateMemory();
+        backing.GetFile("/child.txt").WriteAllText("first");
+
+        var virtualDirectory = new VirtualDirectory
+        {
+            Entries = { new VirtualDirectoryEntry(backing.GetDirectory("/"), "mounted") }
+        };
+        var root = virtualDirectory.ToDirectory();
+
+        using var watcher = root.GetDirectory("mounted").CreateWatcher();
+        var changed = new List<FileSystemLinkChangeEventArgs>();
+        watcher.Changed += (_, e) => changed.Add(e);
+
+        backing.GetFile("/child.txt").WriteAllText("second");
+
+        // Intentional - the proxy rewrites every event onto the watched link, so the changed child is not identifiable.
+        Assert.NotEmpty(changed);
+        Assert.All(changed, x => Assert.Equal("/mounted", x.Link.FullName));
+    }
+
+    [Fact]
+    public void Watcher_Disposed_ReleasesTheBackingWatcher()
+    {
+        var backing = FileSystem.CreateMemory();
+        var file = backing.GetFile("/file.txt");
+        file.WriteAllText("first");
+
+        var virtualDirectory = new VirtualDirectory
+        {
+            Entries = { new VirtualDirectoryEntry(backing.GetDirectory("/"), "mounted") }
+        };
+        var root = virtualDirectory.ToDirectory();
+
+        var watcher = root.GetFile("mounted/file.txt").CreateWatcher();
+        var changed = 0;
+        watcher.Changed += (_, _) => changed++;
+
+        watcher.Dispose();
+        file.WriteAllText("second");
+
+        Assert.Equal(0, changed);
+    }
+
+    [Fact]
     public void ToDirectory_TurkishCulture_ResolvesNameCaseInsensitively()
     {
         var culture = CultureInfo.CurrentCulture;
