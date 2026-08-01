@@ -211,4 +211,58 @@ public class FileSystemLinkWatcherTests : UnitTestBase
 
         Assert.Null(args);
     }
+
+    [Fact]
+    public void RaiseAfterDispose_DoesNotReachHandlers()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var file = fileSystem.GetFile("/a.txt");
+        file.WriteAllText("content");
+
+        var watcher = new RelayWatcher(fileSystem.GetDirectory("/"));
+        var raised = 0;
+        watcher.Created += (_, _) => raised++;
+        watcher.Changed += (_, _) => raised++;
+        watcher.Deleted += (_, _) => raised++;
+        watcher.Moved += (_, _) => raised++;
+
+        watcher.Dispose();
+
+        watcher.RaiseCreated(file);
+        watcher.RaiseChanged(file);
+        watcher.RaiseDeleted(file);
+        watcher.RaiseMoved(file, file);
+
+        Assert.Equal(0, raised);
+    }
+
+    [Fact]
+    public void Dispose_CalledTwice_ReleasesOnlyOnce()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var watcher = new RelayWatcher(fileSystem.GetDirectory("/"));
+
+        watcher.Dispose();
+        watcher.Dispose();
+
+        Assert.True(watcher.IsDisposed);
+        Assert.Equal(1, watcher.DisposeCount);
+    }
+
+    private sealed class RelayWatcher : FileSystemLinkWatcher
+    {
+        public int DisposeCount { get; private set; }
+
+        public RelayWatcher(IFileSystemLink link)
+            : base(link, false)
+        { }
+
+
+        public void RaiseCreated(IFileSystemLink link) => OnCreated(link);
+        public void RaiseChanged(IFileSystemLink link) => OnChanged(link);
+        public void RaiseDeleted(IFileSystemLink link) => OnDeleted(link);
+        public void RaiseMoved(IFileSystemLink source, IFileSystemLink destination) => OnMoved(source, destination);
+
+        protected override void Dispose(bool disposing) => DisposeCount++;
+    }
 }

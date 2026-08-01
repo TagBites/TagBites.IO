@@ -40,6 +40,11 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
     /// <returns><see langword="true" /> to watch the current directory, all its subdirectories; otherwise, <see langword="false" />.</returns>
     /// </summary>
     protected bool Recursive { get; }
+    /// <summary>
+    /// Gets a value indicating whether this instance has been disposed.
+    /// </summary>
+    /// <remarks>No event is raised once the watcher is disposed, including one already scheduled by a derived class.</remarks>
+    public bool IsDisposed { get; private set; }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="FileSystemLinkWatcher"/> class for a specified link system and full name.
@@ -66,6 +71,9 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
     /// <param name="fullName">The full path of the directory or file.</param>
     protected void OnCreated(string fullName)
     {
+        if (IsDisposed)
+            return;
+
         var eh = Created;
         if (eh == null)
             return;
@@ -80,7 +88,11 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
     /// Raises the <see cref="Created"/> event.
     /// </summary>
     /// <param name="link">The link.</param>
-    protected void OnCreated(IFileSystemLink link) => Created?.Invoke(this, new FileSystemLinkChangeEventArgs(link, FileSystemLinkEventType.Create));
+    protected void OnCreated(IFileSystemLink link)
+    {
+        if (!IsDisposed)
+            Created?.Invoke(this, new FileSystemLinkChangeEventArgs(link, FileSystemLinkEventType.Create));
+    }
 
     /// <summary>
     /// Raises the <see cref="Changed"/> event.
@@ -88,6 +100,9 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
     /// <param name="fullName">The full path of the directory or file.</param>
     protected void OnChanged(string fullName)
     {
+        if (IsDisposed)
+            return;
+
         var eh = Changed;
         if (eh == null)
             return;
@@ -102,7 +117,11 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
     /// Raises the <see cref="Changed"/> event.
     /// </summary>
     /// <param name="link">The link.</param>
-    protected void OnChanged(IFileSystemLink link) => Changed?.Invoke(this, new FileSystemLinkChangeEventArgs(link, FileSystemLinkEventType.Change));
+    protected void OnChanged(IFileSystemLink link)
+    {
+        if (!IsDisposed)
+            Changed?.Invoke(this, new FileSystemLinkChangeEventArgs(link, FileSystemLinkEventType.Change));
+    }
 
     /// <summary>
     /// Raises the <see cref="Deleted"/> event.
@@ -110,6 +129,9 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
     /// <param name="fullName">The full path of the directory or file.</param>
     protected void OnDeleted(string fullName)
     {
+        if (IsDisposed)
+            return;
+
         var eh = Deleted;
         if (eh == null)
             return;
@@ -124,7 +146,11 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
     /// Raises the <see cref="Deleted"/> event.
     /// </summary>
     /// <param name="link">The link.</param>
-    protected void OnDeleted(IFileSystemLink link) => Deleted?.Invoke(this, new FileSystemLinkChangeEventArgs(link, FileSystemLinkEventType.Delete));
+    protected void OnDeleted(IFileSystemLink link)
+    {
+        if (!IsDisposed)
+            Deleted?.Invoke(this, new FileSystemLinkChangeEventArgs(link, FileSystemLinkEventType.Delete));
+    }
 
     /// <summary>
     /// Raises the <see cref="Moved"/> event.
@@ -133,6 +159,9 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
     /// <param name="destinationFullName">The full path of the destination directory or file.</param>
     protected void OnMoved(string sourceFullName, string destinationFullName)
     {
+        if (IsDisposed)
+            return;
+
         var eh = Moved;
         if (eh == null)
             return;
@@ -149,7 +178,11 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
     /// </summary>
     /// <param name="source">A source link.</param>
     /// <param name="destination">A destination link.</param>
-    protected void OnMoved(IFileSystemLink source, IFileSystemLink destination) => Moved?.Invoke(this, new FileSystemLinkMoveEventArgs(source, destination));
+    protected void OnMoved(IFileSystemLink source, IFileSystemLink destination)
+    {
+        if (!IsDisposed)
+            Moved?.Invoke(this, new FileSystemLinkMoveEventArgs(source, destination));
+    }
 
     private IFileSystemLink? GetLink(string fullName, bool forDelete = false, bool filterToLinkRelated = true)
     {
@@ -191,6 +224,10 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
     /// <inheritdoc />
     public void Dispose()
     {
+        if (IsDisposed)
+            return;
+
+        IsDisposed = true;
         Dispose(true);
         GC.SuppressFinalize(this);
     }
