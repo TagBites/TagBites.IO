@@ -113,6 +113,37 @@ public class VirtualDirectoryEntryTests
     }
 
     [Fact]
+    public void AliasArray_IsCopiedSoTheCallerCannotMutateIt()
+    {
+        var aliases = new[] { "a1" };
+
+        var entry = new VirtualDirectoryEntry("a", aliases);
+        aliases[0] = "mutated";
+
+        Assert.Equal(["a1"], entry.Aliases);
+    }
+
+    [Fact]
+    public void AliasArrayMutatedAfterInsert_StillReleasesTheOriginalAlias()
+    {
+        var backing = FileSystem.CreateMemory();
+        backing.GetFile("file.txt").WriteAllText("hello");
+
+        var aliases = new[] { "a1" };
+        var entry = new VirtualDirectoryEntry(backing.GetDirectory("/"), "a", aliases);
+
+        var virtualDirectory = new VirtualDirectory();
+        virtualDirectory.Entries.Add(entry);
+        aliases[0] = "mutated";
+        virtualDirectory.Entries.Remove(entry);
+
+        virtualDirectory.Entries.Add(new VirtualDirectoryEntry(backing.GetDirectory("/"), "b", "a1"));
+        var root = virtualDirectory.ToDirectory();
+
+        Assert.Equal("hello", root.GetFile("a1/file.txt").ReadAllText());
+    }
+
+    [Fact]
     public void EmptyAliasArray_LeavesAliasesEmpty()
     {
         var entry = new VirtualDirectoryEntry("a", []);

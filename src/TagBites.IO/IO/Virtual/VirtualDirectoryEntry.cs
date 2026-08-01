@@ -47,9 +47,7 @@ public readonly struct VirtualDirectoryEntry
         Name = name;
         Value = value ?? throw new ArgumentNullException(nameof(value));
         Aliases = aliases?.Count > 0
-            ? aliases.GetType() == typeof(string[])
-                ? aliases
-                : new ReadOnlyCollection<string>(aliases)
+            ? new ReadOnlyCollection<string>(aliases.ToArray())
             : Array.Empty<string>();
     }
 }
