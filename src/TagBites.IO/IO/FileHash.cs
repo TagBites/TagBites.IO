@@ -43,7 +43,7 @@ public readonly struct FileHash
             if (string.IsNullOrEmpty(value))
                 throw new ArgumentException("Value cannot be null or empty.", nameof(value));
 
-            Value = value.Replace("-", "").ToLower();
+            Value = value.Replace("-", "").ToLowerInvariant();
         }
     }
 
@@ -53,7 +53,7 @@ public readonly struct FileHash
     /// </summary>
     /// <param name="other">The other <see cref="FileHash"/> object to compare.</param>
     /// <returns><see langword="true" /> if the <see cref="FileHash"/> object is equals to current file hash; otherwise, <see langword="false" />.</returns>
-    public bool Equals(FileHash other) => Algorithm == other.Algorithm && string.Equals(Value, other.Value, StringComparison.InvariantCultureIgnoreCase);
+    public bool Equals(FileHash other) => Algorithm == other.Algorithm && string.Equals(Value, other.Value, StringComparison.OrdinalIgnoreCase);
     /// <inheritdoc />
     public override bool Equals(object? obj) => obj is FileHash hash && Equals(hash);
     /// <inheritdoc />
@@ -61,7 +61,7 @@ public readonly struct FileHash
     {
         unchecked
         {
-            return ((Value != null ? Value.GetHashCode() : 0) * 397) ^ (int)Algorithm;
+            return ((Value != null ? StringComparer.OrdinalIgnoreCase.GetHashCode(Value) : 0) * 397) ^ (int)Algorithm;
         }
     }
     /// <inheritdoc />
