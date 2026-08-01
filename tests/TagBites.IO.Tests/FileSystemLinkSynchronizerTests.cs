@@ -174,4 +174,22 @@ public class FileSystemLinkSynchronizerTests : UnitTestBase
 
         Assert.False(destination.GetFile("after-disable.txt").Exists);
     }
+
+    [Fact]
+    public void DisposeFromFinalizer_LeavesManagedStateAlone()
+    {
+        var synchronizer = new FinalizerProbe();
+        var source = GetExistedDirectory();
+        var destination = GetDirectory(1);
+        synchronizer.Add(source, destination, FileSystemSynchronizeMode.OneWay);
+
+        synchronizer.DisposeAsFinalizerWould();
+
+        Assert.True(synchronizer.Remove(source, destination));
+    }
+
+    private sealed class FinalizerProbe : FileSystemLinkSynchronizer
+    {
+        public void DisposeAsFinalizerWould() => Dispose(false);
+    }
 }

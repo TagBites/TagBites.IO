@@ -437,6 +437,9 @@ public class FileSystemLinkSynchronizer : IDisposable
     /// <param name="disposing"><see langword="true" /> to release both managed and unmanaged resources; <see langword="false" /> to release only unmanaged resources.</param>
     protected void Dispose(bool disposing)
     {
+        if (!disposing)
+            return;
+
         lock (_rootLocker)
         {
             if (_enabled)

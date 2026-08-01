@@ -315,6 +315,9 @@ internal class LocalFileSystemOperations :
 
         protected override void Dispose(bool disposing)
         {
+            if (!disposing)
+                return;
+
             if (Watcher != null)
             {
                 try
