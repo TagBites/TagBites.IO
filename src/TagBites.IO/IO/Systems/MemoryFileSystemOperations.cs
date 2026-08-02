@@ -157,7 +157,7 @@ internal class MemoryFileSystemOperations(string? name) :
             fileNode.Name = destName;
             destParent.Children[destName] = fileNode;
 
-            return (IFileLinkInfo)ToInfo(destination.FullName, fileNode);
+            return ToInfo(destination.FullName, fileNode);
         }
     }
     public void DeleteFile(FileLink file)
@@ -310,7 +310,7 @@ internal class MemoryFileSystemOperations(string? name) :
         public bool IsHidden => node.IsHidden;
         public bool IsReadOnly => node.IsReadOnly;
 
-        public string? ContentPath => FullName;
+        public string ContentPath => FullName;
         public long Length => (node as MemoryFileNode)?.Content.Length ?? 0;
         public FileHash Hash
         {

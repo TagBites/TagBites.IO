@@ -75,19 +75,19 @@ public class PathTests
     [InlineData("/a", "b", "/a/b")]
     public void Combine_TwoSegments_CorrectResult(string path1, string path2, string expected)
     {
-        Assert.Equal(expected, Path.Combine(path1, path2, '/'));
+        Assert.Equal(expected, Path.Combine(path1, path2));
     }
 
     [Fact]
     public void Combine_EmptySecondPath_ReturnsFirstPath()
     {
-        Assert.Equal("a", Path.Combine("a", "", '/'));
+        Assert.Equal("a", Path.Combine("a", ""));
     }
 
     [Fact]
     public void Combine_EmptyFirstPath_ReturnsSecondPath()
     {
-        Assert.Equal("b", Path.Combine("", "b", '/'));
+        Assert.Equal("b", Path.Combine("", "b"));
     }
 
     #endregion

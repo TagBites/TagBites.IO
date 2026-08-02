@@ -16,9 +16,10 @@ public class FileSystemLinkBagTests
     [Fact]
     public void Indexer_SetThenGet_ReturnsValue()
     {
-        var bag = new FileSystemLinkBag();
-
-        bag["key"] = "value";
+        var bag = new FileSystemLinkBag
+        {
+            ["key"] = "value"
+        };
 
         Assert.Equal("value", bag["key"]);
     }
@@ -26,10 +27,11 @@ public class FileSystemLinkBagTests
     [Fact]
     public void Indexer_Overwrite_ReturnsNewValue()
     {
-        var bag = new FileSystemLinkBag();
-        bag["key"] = "first";
-
-        bag["key"] = "second";
+        var bag = new FileSystemLinkBag
+        {
+            ["key"] = "first",
+            ["key"] = "second"
+        };
 
         Assert.Equal("second", bag["key"]);
     }
@@ -37,10 +39,11 @@ public class FileSystemLinkBagTests
     [Fact]
     public void Indexer_SetNull_RemovesKey()
     {
-        var bag = new FileSystemLinkBag();
-        bag["key"] = "value";
-
-        bag["key"] = null;
+        var bag = new FileSystemLinkBag
+        {
+            ["key"] = "value",
+            ["key"] = null
+        };
 
         Assert.Null(bag["key"]);
     }
@@ -48,9 +51,10 @@ public class FileSystemLinkBagTests
     [Fact]
     public void Indexer_SetNullOnUnsetKey_DoesNotThrow()
     {
-        var bag = new FileSystemLinkBag();
-
-        bag["missing"] = null;
+        var bag = new FileSystemLinkBag
+        {
+            ["missing"] = null
+        };
 
         Assert.Null(bag["missing"]);
     }
@@ -58,10 +62,11 @@ public class FileSystemLinkBagTests
     [Fact]
     public void Indexer_MultipleKeys_AreIndependent()
     {
-        var bag = new FileSystemLinkBag();
-
-        bag["a"] = 1;
-        bag["b"] = 2;
+        var bag = new FileSystemLinkBag
+        {
+            ["a"] = 1,
+            ["b"] = 2
+        };
 
         Assert.Equal(1, bag["a"]);
         Assert.Equal(2, bag["b"]);

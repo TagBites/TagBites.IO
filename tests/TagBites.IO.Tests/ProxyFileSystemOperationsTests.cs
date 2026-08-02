@@ -1,4 +1,3 @@
-using System.IO;
 using TagBites.IO.Operations;
 using TagBites.IO.Tests.FileSystems;
 using Xunit;
@@ -103,7 +102,7 @@ public class ProxyFileSystemOperationsTests
         var file = fileSystem.GetFile("/file.txt");
         file.WriteAllText("content");
 
-        // A proxy can forward or drop a capability, but it cannot add one: history stays off because the inner file system has no history operations, even though ProxyFileSystemOperations implements the interface.
+        // A proxy forwards capabilities, it cannot add them - the inner file system has no history operations.
         Assert.Throws<NotSupportedException>(() => file.GetHistoryVersions());
     }
 

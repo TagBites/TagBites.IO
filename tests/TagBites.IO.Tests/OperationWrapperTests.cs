@@ -1,4 +1,3 @@
-using System.IO;
 using TagBites.IO.Operations;
 using TagBites.IO.Tests.FileSystems;
 using Xunit;

@@ -1,4 +1,3 @@
-using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using TagBites.IO.Tests.Core;
@@ -133,7 +132,7 @@ public abstract class FileLinkTests : UnitTestBase
     [Fact]
     public void ContentPath_Existed_CorrectResult()
     {
-        // Local, Zip and Memory all currently alias ContentPath to FullName - there's no provider here backed by a distinct physical location (e.g. a downloaded temp copy).
+        // Local, Zip and Memory alias ContentPath to FullName - no provider here stores content elsewhere.
         var file = GetExistedFile();
 
         Assert.Equal(file.FullName, file.ContentPath);
@@ -524,7 +523,7 @@ public abstract class FileLinkTests : UnitTestBase
     [InlineData("two.dots.in.name.txt")]
     public void WriteAllText_ThenReadAllText_SpecialCharactersInName_RoundTrips(string fileName)
     {
-        // FluentFTP's sanitizer rejects any path containing '%' as a potential FTP-injection attempt (it looks like URL percent-encoding), unless SanitizeUrlEncoding/SanitizerMode is overridden.
+        // FluentFTP rejects '%' in paths as URL-encoded injection, unless SanitizerMode is relaxed.
         if (DefaultFileSystem.Kind == "ftp" && fileName.Contains('%'))
             return;
 
@@ -615,7 +614,7 @@ public abstract class FileLinkTests : UnitTestBase
     {
         var file = GetExistedFile();
 
-        // Open never overwrites - that is what OpenWrite is for, and it defaults to overwriting. Providers with direct stream access fail on Open, the rest defer the write and fail on close, so the assertion has to cover both.
+        // Direct-access providers fail on Open, the rest defer the write and fail on close.
         Assert.ThrowsAny<IOException>(() =>
         {
             using var stream = file.Open(FileAccess.Write);
@@ -643,7 +642,7 @@ public abstract class FileLinkTests : UnitTestBase
         var file = GetExistedFile();
         file.WriteAllText("content");
 
-        using var stream = await file.OpenAsync(FileAccess.Read);
+        await using var stream = await file.OpenAsync(FileAccess.Read);
 
         Assert.Equal("content", ReadAllText(stream));
     }

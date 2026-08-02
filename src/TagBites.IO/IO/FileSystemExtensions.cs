@@ -20,7 +20,7 @@ public static class FileSystemExtensions
             throw new ArgumentNullException(nameof(source));
 
         if (source.Length == 0)
-            return Array.Empty<byte>();
+            return [];
 
         using var stream = source.Read();
         if (stream.CanSeek)
@@ -72,7 +72,7 @@ public static class FileSystemExtensions
             throw new ArgumentNullException(nameof(source));
 
         if (source.Length == 0)
-            return Array.Empty<byte>();
+            return [];
 
         using var stream = await source.ReadAsync().ConfigureAwait(false);
         if (stream.CanSeek)

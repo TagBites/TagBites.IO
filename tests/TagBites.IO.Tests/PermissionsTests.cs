@@ -1,4 +1,3 @@
-using System.IO;
 using TagBites.IO.Tests.FileSystems;
 using Xunit;
 
@@ -47,7 +46,7 @@ public class PermissionsTests
 
         await Assert.ThrowsAsync<IOException>(async () =>
         {
-            using var stream = await fileSystem.GetFile("/parent/new.txt").OpenWriteAsync();
+            await using var stream = await fileSystem.GetFile("/parent/new.txt").OpenWriteAsync();
         });
     }
 
@@ -139,7 +138,7 @@ public class PermissionsTests
 
         await Assert.ThrowsAsync<IOException>(async () =>
         {
-            using var stream = await fileSystem.GetFile("/parent/file.txt").OpenWriteAsync();
+            await using var stream = await fileSystem.GetFile("/parent/file.txt").OpenWriteAsync();
         });
     }
 

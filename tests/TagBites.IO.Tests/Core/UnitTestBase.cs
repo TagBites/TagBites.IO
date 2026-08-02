@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.IO;
 using System.Runtime.CompilerServices;
 using Xunit;
 using Path = System.IO.Path;
@@ -12,7 +11,7 @@ public class UnitTestBase : IDisposable
     protected string TestDirectory { get; }
 
     public UnitTestBase() : this(FileSystem.Local) { }
-    // Accepting the file system through the constructor (rather than a virtual property) avoids relying on derived-class state that isn't initialized yet when this constructor body runs.
+    // Taken through the constructor - a virtual property would run before derived state is initialized.
     protected UnitTestBase(FileSystem fileSystem)
     {
         DefaultFileSystem = fileSystem;
@@ -28,7 +27,7 @@ public class UnitTestBase : IDisposable
             }
             else
             {
-                // Ftp and Sftp resolve relative paths against the connection working directory, so they need a leading separator; Zip and Memory do not, and forcing it on Zip breaks top-level directory creation.
+                // Ftp and Sftp resolve relative paths against the working directory, and a leading separator breaks Zip.
                 var needsRoot = DefaultFileSystem.Kind is "ftp" or "sftp";
                 TestDirectory = (needsRoot ? DefaultFileSystem.DirectorySeparatorString : string.Empty) + "test_" + GetType().Name;
             }
@@ -106,8 +105,8 @@ public class UnitTestBase : IDisposable
             var fixedLength = name.Length - memberName.Length;
 
             name = budget - fixedLength >= minMemberNameLength
-                ? GenerateName(index, memberName.Substring(0, budget - fixedLength), lineNumber)
-                : Guid.NewGuid().ToString("N").Substring(0, 10);
+                ? GenerateName(index, memberName[..(budget - fixedLength)], lineNumber)
+                : Guid.NewGuid().ToString("N")[..10];
         }
 
         Debug.Assert(name.Length <= budget);
@@ -120,7 +119,7 @@ public class UnitTestBase : IDisposable
             memberName,
             lineNumber,
             index.GetValueOrDefault(),
-            Guid.NewGuid().ToString("N").Substring(0, 8));
+            Guid.NewGuid().ToString("N")[..8]);
 
     #endregion
 

@@ -34,7 +34,7 @@ public class FileSystemLinkBag
                     _data![index] = (key, value);
                 else
                 {
-                    _data ??= new List<(string Key, object Value)>();
+                    _data ??= [];
                     _data.Add((key, value));
                 }
             }

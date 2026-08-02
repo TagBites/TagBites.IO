@@ -1,7 +1,7 @@
 namespace TagBites.IO;
 
 /// <summary>
-/// Provides synchronization mechanism for file systems.
+/// Provides a synchronization mechanism for file systems.
 /// </summary>
 [PublicAPI]
 public class FileSystemLinkSynchronizer : IDisposable
@@ -9,13 +9,13 @@ public class FileSystemLinkSynchronizer : IDisposable
     private const int MaxAttempts = 10;
 
     private readonly object _rootLocker = new();
-    private readonly object _synchLocker = new();
-    private readonly List<Item> _items = new();
-    private readonly List<LinkWatcher> _watchers = new();
+    private readonly object _syncLocker = new();
+    private readonly List<Item> _items = [];
+    private readonly List<LinkWatcher> _watchers = [];
     private bool _enabled;
     private bool _synchronized;
-    private Task? _synchTask;
-    private readonly LinkedList<PendingSynch> _pendingSynch = new();
+    private Task? _syncTask;
+    private readonly LinkedList<PendingSync> _pendingSync = [];
 
     /// <summary>
     /// Occurs when a synchronization attempt fails.
@@ -29,8 +29,8 @@ public class FileSystemLinkSynchronizer : IDisposable
 
     /// <summary>
     /// Gets or sets a value indicating whether the synchronizer is enabled.
-    /// <returns><see langword="true" /> if the synchronizer is enabled; otherwise, <see langword="false" />.</returns>
     /// </summary>
+    /// <returns><see langword="true" /> if the synchronizer is enabled; otherwise, <see langword="false" />.</returns>
     public bool Enabled
     {
         get => _enabled;
@@ -51,13 +51,13 @@ public class FileSystemLinkSynchronizer : IDisposable
         }
     }
     /// <summary>
-    /// Gets nullable boolean a value indicating whether the files and directories are synchronized.
+    /// Gets a value indicating whether the files and directories are synchronized.
     /// </summary>
     /// <returns><see langword="true" /> if the files and directories are synchronized; otherwise, <see langword="false" />. If no value is set, returns a null reference.</returns>
     public bool? Synchronized => Enabled ? _synchronized : null;
 
     /// <summary>
-    ///
+    /// Finalizes the instance. Managed state is released only by an explicit call to <see cref="Dispose()"/>.
     /// </summary>
     ~FileSystemLinkSynchronizer()
     {
@@ -66,9 +66,9 @@ public class FileSystemLinkSynchronizer : IDisposable
 
 
     /// <summary>
-    /// Adds pair file/directory and directory to synchronization list with specified synchronization mode.
+    /// Adds a pair of links to the synchronization list with the specified mode.
     /// </summary>
-    /// <param name="source">The link to source the file/directory.</param>
+    /// <param name="source">The link to the source file or directory.</param>
     /// <param name="destination">The link to the destination directory.</param>
     /// <param name="mode">The file system synchronization mode.</param>
     public void Add(FileSystemStructureLink source, DirectoryLink destination, FileSystemSynchronizeMode mode)
@@ -90,16 +90,16 @@ public class FileSystemLinkSynchronizer : IDisposable
 
         if (Enabled)
         {
-            var synch = new PendingSynch(item) { OnlyWhenEnabled = true };
-            Pending(new[] { synch });
+            var sync = new PendingSync(item) { OnlyWhenEnabled = true };
+            Pending([sync]);
         }
     }
     /// <summary>
-    /// Removes pair file/directory and directory from synchronization list.
+    /// Removes a pair of links from the synchronization list.
     /// </summary>
-    /// <param name="source">The link to source the file/directory.</param>
-    /// <param name="destination">The link to the destination directory</param>
-    /// <returns><see langword="true" /> if the removing was completed correctly; otherwise, <see langword="false" />.</returns>
+    /// <param name="source">The link to the source file or directory.</param>
+    /// <param name="destination">The link to the destination directory.</param>
+    /// <returns><see langword="true" /> if the pair was removed; otherwise, <see langword="false" />.</returns>
     public bool Remove(FileSystemStructureLink source, DirectoryLink destination)
     {
         lock (_rootLocker)
@@ -132,7 +132,7 @@ public class FileSystemLinkSynchronizer : IDisposable
             }
             catch (Exception ex)
             {
-                exceptions = new List<Exception> { ex };
+                exceptions = [ex];
 
                 for (--i; i >= 0; i--)
                 {
@@ -169,7 +169,7 @@ public class FileSystemLinkSynchronizer : IDisposable
             {
                 if (throwExceptions)
                 {
-                    exceptions ??= new List<Exception>();
+                    exceptions ??= [];
                     exceptions.Add(ex);
                 }
             }
@@ -263,8 +263,8 @@ public class FileSystemLinkSynchronizer : IDisposable
 
                 if (items != null)
                 {
-                    var pendingSynch = items.Select(x => new PendingSynch(x) { Change = e, OnlyWhenEnabled = true });
-                    Pending(pendingSynch);
+                    var pendingSync = items.Select(x => new PendingSync(x) { Change = e, OnlyWhenEnabled = true });
+                    Pending(pendingSync);
                 }
             });
         }
@@ -275,7 +275,7 @@ public class FileSystemLinkSynchronizer : IDisposable
     /// </summary>
     public void WaitForSync() => WaitForSync(-1);
     /// <summary>
-    /// Waits for synchronization for specified timeout.
+    /// Waits for the synchronization to finish, up to the specified timeout.
     /// </summary>
     /// <param name="timeout">The synchronization timeout.</param>
     public void WaitForSync(TimeSpan timeout)
@@ -287,7 +287,7 @@ public class FileSystemLinkSynchronizer : IDisposable
         WaitForSync((int)totalMilliseconds);
     }
     /// <summary>
-    /// Waits for synchronization for specified timeout in milliseconds.
+    /// Waits for the synchronization to finish, up to the specified timeout in milliseconds.
     /// </summary>
     /// <param name="timeoutInMilliseconds">The synchronization timeout in milliseconds.</param>
     public void WaitForSync(int timeoutInMilliseconds)
@@ -296,10 +296,10 @@ public class FileSystemLinkSynchronizer : IDisposable
             return;
 
         Task? task;
-        lock (_synchLocker)
-            task = _synchTask;
+        lock (_syncLocker)
+            task = _syncTask;
 
-        Task.WaitAll(new[] { task ?? ForceSyncAsync() }, timeoutInMilliseconds);
+        Task.WaitAll([task ?? ForceSyncAsync()], timeoutInMilliseconds);
     }
 
     /// <summary>
@@ -323,7 +323,7 @@ public class FileSystemLinkSynchronizer : IDisposable
                 return;
 
             var syncs = items
-                .Select(x => new PendingSynch(x) { OnlyWhenEnabled = onlyWhenEnabled })
+                .Select(x => new PendingSync(x) { OnlyWhenEnabled = onlyWhenEnabled })
                 .ToList();
             var task = Pending(syncs);
 
@@ -331,44 +331,44 @@ public class FileSystemLinkSynchronizer : IDisposable
         });
     }
 
-    private Task Pending(IEnumerable<PendingSynch> sync)
+    private Task Pending(IEnumerable<PendingSync> sync)
     {
-        lock (_synchLocker)
+        lock (_syncLocker)
         {
             _synchronized = false;
             foreach (var item in sync)
-                _pendingSynch.AddLast(item);
+                _pendingSync.AddLast(item);
 
-            if (_pendingSynch.Count > 0 || _synchTask == null)
-                _synchTask = Task.Run(SynchThread);
+            if (_pendingSync.Count > 0 || _syncTask == null)
+                _syncTask = Task.Run(SyncThread);
 
-            return _synchTask ?? Task.CompletedTask;
+            return _syncTask ?? Task.CompletedTask;
         }
     }
-    private async void SynchThread()
+    private async void SyncThread()
     {
         while (true)
         {
             // Find next task
-            PendingSynch item;
+            PendingSync item;
 
-            lock (_synchLocker)
+            lock (_syncLocker)
             {
-                if (_pendingSynch.Count == 0)
+                if (_pendingSync.Count == 0)
                 {
                     _synchronized = true;
-                    _synchTask = null;
+                    _syncTask = null;
                     return;
                 }
 
-                item = _pendingSynch.First!.Value;
-                _pendingSynch.RemoveFirst();
+                item = _pendingSync.First!.Value;
+                _pendingSync.RemoveFirst();
 
                 if (item.OnlyWhenEnabled && !Enabled)
                     continue;
 
                 // Remove the same in queue
-                var node = _pendingSynch.First;
+                var node = _pendingSync.First;
                 while (node != null)
                 {
                     var next = node.Next;
@@ -377,18 +377,18 @@ public class FileSystemLinkSynchronizer : IDisposable
                         && node.Value.Item.Destination == item.Item.Destination
                         && (item.Change == null || node.Value.Change == item.Change))
                     {
-                        _pendingSynch.Remove(node);
+                        _pendingSync.Remove(node);
                     }
 
                     node = next;
                 }
             }
 
-            // Synch
-            await SynchPair(item).ConfigureAwait(false);
+            // Sync
+            await SyncPair(item).ConfigureAwait(false);
         }
     }
-    private async Task SynchPair(PendingSynch item)
+    private async Task SyncPair(PendingSync item)
     {
         if (item.Attempt > 0)
             await Task.Delay(Math.Max(1000, item.Attempt * 500)).ConfigureAwait(false);
@@ -420,7 +420,7 @@ public class FileSystemLinkSynchronizer : IDisposable
                 return;
 
 #pragma warning disable 4014
-            Pending(new[] { item });
+            Pending([item]);
 #pragma warning restore 4014
         }
     }
@@ -478,14 +478,14 @@ public class FileSystemLinkSynchronizer : IDisposable
     private class LinkWatcher
     {
         public IFileSystemLinkWatcher Watcher { get; }
-        public List<Item> Related { get; } = new();
+        public List<Item> Related { get; } = [];
 
         public LinkWatcher(IFileSystemLinkWatcher watcher)
         {
             Watcher = watcher;
         }
     }
-    private class PendingSynch
+    private class PendingSync
     {
         public FileSystemLinkChangeEventArgs? Change { get; set; }
 
@@ -493,7 +493,7 @@ public class FileSystemLinkSynchronizer : IDisposable
         public bool OnlyWhenEnabled { get; set; }
         public int Attempt { get; set; }
 
-        public PendingSynch(Item item)
+        public PendingSync(Item item)
         {
             Item = item;
         }

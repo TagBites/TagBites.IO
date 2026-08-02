@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.IO;
 using TagBites.IO.Virtual;
 using Xunit;
 
@@ -134,7 +133,7 @@ public class VirtualFileSystemTests
     [Fact]
     public void CreateDirectory_DirectlyUnderVirtualDirectory_ThrowsBecauseParentIsReadOnly()
     {
-        // VirtualDirectory.IsReadOnly is always true, so nothing can be created directly under a virtual (non-mounted) directory - only inside an actual mounted subtree.
+        // VirtualDirectory.IsReadOnly is always true - creation works only inside a mounted subtree.
         var virtualDirectory = new VirtualDirectory
         {
             Entries = { new VirtualDirectoryEntry("b") }
@@ -161,7 +160,7 @@ public class VirtualFileSystemTests
 
         var source = VirtualFileSystem.TryExtractSourceLink(link);
         Assert.NotNull(source);
-        Assert.Equal(backing, source!.FileSystem);
+        Assert.Equal(backing, source.FileSystem);
     }
 
     [Fact]
@@ -276,7 +275,7 @@ public class VirtualFileSystemTests
     {
         var virtualDirectory = new VirtualDirectory();
         var resolveCount = 0;
-        virtualDirectory.EntriesResolve += (_, e) => resolveCount++;
+        virtualDirectory.EntriesResolve += (_, _) => resolveCount++;
 
         var root = virtualDirectory.ToDirectory();
         root.GetFiles();

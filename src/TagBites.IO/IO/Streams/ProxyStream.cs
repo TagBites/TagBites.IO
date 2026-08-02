@@ -45,7 +45,7 @@ public class ProxyStream : Stream
     public override Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken) => _stream.CopyToAsync(destination, bufferSize, cancellationToken);
 
 #if !NET5_0_OR_GREATER
-    public override object InitializeLifetimeService() => _stream.InitializeLifetimeService();
+    public override object? InitializeLifetimeService() => _stream.InitializeLifetimeService();
 #endif
 
     /// <summary>

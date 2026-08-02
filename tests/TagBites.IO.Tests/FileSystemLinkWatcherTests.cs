@@ -3,12 +3,10 @@ using Xunit;
 
 namespace TagBites.IO.Tests;
 
-// Memory has no native watch operations, so these tests cover the fallback watcher, which only relays events raised by this same FileSystem instance.
+// Memory has no native watch operations, so these tests cover the fallback watcher.
 [Trait("Category", nameof(FileSystemLinkWatcher))]
-public class FileSystemLinkWatcherTests : UnitTestBase
+public class FileSystemLinkWatcherTests() : UnitTestBase(FileSystem.CreateMemory())
 {
-    public FileSystemLinkWatcherTests() : base(FileSystem.CreateMemory()) { }
-
     [Fact]
     public void FileWatcher_WriteNewFile_RaisesCreated()
     {
@@ -63,7 +61,7 @@ public class FileSystemLinkWatcherTests : UnitTestBase
     [Fact]
     public void FileWatcher_UnrelatedFileChanges_AlsoRaisesEvents()
     {
-        // The fallback watcher relays the global Created event without checking it belongs to the watched link, so unrelated files are reported too - a precision gap, not the intended contract.
+        // The fallback watcher relays every global event without matching it to the watched link.
         var file = GetFile();
         file.WriteAllText("initial");
         using var watcher = file.CreateWatcher();
@@ -166,7 +164,7 @@ public class FileSystemLinkWatcherTests : UnitTestBase
 
         sourceFile.Move(destinationFile);
 
-        // A move across file systems reports a creation on the destination side, so every event has to describe the destination link, never the foreign source one.
+        // A cross-file-system move surfaces as a creation, so the link must be the destination one.
         Assert.NotEmpty(created);
         Assert.All(created, x => Assert.Same(destination, x.Link.FileSystem));
         Assert.All(created, x => Assert.Equal(destinationFile.FullName, x.Link.FullName));
@@ -249,13 +247,9 @@ public class FileSystemLinkWatcherTests : UnitTestBase
         Assert.Equal(1, watcher.DisposeCount);
     }
 
-    private sealed class RelayWatcher : FileSystemLinkWatcher
+    private sealed class RelayWatcher(IFileSystemLink link) : FileSystemLinkWatcher(link, false)
     {
         public int DisposeCount { get; private set; }
-
-        public RelayWatcher(IFileSystemLink link)
-            : base(link, false)
-        { }
 
 
         public void RaiseCreated(IFileSystemLink link) => OnCreated(link);

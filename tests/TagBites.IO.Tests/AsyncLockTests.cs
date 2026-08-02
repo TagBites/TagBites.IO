@@ -1,3 +1,4 @@
+using TagBites.Utils;
 using Xunit;
 
 namespace TagBites.IO.Tests;
@@ -22,7 +23,6 @@ public class AsyncLockTests
     {
         var asyncLock = new AsyncLock();
         var entered = new ManualResetEventSlim();
-
         var locker = asyncLock.Lock();
         var waiting = Task.Run(() =>
         {

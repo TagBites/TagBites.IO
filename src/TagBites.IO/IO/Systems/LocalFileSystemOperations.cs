@@ -197,10 +197,7 @@ internal class LocalFileSystemOperations :
 
     private class LocalFileInfo : IFileLinkInfo
     {
-        private FileInfo? _info;
-        private FileHash _hash;
-
-        public FileInfo Info => _info ??= new FileInfo(FullName);
+        public FileInfo Info => field ??= new FileInfo(FullName);
         public string FullName { get; }
         public bool Exists => Info.Exists;
         public bool? IsDirectory => false;
@@ -219,27 +216,25 @@ internal class LocalFileSystemOperations :
                 if (!Exists)
                     return FileHash.Empty;
 
-                if (_hash.IsEmpty)
+                if (field.IsEmpty)
                 {
                     using var stream = File.Open(FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                    _hash = new FileHash(FileHashAlgorithm.Md5, HashUtils.Md5(stream));
+                    field = new FileHash(FileHashAlgorithm.Md5, HashUtils.Md5(stream));
                 }
 
-                return _hash;
+                return field;
             }
         }
 
         public LocalFileInfo(FileInfo info)
         {
-            _info = info;
+            Info = info;
             FullName = info.FullName;
         }
     }
     private class LocalDirectoryInfo : IFileSystemStructureLinkInfo
     {
-        private DirectoryInfo? _info;
-
-        public DirectoryInfo Info => _info ??= new DirectoryInfo(FullName);
+        public DirectoryInfo Info => field ??= new DirectoryInfo(FullName);
         public string FullName { get; }
         public bool Exists => Info.Exists;
         public bool? IsDirectory => true;
@@ -251,13 +246,13 @@ internal class LocalFileSystemOperations :
 
         public LocalDirectoryInfo(DirectoryInfo info)
         {
-            _info = info;
+            Info = info;
             FullName = info.FullName;
         }
     }
     private class LocalWatcher : FileSystemLinkWatcher
     {
-        private readonly HashSet<string> _pending = new();
+        private readonly HashSet<string> _pending = [];
 
         private FileSystemWatcher? Watcher { get; set; }
 

@@ -18,7 +18,7 @@ public class FileSystemLinkMoveEventArgsTests
     [Fact]
     public void Constructor_SourceDestination_Succeeds()
     {
-        // Unlike FileSystemLinkChangeEventArgs, a move event has no variable "type" to parametrize - the base class always fixes EventType to Move (verified below), regardless of the caller.
+        // A move event has no variable type to parametrize - the base class always fixes EventType to Move.
         var link = FileSystem.Local.GetDirectory("Source");
         var destination = FileSystem.Local.GetDirectory("Destination");
         var eventArgs = new FileSystemLinkMoveEventArgs(link, destination);

@@ -11,7 +11,6 @@ namespace TagBites.IO;
 public sealed class FileVersionLink : IFileResourceLink
 {
     private IFileVersionLinkInfo? _info;
-    private FileSystemLinkBag? _bag;
 
     /// <inheritdoc />
     public FileSystem FileSystem => Source.FileSystem;
@@ -19,19 +18,19 @@ public sealed class FileVersionLink : IFileResourceLink
     public FileSystemLinkType Type => FileSystemLinkType.FileVersion;
     /// <summary>
     /// Gets information about file version.
-    /// <returns>A <see cref="IFileVersionLinkInfo"/> object representing information about a file version.</returns>
     /// </summary>
+    /// <returns>A <see cref="IFileVersionLinkInfo"/> object representing information about a file version.</returns>
     public IFileVersionLinkInfo Info => _info ??= FileSystem.GetFileVersionInfoInternal(this);
     /// <summary>
     /// Gets the link to the source file.
-    /// <returns>A <see cref="FileLink"/> object representing the link to the source file.</returns>
     /// </summary>
+    /// <returns>A <see cref="FileLink"/> object representing the link to the source file.</returns>
     public FileLink Source { get; }
 
     /// <summary>
     /// Gets the full path of the file version.
-    /// <returns>A <see cref="string"/> containing the full path of the file version.</returns>
     /// </summary>
+    /// <returns>A <see cref="string"/> containing the full path of the file version.</returns>
     public string FullName => Source.FullName;
     /// <summary>
     /// Gets the name of the file version.
@@ -40,13 +39,13 @@ public sealed class FileVersionLink : IFileResourceLink
     public string Name => Source.Name;
     /// <summary>
     /// Gets the name without extension part of the file version.
-    /// <returns>A string containing the name without extension part of the file version.</returns>
     /// </summary>
+    /// <returns>A string containing the name without extension part of the file version.</returns>
     public string NameWithoutExtension => Source.NameWithoutExtension;
     /// <summary>
     /// Gets the extension part of the file version.
-    /// <returns>A string containing the the extension part of the file version.</returns>
     /// </summary>
+    /// <returns>A string containing the extension part of the file version.</returns>
     public string? Extension => Source.Extension;
 
     /// <summary>
@@ -56,8 +55,8 @@ public sealed class FileVersionLink : IFileResourceLink
     public bool Exists => Info.Exists;
     /// <summary>
     /// Gets the creation time of the file version.
-    /// <returns>The creation time of the file version.</returns>
     /// </summary>
+    /// <returns>The creation time of the file version.</returns>
     public DateTime CreationTime => Info.CreationTime;
     /// <summary>
     /// Gets the time when the current file version was last modified.
@@ -67,8 +66,8 @@ public sealed class FileVersionLink : IFileResourceLink
 
     /// <summary>
     /// Gets a value indicating whether the file version is read only.
-    /// <returns><see langword="true" /> if the file version is read only; otherwise, <see langword="false" />.</returns>
     /// </summary>
+    /// <returns><see langword="true" /> if the file version is read only; otherwise, <see langword="false" />.</returns>
     public bool IsReadOnly => true;
 
     /// <summary>
@@ -83,12 +82,12 @@ public sealed class FileVersionLink : IFileResourceLink
     public bool CanWrite => FileSystem.HasWriteRightsInternal(this);
 
     /// <inheritdoc />
-    public FileSystemLinkBag Bag => _bag ??= new FileSystemLinkBag();
+    public FileSystemLinkBag Bag => field ??= new FileSystemLinkBag();
 
     /// <summary>
     /// Gets the hash value for the file version.
-    /// <returns>A <see cref="FileHash"/> object representing hash value for the file version.</returns>
     /// </summary>
+    /// <returns>A <see cref="FileHash"/> object representing hash value for the file version.</returns>
     public FileHash Hash => Info.Hash;
     /// <summary>
     /// Gets the size, in bytes, of the file version.

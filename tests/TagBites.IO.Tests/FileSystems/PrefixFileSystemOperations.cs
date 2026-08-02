@@ -1,4 +1,3 @@
-using System.IO;
 using TagBites.IO.Operations;
 
 namespace TagBites.IO.Tests.FileSystems;
@@ -45,7 +44,7 @@ internal sealed class PrefixFileSystemOperations : IFileSystemWriteOperations
             if (!pair.Key.StartsWith(prefix))
                 continue;
 
-            var rest = pair.Key.Substring(prefix.Length);
+            var rest = pair.Key[prefix.Length..];
             var separator = rest.IndexOf('/');
 
             if (separator < 0)
@@ -56,13 +55,13 @@ internal sealed class PrefixFileSystemOperations : IFileSystemWriteOperations
 
                 for (var i = separator; i >= 0; i = rest.IndexOf('/', i + 1))
                 {
-                    var child = prefix + rest.Substring(0, i);
+                    var child = prefix + rest[..i];
                     result[child] = new LinkInfo(child, true, 0);
                 }
             }
             else
             {
-                var child = prefix + rest.Substring(0, separator);
+                var child = prefix + rest[..separator];
                 result[child] = new LinkInfo(child, true, 0);
             }
         }
@@ -103,7 +102,6 @@ internal sealed class PrefixFileSystemOperations : IFileSystemWriteOperations
 
     public IFileSystemStructureLinkInfo CreateDirectory(DirectoryLink directory)
     {
-        // A directory is only a prefix, so there is nothing to store - the call is recorded to prove the file system asked for it.
         Items.Add(nameof(CreateDirectory));
         return new LinkInfo(directory.FullName, true, 0);
     }
@@ -114,7 +112,7 @@ internal sealed class PrefixFileSystemOperations : IFileSystemWriteOperations
         var prefix = DirectoryPrefix(source.FullName);
         foreach (var key in _objects.Keys.Where(x => x.StartsWith(prefix)).ToList())
         {
-            _objects[DirectoryPrefix(destination.FullName) + key.Substring(prefix.Length)] = _objects[key];
+            _objects[DirectoryPrefix(destination.FullName) + key[prefix.Length..]] = _objects[key];
             _objects.Remove(key);
         }
 

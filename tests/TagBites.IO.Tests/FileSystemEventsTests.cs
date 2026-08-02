@@ -1,4 +1,3 @@
-using System.IO;
 using TagBites.IO.Tests.Core;
 using TagBites.IO.Tests.FileSystems;
 using Xunit;
@@ -6,10 +5,8 @@ using Xunit;
 namespace TagBites.IO.Tests;
 
 [Trait("Category", nameof(FileSystem))]
-public class FileSystemEventsTests : UnitTestBase
+public class FileSystemEventsTests() : UnitTestBase(FileSystem.CreateMemory())
 {
-    public FileSystemEventsTests() : base(FileSystem.CreateMemory()) { }
-
     [Fact]
     public void WriteFile_NewFile_RaisesCreatingThenCreated()
     {
@@ -158,6 +155,7 @@ public class FileSystemEventsTests : UnitTestBase
 
         directory.Move(destination);
 
-        Assert.Equal(new[] { "Moving", "Moved" }, events);
+        string[] expected = ["Moving", "Moved"];
+        Assert.Equal(expected, events);
     }
 }

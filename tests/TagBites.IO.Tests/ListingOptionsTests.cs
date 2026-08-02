@@ -25,7 +25,7 @@ public class ListingOptionsTests
 
         var files = fileSystem.GetDirectory("/").GetFiles(null, true);
 
-        // Setting RecursiveHandled tells the file system the provider already returned the whole subtree, so it must not walk into the children itself.
+        // RecursiveHandled tells the file system the provider already returned the whole subtree.
         Assert.Equal(3, files.Count);
         Assert.Equal(["/"], operations.ListedDirectories);
     }

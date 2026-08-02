@@ -28,7 +28,7 @@ namespace JetBrains.Annotations;
 [AttributeUsage(
     AttributeTargets.Parameter | AttributeTargets.Field | AttributeTargets.Property |
     AttributeTargets.Method | AttributeTargets.Delegate)]
-internal sealed class NonNegativeValueAttribute : Attribute { }
+internal sealed class NonNegativeValueAttribute : Attribute;
 
 /// <summary>
 ///     When applied to a target attribute, specifies a requirement for any type marked

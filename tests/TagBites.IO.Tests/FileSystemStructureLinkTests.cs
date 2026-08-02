@@ -1,4 +1,3 @@
-using System.IO;
 using System.Runtime.CompilerServices;
 using TagBites.IO.Tests.Core;
 using Xunit;
@@ -47,7 +46,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     [Trait("Category", nameof(FileSystemStructureLink.Parent))]
     public void Parent_RootDirectory_NullResult()
     {
-        // Only a directory can lack a parent, and only the root one does; Local roots are covered by PathTests, every other provider root is just "/".
+        // Only the root directory lacks a parent - Local roots are covered by PathTests.
         if (DefaultFileSystem == FileSystem.Local)
             return;
 
@@ -250,12 +249,12 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         Assert.NotNull(link.CreationTime);
         Assert.NotNull(link.ModifyTime);
 
-        // Creating and writing are separate operations on a real file system, so under load their timestamps can land on different ticks - exact equality would be a race.
+        // Creation and write are separate operations, so their timestamps can land on different ticks.
         var difference = (link.ModifyTime!.Value - link.CreationTime!.Value).Duration();
         Assert.True(difference < TimeSpan.FromSeconds(1), $"Creation time {link.CreationTime} and modify time {link.ModifyTime} differ by {difference}.");
     }
     [Theory]
-    // TODO: no Directory case - UpdateMetadata sets the time with File.SetLastWriteTime, which throws on a directory handle on Windows.
+    // TODO no Directory case - File.SetLastWriteTime throws on a directory handle on Windows.
     [InlineData(FileSystemLinkType.File)]
     [Trait("Category", nameof(FileSystemStructureLink.ModifyTime))]
     public void CreationTimeModifyTime_ExistedChangedDirectory_AreNotEqualResult(FileSystemLinkType linkType)
@@ -266,7 +265,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         if (link.FileSystem.SupportsLastWriteTimeMetadata)
         {
             link.UpdateMetadata(metadata);
-            if (link.CreationTime.HasValue && link.ModifyTime.HasValue)
+            if (link is { CreationTime: not null, ModifyTime: not null })
                 Assert.True(link.CreationTime <= link.ModifyTime);
         }
         else
@@ -555,7 +554,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         if (!DefaultFileSystem.SupportsLastWriteTimeMetadata)
             return;
 
-        // Local denies FILE_WRITE_ATTRIBUTES on directory handles in this environment - the same limitation already worked around elsewhere in this file for IsReadOnly/IsHidden.
+        // Local denies FILE_WRITE_ATTRIBUTES on directory handles in this environment.
         if (DefaultFileSystem == FileSystem.Local && linkType == FileSystemLinkType.Directory)
             return;
 
@@ -683,7 +682,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     {
         var link = GetFileSystemStructureLink(linkType);
 
-        // Local wraps a real System.IO.FileSystemWatcher, which needs the path to exist; the fallback watcher used elsewhere has no such requirement.
+        // Local wraps System.IO.FileSystemWatcher, which needs the path to exist.
         if (DefaultFileSystem == FileSystem.Local)
         {
             Assert.ThrowsAny<Exception>(() => link.CreateWatcher());
@@ -852,7 +851,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     [Trait("Category", nameof(FileSystemStructureLink.IsParentOf))]
     public void IsParentOf_NotChild_FalseResult(FileSystemLinkType linkType)
     {
-        var (directory, child) = GetParentChildPair(linkType);
+        var (_, child) = GetParentChildPair(linkType);
         var otherDirectory = GetDirectory(1);
 
         Assert.False(otherDirectory.IsParentOf(child));
@@ -908,7 +907,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     [Trait("Category", nameof(FileSystemStructureLink.Bag))]
     public void Bag_StoredValue_IsNotSharedWithOtherLinkInstances(FileSystemLinkType linkType)
     {
-        // Bag is a plain in-memory field on the link object, not persisted anywhere - a second link instance for the exact same path must not see values stored on the first one.
+        // Bag lives on the link object, not on the path - a second instance must not see the first one's values.
         var link = GetFileSystemStructureLink(linkType);
         link.Bag["key"] = "value";
 
@@ -970,7 +969,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     [Trait("Category", nameof(FileSystemStructureLink.Equals))]
     public void Equals_SamePathDifferentInstance_TrueResult(FileSystemLinkType linkType)
     {
-        // Value equality: two distinct link objects for the exact same path/file system/type must compare equal, not just reference-equal instances.
+        // Links compare by value - same path, file system and type means equal.
         var link = GetFileSystemStructureLink(linkType);
         var sameLink = linkType == FileSystemLinkType.Directory
             ? (FileSystemStructureLink)DefaultFileSystem.GetDirectory(link.FullName)
@@ -1014,9 +1013,10 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     public void OperatorEquals_Null_FalseResult(FileSystemLinkType linkType)
     {
         var link = GetFileSystemStructureLink(linkType);
-        var result = link == null;
 
-        Assert.False(result);
+        Assert.False(link == null);
+        Assert.False(null == link);
+        Assert.True(link != null);
     }
 
     [Theory]
@@ -1039,9 +1039,8 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     public void OperatorNotEquals_Null_TrueResult(FileSystemLinkType linkType)
     {
         var link = GetFileSystemStructureLink(linkType);
-        var result = link != null;
 
-        Assert.True(result);
+        Assert.NotNull(link);
     }
 
     [Theory]

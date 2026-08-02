@@ -54,15 +54,15 @@ public delegate FileSystemConflictResolveMode FileSystemConflictResolveDelegate(
 public enum FileSystemExceptionResolveMode
 {
     /// <summary>
-    /// Skip
+    /// Leaves the failed item unprocessed and continues with the next one.
     /// </summary>
     Skip,
     /// <summary>
-    /// Retry
+    /// Attempts the failed operation again.
     /// </summary>
     Retry,
     /// <summary>
-    /// Error
+    /// Stops the operation and rethrows the exception to the caller.
     /// </summary>
     Error
 }
@@ -280,7 +280,7 @@ public sealed class FileSystem : IDisposable
     public static FileSystem CreateMemory(string? name = null) => new(new MemoryFileSystemOperations(name));
 
     /// <summary>
-    /// Returns link to existing file/directory.
+    /// Returns a link to existing file/directory.
     /// </summary>
     /// <param name="fullName">Full name including directory.</param>
     public FileSystemStructureLink? GetExisting(string fullName)
@@ -291,7 +291,7 @@ public sealed class FileSystem : IDisposable
         return GetExistingCore(info);
     }
     /// <summary>
-    /// Returns link to existing file/directory with loaded information.
+    /// Returns a link to existing file/directory with loaded information.
     /// </summary>
     /// <param name="fullName">Full name including directory.</param>
     public async Task<FileSystemStructureLink?> GetExistingAsync(string fullName)
@@ -318,7 +318,7 @@ public sealed class FileSystem : IDisposable
     }
 
     /// <summary>
-    /// Returns link to file.
+    /// Returns a link to file.
     /// </summary>
     /// <param name="fullName">Full name including directory.</param>
     public FileLink GetFile(string fullName)
@@ -328,7 +328,7 @@ public sealed class FileSystem : IDisposable
         return new FileLink(this, CorrectPathInternal(fullName));
     }
     /// <summary>
-    /// Returns link to file with loaded information.
+    /// Returns a link to file with loaded information.
     /// </summary>
     /// <param name="fullName">Full name including directory.</param>
     public async Task<FileLink> GetFileAsync(string fullName)
@@ -340,7 +340,7 @@ public sealed class FileSystem : IDisposable
     }
 
     /// <summary>
-    /// Returns link to directory.
+    /// Returns a link to directory.
     /// </summary>
     /// <param name="fullName">Full name including parent directories.</param>
     public DirectoryLink GetDirectory(string fullName)
@@ -349,7 +349,7 @@ public sealed class FileSystem : IDisposable
         return new DirectoryLink(this, CorrectPathInternal(fullName));
     }
     /// <summary>
-    /// Returns link to directory with loaded information.
+    /// Returns a link to directory with loaded information.
     /// </summary>
     /// <param name="fullName">Full name including parent directories.</param>
     public async Task<DirectoryLink> GetDirectoryAsync(string fullName)
@@ -1009,7 +1009,7 @@ public sealed class FileSystem : IDisposable
                     // Search Pattern
                     if (options is { SearchPatternHandled: false, HasSearchPattern: true })
                     {
-                        if (!WildcardUtils.EqualsWildcard(Path.GetFileName(item.FullName)!, options.SearchPattern!, true))
+                        if (!WildcardUtils.EqualsWildcard(Path.GetFileName(item.FullName), options.SearchPattern!, true))
                             continue;
                     }
 
@@ -1067,7 +1067,7 @@ public sealed class FileSystem : IDisposable
                     // Search Pattern
                     if (options is { SearchPatternHandled: false, HasSearchPattern: true })
                     {
-                        if (!WildcardUtils.EqualsWildcard(Path.GetFileName(item.FullName)!, options.SearchPattern!, true))
+                        if (!WildcardUtils.EqualsWildcard(Path.GetFileName(item.FullName), options.SearchPattern!, true))
                             continue;
                     }
 
@@ -2179,41 +2179,41 @@ public sealed class FileSystem : IDisposable
     public class ListingOptions
     {
         /// <summary>
-        /// Gets a value indicating whether the options has defined search pattern.
-        /// <returns><see langword="true" /> the options has defined search pattern; otherwise, <see langword="false" />.</returns>
+        /// Gets a value indicating whether the options have defined search pattern.
         /// </summary>
+        /// <returns><see langword="true" /> if the options define a search pattern; otherwise, <see langword="false" />.</returns>
         public bool HasSearchPattern => !string.IsNullOrEmpty(SearchPattern) && SearchPattern != ".";
         /// <summary>
         /// Gets the search pattern.
-        /// <returns>A <see cref="string"/> containing the search pattern.</returns>
         /// </summary>
+        /// <returns>A <see cref="string"/> containing the search pattern.</returns>
         public string? SearchPattern { get; internal set; }
         /// <summary>
         /// Gets a value indicating whether the search pattern is handled.
-        /// <returns><see langword="true" />  the search pattern  is handled; otherwise, <see langword="false" />.</returns>
         /// </summary>
+        /// <returns><see langword="true" /> if the search pattern is handled; otherwise, <see langword="false" />.</returns>
         public bool SearchPatternHandled { get; set; }
 
         /// <summary>
         /// Gets a value indicating whether the search is taking into account subdirectories.
-        /// <returns><see langword="true" /> if the search is taking into account subdirectories; otherwise, <see langword="false" />.</returns>
         /// </summary>
+        /// <returns><see langword="true" /> if the search is taking into account subdirectories; otherwise, <see langword="false" />.</returns>
         public bool Recursive { get; internal set; }
         /// <summary>
         /// Gets a value indicating whether the recursive search is handled.
-        /// <returns><see langword="true" />  the recursive search is handled; otherwise, <see langword="false" />.</returns>
         /// </summary>
+        /// <returns><see langword="true" /> if the recursive search is handled; otherwise, <see langword="false" />.</returns>
         public bool RecursiveHandled { get; set; }
 
         /// <summary>
-        /// Gets a value indicating whether the searching is for files.
-        /// <returns><see langword="true" /> the the searching is for files; otherwise, <see langword="false" />.</returns>
+        /// Gets a value indicating whether the search is for files.
         /// </summary>
+        /// <returns><see langword="true" /> if the search is for files; otherwise, <see langword="false" />.</returns>
         public bool SearchForFiles { get; internal set; }
         /// <summary>
-        /// Gets a value indicating whether the searching is for directories.
-        /// <returns><see langword="true" /> the the searching is for directories; otherwise, <see langword="false" />.</returns>
+        /// Gets a value indicating whether the search is for directories.
         /// </summary>
+        /// <returns><see langword="true" /> if the search is for directories; otherwise, <see langword="false" />.</returns>
         public bool SearchForDirectories { get; internal set; }
     }
     /// <summary>

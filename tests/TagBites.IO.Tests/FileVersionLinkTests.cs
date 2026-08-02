@@ -1,4 +1,3 @@
-using System.IO;
 using System.Text;
 using TagBites.IO.Tests.Core;
 using TagBites.IO.Tests.FileSystems;
@@ -446,7 +445,7 @@ public class FileVersionLinkTests : UnitTestBase
     }
     private static async Task<string> ReadAllTextAsync(FileVersionLink version)
     {
-        using var stream = await version.ReadAsync();
+        await using var stream = await version.ReadAsync();
         using var reader = new StreamReader(stream, Encoding.UTF8);
 
         return await reader.ReadToEndAsync();

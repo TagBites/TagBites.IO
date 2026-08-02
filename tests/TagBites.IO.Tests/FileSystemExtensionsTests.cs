@@ -1,4 +1,3 @@
-using System.IO;
 using System.Text;
 using TagBites.IO.Tests.Core;
 using Xunit;
@@ -244,7 +243,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.Move))]
     public async Task MoveAsync_NotExistedFile_ThrowsException()
     {
-        var source = await GetDirectory(0).GetFileAsync(GetName(0) + ".txt"); ;
+        var source = await GetDirectory(0).GetFileAsync(GetName(0) + ".txt");
         var destination = await GetExistedDirectory().GetFileAsync(GetName(1) + ".txt");
         await Assert.ThrowsAnyAsync<Exception>(async () => await source.MoveAsync(destination));
     }
@@ -422,7 +421,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.Copy))]
     public void Copy_NotExistedFile_ThrowsException()
     {
-        var source = GetDirectory(0).GetFile(GetName(0) + ".txt"); ;
+        var source = GetDirectory(0).GetFile(GetName(0) + ".txt");
         var destination = GetExistedDirectory().GetFile(GetName(1) + ".txt");
         Assert.ThrowsAny<Exception>(() => source.Copy(destination));
     }
@@ -483,7 +482,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.CopyAsync))]
     public async Task CopyAsync_NotExistedFile_ThrowsException()
     {
-        var source = await GetDirectory(0).GetFileAsync(GetName(0) + ".txt"); ;
+        var source = await GetDirectory(0).GetFileAsync(GetName(0) + ".txt");
         var destination = await GetExistedDirectory().GetFileAsync(GetName(1) + ".txt");
         await Assert.ThrowsAnyAsync<Exception>(() => source.CopyAsync(destination));
     }
@@ -544,7 +543,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.CopyTo))]
     public void CopyTo_NotExistedFile_ThrowsException()
     {
-        var source = GetDirectory(0).GetFile(GetName(0) + ".txt"); ;
+        var source = GetDirectory(0).GetFile(GetName(0) + ".txt");
         var destination = GetExistedDirectory().GetDirectory("TestDirectory");
         Assert.ThrowsAny<Exception>(() => source.CopyTo(destination));
     }
@@ -605,7 +604,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.CopyToAsync))]
     public async Task CopyToAsync_NotExistedFile_ThrowsException()
     {
-        var source = await GetDirectory(0).GetFileAsync(GetName(0) + ".txt"); ;
+        var source = await GetDirectory(0).GetFileAsync(GetName(0) + ".txt");
         var destination = await GetExistedDirectory().GetDirectoryAsync("TestDirectory");
         await Assert.ThrowsAnyAsync<Exception>(() => source.CopyToAsync(destination));
     }
@@ -1045,7 +1044,7 @@ public class FileSystemExtensionsTests : UnitTestBase
             return;
 
         var attempts = new List<int>();
-        source.Copy(destination, overwrite: true, exceptionResolver: (s, d, ex, attempt) =>
+        source.Copy(destination, overwrite: true, exceptionResolver: (_, _, _, attempt) =>
         {
             attempts.Add(attempt);
             return FileSystemExceptionResolveMode.Skip;
@@ -1069,7 +1068,7 @@ public class FileSystemExtensionsTests : UnitTestBase
             return;
 
         var lastAttempt = 0;
-        source.Copy(destination, overwrite: true, exceptionResolver: (s, d, ex, attempt) =>
+        source.Copy(destination, overwrite: true, exceptionResolver: (_, _, _, attempt) =>
         {
             lastAttempt = attempt;
             destination.UpdateMetadata(new FileSystemLinkMetadata { IsReadOnly = false });
@@ -1094,7 +1093,7 @@ public class FileSystemExtensionsTests : UnitTestBase
             return;
 
         var attempts = new List<int>();
-        await source.CopyAsync(destination, overwrite: true, exceptionResolver: (s, d, ex, attempt) =>
+        await source.CopyAsync(destination, overwrite: true, exceptionResolver: (_, _, _, attempt) =>
         {
             attempts.Add(attempt);
             return FileSystemExceptionResolveMode.Skip;

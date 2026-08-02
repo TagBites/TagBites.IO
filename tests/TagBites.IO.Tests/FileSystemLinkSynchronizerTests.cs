@@ -1,4 +1,3 @@
-using System.IO;
 using TagBites.IO.Tests.Core;
 using TagBites.IO.Tests.FileSystems;
 using Xunit;
@@ -6,10 +5,8 @@ using Xunit;
 namespace TagBites.IO.Tests;
 
 [Trait("Category", nameof(FileSystemLinkSynchronizer))]
-public class FileSystemLinkSynchronizerTests : UnitTestBase
+public class FileSystemLinkSynchronizerTests() : UnitTestBase(FileSystem.CreateMemory())
 {
-    public FileSystemLinkSynchronizerTests() : base(FileSystem.CreateMemory()) { }
-
     [Fact]
     public void Add_SamePairTwice_ThrowsException()
     {
@@ -123,7 +120,7 @@ public class FileSystemLinkSynchronizerTests : UnitTestBase
     [Fact]
     public async Task Enabled_TogglingOn_SynchronizesExistingPairsImmediately()
     {
-        // WaitForSync() alone was occasionally flaky under parallel test execution (background Task.Run scheduling delays) - poll instead, same as Enabled_WatcherDrivenChange_PropagatesToDestination.
+        // Sync runs on a background task, so WaitForSync can return before the copy has happened.
         using var synchronizer = new FileSystemLinkSynchronizer();
         var source = GetExistedDirectory();
         source.GetFile("a.txt").WriteAllText("a");
@@ -142,7 +139,7 @@ public class FileSystemLinkSynchronizerTests : UnitTestBase
     [Fact]
     public async Task Enabled_WatcherDrivenChange_PropagatesToDestination()
     {
-        // The watcher queues Pending() on a background task, so WaitForSync() alone can return before the write is even queued - poll instead.
+        // The watcher queues Pending on a background task, so WaitForSync can return before the write is.
         using var synchronizer = new FileSystemLinkSynchronizer();
         var source = GetExistedDirectory();
         var destination = GetDirectory(1);

@@ -1,3 +1,4 @@
+using TagBites.Utils;
 using Xunit;
 
 namespace TagBites.IO.Tests;
@@ -126,6 +127,7 @@ public class ListCollectionTests
     [InlineData(1)]
     public void RemoveAt_IndexOutOfRange_ThrowsArgumentOutOfRangeException(int index)
     {
+        // ReSharper disable once CollectionNeverQueried.Local
         var collection = new ListCollection<string> { "a" };
 
         Assert.Throws<ArgumentOutOfRangeException>(() => collection.RemoveAt(index));
@@ -176,6 +178,7 @@ public class ListCollectionTests
     [Fact]
     public void Indexer_SetNull_ThrowsArgumentNullException()
     {
+        // ReSharper disable once CollectionNeverQueried.Local
         var collection = new ListCollection<string> { "a" };
 
         Assert.Throws<ArgumentNullException>(() => collection[0] = null!);
@@ -186,6 +189,7 @@ public class ListCollectionTests
     [InlineData(1)]
     public void Indexer_SetIndexOutOfRange_ThrowsArgumentOutOfRangeException(int index)
     {
+        // ReSharper disable once CollectionNeverQueried.Local
         var collection = new ListCollection<string> { "a" };
 
         Assert.Throws<ArgumentOutOfRangeException>(() => collection[index] = "b");
@@ -210,15 +214,14 @@ public class ListCollectionTests
 
         collection.CopyTo(target, 1);
 
-        Assert.Equal(new string?[] { null, "a", "b" }, target);
+        Assert.Equal(new[] { null, "a", "b" }, target);
     }
 
     [Fact]
     public void Insert_RaisesHooksInOrder()
     {
-        var collection = new RecordingListCollection();
-
-        collection.Add("a");
+        // ReSharper disable once CollectionNeverQueried.Local
+        var collection = new RecordingListCollection { "a" };
 
         Assert.Equal(["inserting:0:a", "inserted:0:a", "changed"], collection.Events);
     }

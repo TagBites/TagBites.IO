@@ -28,7 +28,7 @@ internal static class DockerTestServicesBootstrap
             if (process == null)
                 return;
 
-            // Output must be drained, not just redirected - minio and azurite log enough during startup to fill the pipe buffer and block the child process forever.
+            // Output must be drained, not just redirected - a full pipe buffer blocks the child forever.
             process.OutputDataReceived += (_, _) => { };
             process.ErrorDataReceived += (_, _) => { };
             process.BeginOutputReadLine();
@@ -39,7 +39,7 @@ internal static class DockerTestServicesBootstrap
         }
         catch
         {
-            // Docker isn't installed/running - tests that need it will fail with a clear connection error instead; tests that don't (Local/Zip/Memory) are unaffected.
+            // Docker is absent - tests that need it fail later with a clear connection error.
         }
     }
 

@@ -8,9 +8,7 @@ namespace TagBites.IO;
 /// </summary>
 public abstract class FileSystemStructureLink : IFileSystemLink
 {
-    private DirectoryLink? _parent;
     private IFileSystemStructureLinkInfo? _info;
-    private FileSystemLinkBag? _bag;
 
     /// <inheritdoc />
     public FileSystem FileSystem { get; }
@@ -18,28 +16,28 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     public abstract FileSystemLinkType Type { get; }
     /// <summary>
     /// Gets information about file/directory.
-    /// <returns>A <see cref="IFileSystemStructureLinkInfo"/> object representing information about a file/directory.</returns>
     /// </summary>
+    /// <returns>A <see cref="IFileSystemStructureLinkInfo"/> object representing information about a file/directory.</returns>
     public IFileSystemStructureLinkInfo Info => _info ??= GetInfo();
     /// <summary>
     /// Gets a link to a directory being parent of file/directory associated with current link.
-    /// <returns>A <see cref="DirectoryLink"/> object representing a directory being parent of file/directory associated with current link.</returns>
     /// </summary>
+    /// <returns>A <see cref="DirectoryLink"/> object representing a directory being parent of file/directory associated with current link.</returns>
     public DirectoryLink? Parent
     {
         get
         {
-            if (_parent == null)
-                _parent = FileSystem.GetParentDirectoryLinkInternal(FullName);
+            if (field == null)
+                field = FileSystem.GetParentDirectoryLinkInternal(FullName);
 
-            return _parent;
+            return field;
         }
-        internal set => _parent = value;
+        internal set;
     }
     /// <summary>
     /// Gets a full name of a directory being parent of file/directory associated with current link.
-    /// <returns>A <see cref="string"/> representing a full name of a directory being parent of file/directory associated with current link.</returns>
     /// </summary>
+    /// <returns>A <see cref="string"/> representing a full name of a directory being parent of file/directory associated with current link.</returns>
     public string? ParentFullName
     {
         get
@@ -53,8 +51,8 @@ public abstract class FileSystemStructureLink : IFileSystemLink
 
     /// <summary>
     /// Gets the full path of the file/directory.
-    /// <returns>A <see cref="string"/> containing the full path of the file/directory.</returns>
     /// </summary>
+    /// <returns>A <see cref="string"/> containing the full path of the file/directory.</returns>
     public string FullName { get; }
     /// <summary>
     /// For files, gets the name of the file. For directories, gets the name of the last directory in the hierarchy if a hierarchy exists. Otherwise, the <see langword="Name" /> property gets the name of the directory.
@@ -67,15 +65,15 @@ public abstract class FileSystemStructureLink : IFileSystemLink
             var name = Path.GetFileName(FullName);
             if (string.IsNullOrEmpty(name) && Type == FileSystemLinkType.Directory)
                 return FullName;
-            return name!;
+            return name;
         }
     }
 
     internal bool FullNameExists => Exists || ExistsAsDifferentResource;
     /// <summary>
     /// Gets a value indicating whether the current link exists is different file system link.
-    /// <returns><see langword="true" /> if the current link exists is different file system link; otherwise, <see langword="false" />.</returns>
     /// </summary>
+    /// <returns><see langword="true" /> if the current link exists is different file system link; otherwise, <see langword="false" />.</returns>
     public bool ExistsAsDifferentResource => Info is FileSystem.ExistsAsDifferentFileSystemLinkInfo;
     /// <summary>
     /// Gets a value indicating whether the file/directory exists.
@@ -84,8 +82,8 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     public bool Exists => Info.Exists;
     /// <summary>
     /// Gets the creation time of the file/directory.
-    /// <returns>The creation time of the file/directory.</returns>
     /// </summary>
+    /// <returns>The creation time of the file/directory.</returns>
     public DateTime? CreationTime => Info.CreationTime;
     /// <summary>
     /// Gets the time when the current file/directory was last modified.
@@ -95,13 +93,13 @@ public abstract class FileSystemStructureLink : IFileSystemLink
 
     /// <summary>
     /// Gets a value indicating whether the file/directory is read only.
-    /// <returns><see langword="true" /> if the file/directory is read only; otherwise, <see langword="false" />.</returns>
     /// </summary>
+    /// <returns><see langword="true" /> if the file/directory is read only; otherwise, <see langword="false" />.</returns>
     public virtual bool IsReadOnly => Info.IsReadOnly;
     /// <summary>
     /// Gets a value indicating whether the file/directory is hidden.
-    /// <returns></returns>
     /// </summary>
+    /// <returns></returns>
     public bool IsHidden => Info.IsHidden;
 
     /// <summary>
@@ -116,12 +114,12 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     public bool CanWrite => FileSystem.HasWriteRightsInternal(this);
 
     /// <inheritdoc />
-    public FileSystemLinkBag Bag => _bag ??= new FileSystemLinkBag();
+    public FileSystemLinkBag Bag => field ??= new FileSystemLinkBag();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="FileSystemStructureLink"/> class for a specified file system and full name.
     /// </summary>
-    /// <param name="fileSystem">The file system to which the the created object belongs.</param>
+    /// <param name="fileSystem">The file system to which the created object belongs.</param>
     /// <param name="fullName">The full path of the directory or file.</param>
     protected FileSystemStructureLink(FileSystem fileSystem, string fullName)
     {
@@ -222,7 +220,7 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     /// Gets a value indicating whether the current instance is parent of the<paramref name="link"/>.
     /// </summary>
     /// <param name="link">The other link to a file/directory.</param>
-    /// <returns><see langword="true" /> if the current the current instance is parent of the<paramref name="link"/>; otherwise, <see langword="false" />.</returns>
+    /// <returns><see langword="true" /> if the current instance is parent of the<paramref name="link"/>; otherwise, <see langword="false" />.</returns>
     public bool IsParentOf(FileSystemStructureLink link)
     {
         var prefix = FileSystem.GetPathPrefix(FullName);
@@ -232,7 +230,7 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     /// Retrieves a relative name of directory associated with specified link.
     /// </summary>
     /// <param name="parent">The link to the directory</param>
-    /// <returns>A <see cref="string"/> containing the a relative name of directory associated with specified link.</returns>
+    /// <returns>A <see cref="string"/> containing a relative name of directory associated with specified link.</returns>
     public string? GetRelativeNameTo(DirectoryLink parent)
     {
         var prefix = FileSystem.GetPathPrefix(parent.FullName);

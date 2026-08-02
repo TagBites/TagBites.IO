@@ -46,3 +46,6 @@ dotnet_diagnostic.CA1805.severity = none
 dotnet_diagnostic.CA1031.severity = none
 # CA1714: Flags enums should have plural names
 dotnet_diagnostic.CA1714.severity = none
+# IDE0008: Use explicit type
+[tests/**/*.cs]
+resharper_method_has_async_overload_highlighting  = none

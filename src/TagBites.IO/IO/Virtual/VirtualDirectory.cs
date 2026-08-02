@@ -27,7 +27,7 @@ public class VirtualDirectory
     {
         CreateTime = DateTime.Now;
         ModifyTime = CreateTime;
-        _entries = new EntryCollection();
+        _entries = [];
     }
 
 

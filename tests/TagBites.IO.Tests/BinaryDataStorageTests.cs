@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.IO;
 using System.Text;
 using TagBites.IO.Storages;
 using Xunit;
@@ -87,8 +86,10 @@ public class BinaryDataStorageTests
     [Fact]
     public void Read_KnownPrefix_PassesPathWithoutPrefixToStorage()
     {
-        var storage = new FakeBinaryDataStorage();
-        storage.Contents["a/b.txt"] = "content";
+        var storage = new FakeBinaryDataStorage
+        {
+            Contents = { ["a/b.txt"] = "content" }
+        };
         var manager = new BinaryDataStorageManager();
         manager.RegisterStorage("files://", storage);
 
@@ -117,8 +118,10 @@ public class BinaryDataStorageTests
     [Fact]
     public void Read_Resource_UsesResourceContentPath()
     {
-        var storage = new FakeBinaryDataStorage();
-        storage.Contents["a.txt"] = "content";
+        var storage = new FakeBinaryDataStorage
+        {
+            Contents = { ["a.txt"] = "content" }
+        };
         var manager = new BinaryDataStorageManager();
         manager.RegisterStorage("files://", storage);
 
@@ -139,8 +142,10 @@ public class BinaryDataStorageTests
     [Fact]
     public void Delete_KnownPrefix_RemovesFromStorage()
     {
-        var storage = new FakeBinaryDataStorage();
-        storage.Contents["a.txt"] = "content";
+        var storage = new FakeBinaryDataStorage
+        {
+            Contents = { ["a.txt"] = "content" }
+        };
         var manager = new BinaryDataStorageManager();
         manager.RegisterStorage("files://", storage);
 
@@ -190,7 +195,7 @@ public class BinaryDataStorageTests
 
         var path = manager.Write(new FakeFileResourceLink { Extension = ".txt" }, ToStream("content"));
 
-        Assert.Equal("files://", path.Substring(0, "files://".Length));
+        Assert.Equal("files://", path[.."files://".Length]);
         Assert.DoesNotContain("files://files://", path);
     }
 
@@ -318,12 +323,12 @@ public class BinaryDataStorageTests
         manager.RegisterStorage("files://", storage);
 
         var path = manager.Write(new FakeFileResourceLink { Extension = ".txt" }, ToStream("content"));
-        var reprefixed = "FILES://" + path.Substring("files://".Length);
+        var rePrefixed = "FILES://" + path["files://".Length..];
 
-        Assert.Equal("content", ReadAllText(manager.Read(reprefixed)));
+        Assert.Equal("content", ReadAllText(manager.Read(rePrefixed)));
     }
 
-    private static Stream ToStream(string content) => new MemoryStream(Encoding.UTF8.GetBytes(content));
+    private static MemoryStream ToStream(string content) => new(Encoding.UTF8.GetBytes(content));
     private static string ReadAllText(Stream stream)
     {
         using var reader = new StreamReader(stream, Encoding.UTF8);
@@ -340,7 +345,7 @@ public class BinaryDataStorageTests
 
         public Stream Read(string contentPath)
         {
-            var key = contentPath.StartsWith(PathPrefix) ? contentPath.Substring(PathPrefix.Length) : contentPath;
+            var key = contentPath.StartsWith(PathPrefix) ? contentPath[PathPrefix.Length..] : contentPath;
             return ToStream(Contents[key]);
         }
         public string Write(string? extension, Stream stream)
@@ -354,7 +359,7 @@ public class BinaryDataStorageTests
         }
         public bool Delete(string contentPath)
         {
-            var key = contentPath.StartsWith(PathPrefix) ? contentPath.Substring(PathPrefix.Length) : contentPath;
+            var key = contentPath.StartsWith(PathPrefix) ? contentPath[PathPrefix.Length..] : contentPath;
             return Contents.Remove(key);
         }
     }

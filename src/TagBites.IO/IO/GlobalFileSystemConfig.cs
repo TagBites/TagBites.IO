@@ -9,8 +9,6 @@ namespace TagBites.IO;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public class GlobalFileSystemConfig
 {
-    private static Func<Func<Task>, CancellationToken, Task> s_taskFactory = Task.Run;
-
     /// <summary>
     /// Gets or sets the delegate used to run background work scheduled internally by the
     /// library (e.g. by <see cref="FileSystemLinkSynchronizer"/>). Defaults to <see cref="Task.Run(Func{Task})"/>;
@@ -18,9 +16,9 @@ public class GlobalFileSystemConfig
     /// </summary>
     public static Func<Func<Task>, CancellationToken, Task> TaskFactory
     {
-        get => s_taskFactory;
-        set => s_taskFactory = value ?? throw new ArgumentNullException(nameof(value));
-    }
+        get;
+        set => field = value ?? throw new ArgumentNullException(nameof(value));
+    } = Task.Run;
 
 
     internal static Task Run(Func<Task> action, CancellationToken token = default) => TaskFactory(action, token);

@@ -1,4 +1,3 @@
-using System.IO;
 using TagBites.IO.Operations;
 
 namespace TagBites.IO.Tests.FileSystems;
@@ -16,7 +15,7 @@ internal sealed class VersioningFileSystemOperations : IFileSystemWriteOperation
 
     public int ReadFileVersionCount { get; private set; }
 
-    private IFileSystemWriteOperations Operations => (IFileSystemWriteOperations)_inner.WriteOperations!;
+    private IFileSystemWriteOperations Operations => _inner.WriteOperations!;
 
 
     public IFileSystemStructureLinkInfo? GetLinkInfo(string fullName) => Operations.GetLinkInfo(fullName);

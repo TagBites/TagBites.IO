@@ -1,4 +1,3 @@
-using System.IO;
 using TagBites.IO.Tests.Core;
 using Xunit;
 
@@ -201,8 +200,6 @@ public abstract class DirectoryLinkTests : UnitTestBase
         Assert.True(directory.Exists);
     }
 
-    // Recursive = false
-
     [Fact]
     public void Delete_ContainsFiles_ThrowIOException()
     {
@@ -241,8 +238,6 @@ public abstract class DirectoryLinkTests : UnitTestBase
 
         Assert.False(directory.Exists);
     }
-
-    // Recursive = true
 
     [Fact]
     public void Delete_Recursive_NonExistent_PositiveResult()
@@ -303,8 +298,6 @@ public abstract class DirectoryLinkTests : UnitTestBase
         Assert.True(directory.Exists);
     }
 
-    // Recursive = false
-
     [Fact]
     public async Task DeleteAsync_ContainsFiles_ThrowIOException()
     {
@@ -343,8 +336,6 @@ public abstract class DirectoryLinkTests : UnitTestBase
 
         Assert.False(directory.Exists);
     }
-
-    // Recursive = true
 
     [Fact]
     public async Task DeleteAsync_Recursive_NonExistent_PositiveResult()
@@ -516,8 +507,6 @@ public abstract class DirectoryLinkTests : UnitTestBase
         directory1.GetFile("ab").WriteAllText("test");
         var directory2 = directory.GetDirectory("2");
         directory2.Create();
-        var directory3 = directory.GetDirectory("3");
-        var directory4 = directory.GetDirectory("4");
         // Level 2
         var directory11 = directory1.GetDirectory("11");
         directory11.Create();
@@ -566,8 +555,6 @@ public abstract class DirectoryLinkTests : UnitTestBase
         await (await directory1.GetFileAsync("ab")).WriteAllTextAsync("test");
         var directory2 = await directory.GetDirectoryAsync("2");
         await directory2.CreateAsync();
-        var directory3 = await directory.GetDirectoryAsync("3");
-        var directory4 = await directory.GetDirectoryAsync("4");
         // Level 2
         var directory11 = await directory1.GetDirectoryAsync("11");
         await directory11.CreateAsync();
@@ -704,7 +691,6 @@ public abstract class DirectoryLinkTests : UnitTestBase
     [InlineData("emoji-😀-directory")]
     public void Create_SpecialCharactersInName_Succeeds(string directoryName)
     {
-        // See FileLinkTests.WriteAllText_ThenReadAllText_SpecialCharactersInName_RoundTrips for why Ftp skips names containing '%'.
         if (DefaultFileSystem.Kind == "ftp" && directoryName.Contains('%'))
             return;
 
@@ -731,8 +717,7 @@ public abstract class DirectoryLinkTests : UnitTestBase
 
         Assert.True(directory.Exists);
 
-        // Walk back up and confirm every intermediate ancestor was auto-created too, not just the leaf.
-        var current = (DirectoryLink?)directory;
+        var current = directory;
         for (var i = 0; i < 15; i++)
         {
             Assert.NotNull(current);
@@ -769,7 +754,7 @@ public abstract class DirectoryLinkTests : UnitTestBase
         var link = await directory.GetExistingLinkAsync("a.txt");
 
         Assert.IsType<FileLink>(link);
-        Assert.Equal(directory.GetFile("a.txt").FullName, link!.FullName);
+        Assert.Equal(directory.GetFile("a.txt").FullName, link.FullName);
     }
 
     [Fact]

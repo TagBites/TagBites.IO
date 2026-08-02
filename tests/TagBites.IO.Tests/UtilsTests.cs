@@ -1,5 +1,4 @@
-using System.IO;
-using System.Text;
+using TagBites.Utils;
 using Xunit;
 
 namespace TagBites.IO.Tests;
@@ -53,7 +52,7 @@ public class UtilsTests
     [Fact]
     public void Md5_KnownContent_ReturnsLowerCaseHex()
     {
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes("abc"));
+        using var stream = new MemoryStream("abc"u8.ToArray());
 
         var hash = HashUtils.Md5(stream);
 
@@ -71,8 +70,8 @@ public class UtilsTests
     [Fact]
     public void Md5_SameContent_ReturnsSameHash()
     {
-        using var first = new MemoryStream(Encoding.UTF8.GetBytes("content"));
-        using var second = new MemoryStream(Encoding.UTF8.GetBytes("content"));
+        using var first = new MemoryStream("content"u8.ToArray());
+        using var second = new MemoryStream("content"u8.ToArray());
 
         Assert.Equal(HashUtils.Md5(first), HashUtils.Md5(second));
     }

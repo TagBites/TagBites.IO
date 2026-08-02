@@ -1,4 +1,3 @@
-using System.IO;
 using System.Text;
 using TagBites.IO.Streams;
 using Xunit;
@@ -53,7 +52,7 @@ public class StreamTests
     [Fact]
     public async Task ProxyStream_ReadAsync_ReadsFromInnerStreamAsync()
     {
-        using var stream = new NotifyOnCloseStream(ToStream("content"), null);
+        await using var stream = new NotifyOnCloseStream(ToStream("content"), null);
         var buffer = new byte[7];
 
         var read = await stream.ReadAsync(buffer, 0, buffer.Length);
@@ -148,7 +147,7 @@ public class StreamTests
     [Fact]
     public async Task ProxyStream_FlushAsync_DoesNotThrowAsync()
     {
-        using var stream = new NotifyOnCloseStream(new MemoryStream(), null);
+        await using var stream = new NotifyOnCloseStream(new MemoryStream(), null);
 
         stream.WriteByte(1);
         await stream.FlushAsync();
@@ -157,7 +156,7 @@ public class StreamTests
     [Fact]
     public async Task ProxyStream_CopyToAsync_CopiesInnerContentAsync()
     {
-        using var stream = new NotifyOnCloseStream(ToStream("content"), null);
+        await using var stream = new NotifyOnCloseStream(ToStream("content"), null);
         using var target = new MemoryStream();
 
         await stream.CopyToAsync(target);

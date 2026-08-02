@@ -1,5 +1,3 @@
-using System.Threading.Tasks;
-
 namespace TagBites.IO.Operations;
 
 internal class AsyncToSyncReadOperationsWrapper : IFileSystemReadOperations
