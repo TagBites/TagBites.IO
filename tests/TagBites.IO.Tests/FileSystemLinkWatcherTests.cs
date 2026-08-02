@@ -247,7 +247,147 @@ public class FileSystemLinkWatcherTests() : UnitTestBase(FileSystem.CreateMemory
         Assert.Equal(1, watcher.DisposeCount);
     }
 
-    private sealed class RelayWatcher(IFileSystemLink link) : FileSystemLinkWatcher(link, false)
+    #region Path filtering
+
+    [Fact]
+    public void RaiseByPath_PathEqualToWatchedLink_ReportsTheLinkItself()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var directory = fileSystem.GetDirectory("/watched");
+        var watcher = new RelayWatcher(directory);
+
+        FileSystemLinkChangeEventArgs? args = null;
+        watcher.Created += (_, e) => args = e;
+
+        watcher.RaiseCreated("/watched");
+
+        Assert.NotNull(args);
+        Assert.Same(directory, args.Link);
+    }
+
+    [Fact]
+    public void RaiseByPath_WatchedLinkIsFile_IgnoresEveryOtherPath()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var watcher = new RelayWatcher(fileSystem.GetFile("/watched.txt"));
+
+        var raised = 0;
+        watcher.Created += (_, _) => raised++;
+
+        watcher.RaiseCreated("/other.txt");
+
+        Assert.Equal(0, raised);
+    }
+
+    [Fact]
+    public void RaiseByPath_PathOutsideWatchedDirectory_RaisesNothing()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var watcher = new RelayWatcher(fileSystem.GetDirectory("/watched"));
+
+        var raised = 0;
+        watcher.Created += (_, _) => raised++;
+
+        watcher.RaiseCreated("/elsewhere/file.txt");
+
+        Assert.Equal(0, raised);
+    }
+
+    [Fact]
+    public void RaiseByPath_NonRecursive_IgnoresNestedPath()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var watcher = new RelayWatcher(fileSystem.GetDirectory("/watched"));
+
+        var raised = 0;
+        watcher.Created += (_, _) => raised++;
+
+        watcher.RaiseCreated("/watched/nested/file.txt");
+
+        Assert.Equal(0, raised);
+    }
+
+    [Fact]
+    public void RaiseByPath_NonRecursive_AcceptsDirectChild()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var watcher = new RelayWatcher(fileSystem.GetDirectory("/watched"));
+
+        FileSystemLinkChangeEventArgs? args = null;
+        watcher.Created += (_, e) => args = e;
+
+        watcher.RaiseCreated("/watched/file.txt");
+
+        Assert.NotNull(args);
+        Assert.Equal("/watched/file.txt", args.Link.FullName);
+    }
+
+    [Fact]
+    public void RaiseByPath_Recursive_AcceptsNestedPath()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var watcher = new RelayWatcher(fileSystem.GetDirectory("/watched"), true);
+
+        FileSystemLinkChangeEventArgs? args = null;
+        watcher.Created += (_, e) => args = e;
+
+        watcher.RaiseCreated("/watched/nested/file.txt");
+
+        Assert.NotNull(args);
+        Assert.Equal("/watched/nested/file.txt", args.Link.FullName);
+    }
+
+    [Theory]
+    [InlineData("/watched/sub/", FileSystemLinkType.Directory)]
+    [InlineData("/watched/sub", FileSystemLinkType.Directory)]
+    [InlineData("/watched/file.txt", FileSystemLinkType.File)]
+    public void RaiseByPath_UnknownPath_TypeFollowsTheTrailingSeparatorAndExtension(string path, FileSystemLinkType expected)
+    {
+        // Nothing exists under that path, so the type is guessed: a trailing separator or a missing extension means a directory.
+        var fileSystem = FileSystem.CreateMemory();
+        var watcher = new RelayWatcher(fileSystem.GetDirectory("/watched"), true);
+
+        FileSystemLinkChangeEventArgs? args = null;
+        watcher.Created += (_, e) => args = e;
+
+        watcher.RaiseCreated(path);
+
+        Assert.NotNull(args);
+        Assert.Equal(expected, ((FileSystemStructureLink)args.Link).Type);
+    }
+
+    [Fact]
+    public void RaiseMovedByPath_PathOutsideWatchedDirectory_StillReported()
+    {
+        // A move is not filtered to the watched subtree, because either side may lie outside it.
+        var fileSystem = FileSystem.CreateMemory();
+        var watcher = new RelayWatcher(fileSystem.GetDirectory("/watched"));
+
+        FileSystemLinkMoveEventArgs? args = null;
+        watcher.Moved += (_, e) => args = e;
+
+        watcher.RaiseMoved("/elsewhere/a.txt", "/other/b.txt");
+
+        Assert.NotNull(args);
+        Assert.Equal("/elsewhere/a.txt", args.Link.FullName);
+        Assert.Equal("/other/b.txt", args.Destination.FullName);
+    }
+
+    [Fact]
+    public void RaiseByPath_NoHandler_DoesNotResolveTheLink()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var watcher = new RelayWatcher(fileSystem.GetDirectory("/watched"));
+
+        watcher.RaiseCreated("/watched/file.txt");
+        watcher.RaiseChanged("/watched/file.txt");
+        watcher.RaiseDeleted("/watched/file.txt");
+        watcher.RaiseMoved("/watched/a.txt", "/watched/b.txt");
+    }
+
+    #endregion
+
+    private sealed class RelayWatcher(IFileSystemLink link, bool recursive = false) : FileSystemLinkWatcher(link, recursive)
     {
         public int DisposeCount { get; private set; }
 
@@ -256,6 +396,11 @@ public class FileSystemLinkWatcherTests() : UnitTestBase(FileSystem.CreateMemory
         public void RaiseChanged(IFileSystemLink link) => OnChanged(link);
         public void RaiseDeleted(IFileSystemLink link) => OnDeleted(link);
         public void RaiseMoved(IFileSystemLink source, IFileSystemLink destination) => OnMoved(source, destination);
+
+        public void RaiseCreated(string fullName) => OnCreated(fullName);
+        public void RaiseChanged(string fullName) => OnChanged(fullName);
+        public void RaiseDeleted(string fullName) => OnDeleted(fullName);
+        public void RaiseMoved(string source, string destination) => OnMoved(source, destination);
 
         protected override void Dispose(bool disposing) => DisposeCount++;
     }
