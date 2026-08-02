@@ -1,5 +1,6 @@
 using System.Text;
 using TagBites.IO.Tests.Core;
+using TagBites.IO.Tests.FileSystems;
 using Xunit;
 
 namespace TagBites.IO.Tests;
@@ -1100,6 +1101,855 @@ public class FileSystemExtensionsTests : UnitTestBase
         });
 
         Assert.Equal(new[] { 1 }, attempts);
+    }
+
+    #endregion
+
+    #region Argument validation
+
+    [Fact]
+    public void ReadAllBytes_NullSource_ThrowsArgumentNullException()
+    {
+        Assert.Throws<ArgumentNullException>(() => ((IFileResourceLink)null!).ReadAllBytes());
+    }
+
+    [Fact]
+    public async Task ReadAllBytesAsync_NullSource_ThrowsArgumentNullExceptionAsync()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>(() => ((IFileResourceLink)null!).ReadAllBytesAsync());
+    }
+
+    [Fact]
+    public void ReadAllText_NullSource_ThrowsArgumentNullException()
+    {
+        Assert.Throws<ArgumentNullException>(() => ((IFileResourceLink)null!).ReadAllText(Encoding.UTF8));
+    }
+
+    [Fact]
+    public void ReadAllText_NullEncoding_ThrowsArgumentNullException()
+    {
+        var file = GetExistedFile();
+        Assert.Throws<ArgumentNullException>(() => file.ReadAllText(null!));
+    }
+
+    [Fact]
+    public async Task ReadAllTextAsync_NullSource_ThrowsArgumentNullExceptionAsync()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>(() => ((IFileResourceLink)null!).ReadAllTextAsync(Encoding.UTF8));
+    }
+
+    [Fact]
+    public async Task ReadAllTextAsync_NullEncoding_ThrowsArgumentNullExceptionAsync()
+    {
+        var file = GetExistedFile();
+        await Assert.ThrowsAsync<ArgumentNullException>(() => file.ReadAllTextAsync(null!));
+    }
+
+    [Fact]
+    public void WriteAllText_NullSource_ThrowsArgumentNullException()
+    {
+        Assert.Throws<ArgumentNullException>(() => ((FileLink)null!).WriteAllText("content", Encoding.UTF8));
+    }
+
+    [Fact]
+    public void WriteAllText_NullContent_ThrowsArgumentNullException()
+    {
+        var file = GetFile();
+        Assert.Throws<ArgumentNullException>(() => file.WriteAllText(null!, Encoding.UTF8));
+    }
+
+    [Fact]
+    public void WriteAllText_NullEncoding_ThrowsArgumentNullException()
+    {
+        var file = GetFile();
+        Assert.Throws<ArgumentNullException>(() => file.WriteAllText("content", null!));
+    }
+
+    [Fact]
+    public async Task WriteAllTextAsync_NullSource_ThrowsArgumentNullExceptionAsync()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>(() => ((FileLink)null!).WriteAllTextAsync("content", Encoding.UTF8));
+    }
+
+    [Fact]
+    public async Task WriteAllTextAsync_NullContent_ThrowsArgumentNullExceptionAsync()
+    {
+        var file = GetFile();
+        await Assert.ThrowsAsync<ArgumentNullException>(() => file.WriteAllTextAsync(null!, Encoding.UTF8));
+    }
+
+    [Fact]
+    public async Task WriteAllTextAsync_NullEncoding_ThrowsArgumentNullExceptionAsync()
+    {
+        var file = GetFile();
+        await Assert.ThrowsAsync<ArgumentNullException>(() => file.WriteAllTextAsync("content", null!));
+    }
+
+    #endregion
+
+    #region Reading edge cases
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.ReadAllBytes))]
+    public void ReadAllBytes_EmptyFile_ReturnsEmptyArray()
+    {
+        var file = GetFile();
+        file.WriteAllText(string.Empty);
+
+        Assert.Empty(file.ReadAllBytes());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.ReadAllBytesAsync))]
+    public async Task ReadAllBytesAsync_EmptyFile_ReturnsEmptyArrayAsync()
+    {
+        var file = GetFile();
+        file.WriteAllText(string.Empty);
+
+        Assert.Empty(await file.ReadAllBytesAsync());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.ReadAllBytes))]
+    public void ReadAllBytes_NonSeekableStream_ReadsWholeContent()
+    {
+        var content = CreateContent(10000);
+        var link = new NonSeekableResourceLink(content);
+
+        Assert.Equal(content, link.ReadAllBytes());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.ReadAllBytesAsync))]
+    public async Task ReadAllBytesAsync_NonSeekableStream_ReadsWholeContentAsync()
+    {
+        var content = CreateContent(10000);
+        var link = new NonSeekableResourceLink(content);
+
+        Assert.Equal(content, await link.ReadAllBytesAsync());
+    }
+
+    #endregion
+
+    #region Rename
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Rename))]
+    public void Rename_SameName_ReturnsSourceLink()
+    {
+        var source = GetExistedFile();
+
+        var result = source.Rename(source.Name);
+
+        Assert.Same(source, result);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Rename))]
+    public void Rename_Directory_MovesContent()
+    {
+        var source = GetExistedDirectory();
+        source.GetFile("inner.txt").WriteAllText("content");
+
+        var result = (DirectoryLink)source.Rename("renamed");
+
+        Assert.False(source.Exists);
+        Assert.Equal("content", result.GetFile("inner.txt").ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Rename))]
+    public void Rename_RootLevelFile_ResolvesNewNameAgainstFileSystemRoot()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var source = fileSystem.GetFile("draft.txt");
+        source.WriteAllText("content");
+        Assert.Null(source.Parent);
+
+        var result = source.Rename("final.txt");
+
+        Assert.Equal("final.txt", result.FullName);
+        Assert.Equal("content", ((FileLink)result).ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Rename))]
+    public void Rename_RootLevelDirectory_ResolvesNewNameAgainstFileSystemRoot()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var source = fileSystem.GetDirectory("drafts");
+        source.Create();
+        Assert.Null(source.Parent);
+
+        var result = source.Rename("final");
+
+        Assert.Equal("final", result.FullName);
+        Assert.True(result.Exists);
+    }
+
+    #endregion
+
+    #region ConflictResolveMode on the remaining overloads
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public async Task MoveAsync_FileConflictResolveModeOverwrite_ReplacesDestinationAsync()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("new");
+        var destination = GetExistedFile(1);
+        destination.WriteAllText("old");
+
+        await source.MoveAsync(destination, FileSystemConflictResolveMode.Overwrite);
+
+        Assert.False(source.Exists);
+        Assert.Equal("new", destination.ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public async Task MoveAsync_DirectoryConflictResolveModeMergeDirectories_MergesChildrenAsync()
+    {
+        var source = GetExistedDirectory();
+        source.GetFile("fromSource.txt").WriteAllText("source");
+        var destination = GetExistedDirectory(1);
+        destination.GetFile("fromDestination.txt").WriteAllText("destination");
+
+        await source.MoveAsync(destination, FileSystemConflictResolveMode.MergeDirectories);
+
+        Assert.True(destination.GetFile("fromSource.txt").Exists);
+        Assert.True(destination.GetFile("fromDestination.txt").Exists);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public async Task CopyAsync_FileConflictResolveModeSkip_LeavesDestinationUnchangedAsync()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("new");
+        var destination = GetExistedFile(1);
+        destination.WriteAllText("old");
+
+        await source.CopyAsync(destination, FileSystemConflictResolveMode.Skip);
+
+        Assert.Equal("old", destination.ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public async Task CopyAsync_DirectoryConflictResolveModeMergeDirectories_MergesChildrenAsync()
+    {
+        var source = GetExistedDirectory();
+        source.GetFile("fromSource.txt").WriteAllText("source");
+        var destination = GetExistedDirectory(1);
+        destination.GetFile("fromDestination.txt").WriteAllText("destination");
+
+        await source.CopyAsync(destination, FileSystemConflictResolveMode.MergeDirectories);
+
+        Assert.True(destination.GetFile("fromSource.txt").Exists);
+        Assert.True(destination.GetFile("fromDestination.txt").Exists);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public void MoveTo_ConflictResolveModeOverwrite_ReplacesExistingFile()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("new");
+        var destinationDirectory = GetExistedDirectory(1);
+        destinationDirectory.GetFile(source.Name).WriteAllText("old");
+
+        var result = (FileLink)source.MoveTo(destinationDirectory, FileSystemConflictResolveMode.Overwrite);
+
+        Assert.Equal("new", result.ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public async Task MoveToAsync_ConflictResolveModeOverwrite_ReplacesExistingFileAsync()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("new");
+        var destinationDirectory = GetExistedDirectory(1);
+        destinationDirectory.GetFile(source.Name).WriteAllText("old");
+
+        var result = (FileLink)await source.MoveToAsync(destinationDirectory, FileSystemConflictResolveMode.Overwrite);
+
+        Assert.Equal("new", result.ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public void CopyTo_ConflictResolveModeSkip_LeavesExistingFileUnchanged()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("new");
+        var destinationDirectory = GetExistedDirectory(1);
+        destinationDirectory.GetFile(source.Name).WriteAllText("old");
+
+        source.CopyTo(destinationDirectory, FileSystemConflictResolveMode.Skip);
+
+        Assert.Equal("old", destinationDirectory.GetFile(source.Name).ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public async Task CopyToAsync_ConflictResolveModeSkip_LeavesExistingFileUnchangedAsync()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("new");
+        var destinationDirectory = GetExistedDirectory(1);
+        destinationDirectory.GetFile(source.Name).WriteAllText("old");
+
+        await source.CopyToAsync(destinationDirectory, FileSystemConflictResolveMode.Skip);
+
+        Assert.Equal("old", destinationDirectory.GetFile(source.Name).ReadAllText());
+    }
+
+    #endregion
+
+    #region Directory conflicts
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public void Copy_DirectoryConflictSkip_LeavesDestinationUnchanged()
+    {
+        var source = GetExistedDirectory();
+        source.GetFile("fromSource.txt").WriteAllText("source");
+        var destination = GetExistedDirectory(1);
+        destination.GetFile("fromDestination.txt").WriteAllText("destination");
+
+        source.Copy(destination, FileSystemConflictResolveMode.Skip);
+
+        Assert.False(destination.GetFile("fromSource.txt").Exists);
+        Assert.True(destination.GetFile("fromDestination.txt").Exists);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public void Copy_DirectoryConflictOverwrite_ReplacesDestination()
+    {
+        var source = GetExistedDirectory();
+        source.GetFile("fromSource.txt").WriteAllText("source");
+        var destination = GetExistedDirectory(1);
+        destination.GetFile("fromDestination.txt").WriteAllText("destination");
+
+        source.Copy(destination, FileSystemConflictResolveMode.Overwrite);
+
+        Assert.True(destination.GetFile("fromSource.txt").Exists);
+        Assert.False(destination.GetFile("fromDestination.txt").Exists);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public void Copy_DirectoryConflictError_ThrowsIOException()
+    {
+        var source = GetExistedDirectory();
+        var destination = GetExistedDirectory(1);
+
+        Assert.Throws<IOException>(() => source.Copy(destination, FileSystemConflictResolveMode.Error));
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public void Copy_DirectoryConflictUnknownMode_ThrowsArgumentOutOfRangeException()
+    {
+        var source = GetExistedDirectory();
+        var destination = GetExistedDirectory(1);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => source.Copy(destination, (FileSystemConflictResolveMode)99));
+    }
+
+    [Theory]
+    [InlineData(FileSystemConflictResolveMode.Overwrite)]
+    [InlineData(FileSystemConflictResolveMode.MergeDirectories)]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public void Copy_DirectoryOntoFilePath_ThrowsIOException(FileSystemConflictResolveMode mode)
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var source = fileSystem.GetDirectory("/reports");
+        source.GetFile("summary.txt").WriteAllText("content");
+        fileSystem.GetFile("/archive").WriteAllText("occupied");
+
+        Assert.Throws<IOException>(() => source.Copy(fileSystem.GetDirectory("/archive"), mode));
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.SyncWith))]
+    public void SyncWith_DestinationPathHoldsFile_ReplacesItWithTheDirectory()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var source = fileSystem.GetDirectory("/reports");
+        source.GetFile("summary.txt").WriteAllText("content");
+        fileSystem.GetFile("/archive").WriteAllText("occupied");
+
+        source.SyncWith(fileSystem.GetDirectory("/archive"), FileSystemSynchronizeMode.OneWay);
+
+        Assert.Equal("content", fileSystem.GetFile("/archive/summary.txt").ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.SyncWith))]
+    public void SyncWith_OneWayWithRemoveNotExisting_RemovesStaleDestinationDirectories()
+    {
+        var source = GetExistedDirectory();
+        source.GetFile("a.txt").WriteAllText("a");
+        var destination = GetExistedDirectory(1);
+        destination.GetFile("stale/report.txt").WriteAllText("stale");
+
+        source.SyncWith(destination, FileSystemSynchronizeMode.OneWayWithRemoveNotExisting);
+
+        Assert.True(destination.GetFile("a.txt").Exists);
+        Assert.False(destination.GetDirectory("stale").Exists);
+    }
+
+    #endregion
+
+    #region File conflicts
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public void Copy_FileOntoDirectoryPathConflictOverwrite_ThrowsIOException()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var source = fileSystem.GetFile("/report.txt");
+        source.WriteAllText("content");
+        fileSystem.GetDirectory("/archive").Create();
+
+        Assert.Throws<IOException>(() => source.Copy(fileSystem.GetFile("/archive"), FileSystemConflictResolveMode.Overwrite));
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Move))]
+    public void Move_FileOperationFails_MarksBothLinksForRefresh()
+    {
+        var fileSystem = FailingFileSystemOperations.CreateFileSystem(out var operations);
+        var source = fileSystem.GetFile("/report.txt");
+        source.WriteAllText("content");
+        operations.Failing = FailingFileSystemOperations.FailingOperation.MoveFile;
+
+        Assert.Throws<IOException>(() => source.Move(fileSystem.GetFile("/archive.txt")));
+        Assert.True(source.Exists);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Move))]
+    public void Move_FileToAnotherFileSystem_MovesContent()
+    {
+        var sourceFileSystem = FileSystem.CreateMemory();
+        var destinationFileSystem = FileSystem.CreateMemory();
+        var source = sourceFileSystem.GetFile("/report.txt");
+        source.WriteAllText("content");
+
+        source.Move(destinationFileSystem.GetFile("/archive.txt"));
+
+        Assert.False(source.Exists);
+        Assert.Equal("content", destinationFileSystem.GetFile("/archive.txt").ReadAllText());
+    }
+
+    #endregion
+
+    #region Cross file system move
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Move))]
+    public void Move_DirectoryToAnotherFileSystem_RaisesEventsOnBothSides()
+    {
+        var sourceFileSystem = FileSystem.CreateMemory();
+        var destinationFileSystem = FileSystem.CreateMemory();
+        var source = sourceFileSystem.GetDirectory("/reports");
+        source.GetFile("summary.txt").WriteAllText("content");
+
+        var sourceEvents = 0;
+        var destinationEvents = 0;
+        sourceFileSystem.Moving += (_, _) => sourceEvents++;
+        destinationFileSystem.Moved += (_, _) => destinationEvents++;
+
+        source.Move(destinationFileSystem.GetDirectory("/archive"));
+
+        Assert.False(source.Exists);
+        Assert.Equal("content", destinationFileSystem.GetFile("/archive/summary.txt").ReadAllText());
+        Assert.True(sourceEvents > 0);
+        Assert.True(destinationEvents > 0);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Move))]
+    public void Move_EmptyDirectoryToAnotherFileSystem_CreatesTheDestination()
+    {
+        var sourceFileSystem = FileSystem.CreateMemory();
+        var destinationFileSystem = FileSystem.CreateMemory();
+        var source = sourceFileSystem.GetDirectory("/reports");
+        source.Create();
+
+        source.Move(destinationFileSystem.GetDirectory("/archive"));
+
+        Assert.False(source.Exists);
+        Assert.True(destinationFileSystem.GetDirectory("/archive").Exists);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Move))]
+    public void Move_DirectoryOperationFails_MarksBothLinksForRefresh()
+    {
+        var fileSystem = FailingFileSystemOperations.CreateFileSystem(out var operations);
+        var source = fileSystem.GetDirectory("/reports");
+        source.GetFile("summary.txt").WriteAllText("content");
+        operations.Failing = FailingFileSystemOperations.FailingOperation.MoveDirectory;
+
+        Assert.Throws<IOException>(() => source.Move(fileSystem.GetDirectory("/archive")));
+        Assert.True(source.Exists);
+    }
+
+    #endregion
+
+    #region Directory conflicts, asynchronously
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public async Task CopyAsync_DirectoryConflictSkip_LeavesDestinationUnchangedAsync()
+    {
+        var source = GetExistedDirectory();
+        source.GetFile("fromSource.txt").WriteAllText("source");
+        var destination = GetExistedDirectory(1);
+        destination.GetFile("fromDestination.txt").WriteAllText("destination");
+
+        await source.CopyAsync(destination, FileSystemConflictResolveMode.Skip);
+
+        Assert.False(destination.GetFile("fromSource.txt").Exists);
+        Assert.True(destination.GetFile("fromDestination.txt").Exists);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public async Task CopyAsync_DirectoryConflictOverwrite_ReplacesDestinationAsync()
+    {
+        var source = GetExistedDirectory();
+        source.GetFile("fromSource.txt").WriteAllText("source");
+        var destination = GetExistedDirectory(1);
+        destination.GetFile("fromDestination.txt").WriteAllText("destination");
+
+        await source.CopyAsync(destination, FileSystemConflictResolveMode.Overwrite);
+
+        Assert.True(destination.GetFile("fromSource.txt").Exists);
+        Assert.False(destination.GetFile("fromDestination.txt").Exists);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public async Task CopyAsync_DirectoryConflictError_ThrowsIOExceptionAsync()
+    {
+        var source = GetExistedDirectory();
+        var destination = GetExistedDirectory(1);
+
+        await Assert.ThrowsAsync<IOException>(() => source.CopyAsync(destination, FileSystemConflictResolveMode.Error));
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public async Task CopyAsync_DirectoryConflictChangeSourceName_CreatesSiblingAsync()
+    {
+        var source = GetExistedDirectory();
+        source.GetFile("report.txt").WriteAllText("new");
+        var destination = GetExistedDirectory(1);
+        destination.GetFile("report.txt").WriteAllText("old");
+
+        await source.CopyAsync(destination, FileSystemConflictResolveMode.ChangeSourceName);
+
+        Assert.Equal("old", destination.GetFile("report.txt").ReadAllText());
+        var siblings = destination.Parent!.GetDirectories();
+        Assert.Contains(siblings, x => x.FullName != destination.FullName && x.GetFile("report.txt").Exists);
+    }
+
+    [Theory]
+    [InlineData(FileSystemConflictResolveMode.Overwrite)]
+    [InlineData(FileSystemConflictResolveMode.MergeDirectories)]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public async Task CopyAsync_DirectoryOntoFilePath_ThrowsIOExceptionAsync(FileSystemConflictResolveMode mode)
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var source = fileSystem.GetDirectory("/reports");
+        source.GetFile("summary.txt").WriteAllText("content");
+        fileSystem.GetFile("/archive").WriteAllText("occupied");
+
+        await Assert.ThrowsAsync<IOException>(() => source.CopyAsync(fileSystem.GetDirectory("/archive"), mode));
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.SyncWithAsync))]
+    public async Task SyncWithAsync_DestinationPathHoldsFile_ReplacesItWithTheDirectoryAsync()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var source = fileSystem.GetDirectory("/reports");
+        source.GetFile("summary.txt").WriteAllText("content");
+        fileSystem.GetFile("/archive").WriteAllText("occupied");
+
+        await source.SyncWithAsync(fileSystem.GetDirectory("/archive"), FileSystemSynchronizeMode.OneWay);
+
+        Assert.Equal("content", fileSystem.GetFile("/archive/summary.txt").ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.SyncWithAsync))]
+    public async Task SyncWithAsync_OneWayWithRemoveNotExisting_RemovesStaleDestinationDirectoriesAsync()
+    {
+        var source = GetExistedDirectory();
+        source.GetFile("a.txt").WriteAllText("a");
+        var destination = GetExistedDirectory(1);
+        destination.GetFile("stale/report.txt").WriteAllText("stale");
+
+        await source.SyncWithAsync(destination, FileSystemSynchronizeMode.OneWayWithRemoveNotExisting);
+
+        Assert.True(destination.GetFile("a.txt").Exists);
+        Assert.False(destination.GetDirectory("stale").Exists);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.MoveAsync))]
+    public async Task MoveAsync_DirectoryToAnotherFileSystem_MovesContentAsync()
+    {
+        var sourceFileSystem = FileSystem.CreateMemory();
+        var destinationFileSystem = FileSystem.CreateMemory();
+        var source = sourceFileSystem.GetDirectory("/reports");
+        source.GetFile("summary.txt").WriteAllText("content");
+
+        await source.MoveAsync(destinationFileSystem.GetDirectory("/archive"));
+
+        Assert.False(source.Exists);
+        Assert.Equal("content", destinationFileSystem.GetFile("/archive/summary.txt").ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.MoveAsync))]
+    public async Task MoveAsync_EmptyDirectoryToAnotherFileSystem_CreatesTheDestinationAsync()
+    {
+        var sourceFileSystem = FileSystem.CreateMemory();
+        var destinationFileSystem = FileSystem.CreateMemory();
+        var source = sourceFileSystem.GetDirectory("/reports");
+        source.Create();
+
+        await source.MoveAsync(destinationFileSystem.GetDirectory("/archive"));
+
+        Assert.False(source.Exists);
+        Assert.True(destinationFileSystem.GetDirectory("/archive").Exists);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.MoveAsync))]
+    public async Task MoveAsync_DirectoryOperationFails_MarksBothLinksForRefreshAsync()
+    {
+        var fileSystem = FailingFileSystemOperations.CreateFileSystem(out var operations);
+        var source = fileSystem.GetDirectory("/reports");
+        source.GetFile("summary.txt").WriteAllText("content");
+        operations.Failing = FailingFileSystemOperations.FailingOperation.MoveDirectory;
+
+        await Assert.ThrowsAsync<IOException>(() => source.MoveAsync(fileSystem.GetDirectory("/archive")));
+        Assert.True(source.Exists);
+    }
+
+    #endregion
+
+    #region File conflicts, asynchronously
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public async Task CopyAsync_FileConflictChangeSourceName_CreatesSiblingAsync()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("new");
+        var destination = GetExistedFile(1);
+        destination.WriteAllText("old");
+
+        await source.CopyAsync(destination, FileSystemConflictResolveMode.ChangeSourceName);
+
+        Assert.Equal("old", destination.ReadAllText());
+        var siblings = destination.Parent!.GetFiles();
+        Assert.Contains(siblings, f => f.FullName != destination.FullName && f.ReadAllText() == "new");
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public async Task CopyAsync_FileOntoDirectoryPathConflictOverwrite_ThrowsIOExceptionAsync()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var source = fileSystem.GetFile("/report.txt");
+        source.WriteAllText("content");
+        fileSystem.GetDirectory("/archive").Create();
+
+        await Assert.ThrowsAsync<IOException>(() => source.CopyAsync(fileSystem.GetFile("/archive"), FileSystemConflictResolveMode.Overwrite));
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.MoveAsync))]
+    public async Task MoveAsync_FileOperationFails_MarksBothLinksForRefreshAsync()
+    {
+        var fileSystem = FailingFileSystemOperations.CreateFileSystem(out var operations);
+        var source = fileSystem.GetFile("/report.txt");
+        source.WriteAllText("content");
+        operations.Failing = FailingFileSystemOperations.FailingOperation.MoveFile;
+
+        await Assert.ThrowsAsync<IOException>(() => source.MoveAsync(fileSystem.GetFile("/archive.txt")));
+        Assert.True(source.Exists);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.MoveAsync))]
+    public async Task MoveAsync_FileToAnotherFileSystem_MovesContentAsync()
+    {
+        var sourceFileSystem = FileSystem.CreateMemory();
+        var destinationFileSystem = FileSystem.CreateMemory();
+        var source = sourceFileSystem.GetFile("/report.txt");
+        source.WriteAllText("content");
+
+        await source.MoveAsync(destinationFileSystem.GetFile("/archive.txt"));
+
+        Assert.False(source.Exists);
+        Assert.Equal("content", destinationFileSystem.GetFile("/archive.txt").ReadAllText());
+    }
+
+    #endregion
+
+    #region ConflictResolveMode with generated names
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public void Copy_DirectoryConflictResolveModeChangeSourceName_KeepsDestinationAndCreatesSibling()
+    {
+        var source = GetExistedDirectory();
+        source.GetFile("report.txt").WriteAllText("new");
+        var destination = GetExistedDirectory(1);
+        destination.GetFile("report.txt").WriteAllText("old");
+
+        source.Copy(destination, FileSystemConflictResolveMode.ChangeSourceName);
+
+        Assert.Equal("old", destination.GetFile("report.txt").ReadAllText());
+        var siblings = destination.Parent!.GetDirectories();
+        Assert.Contains(siblings, x => x.FullName != destination.FullName && x.GetFile("report.txt").Exists);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public void Copy_RootLevelFileConflictResolveModeChangeSourceName_CreatesSiblingInTheRoot()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var source = fileSystem.GetFile("source.txt");
+        source.WriteAllText("new");
+        var destination = fileSystem.GetFile("report.txt");
+        destination.WriteAllText("old");
+        Assert.Null(destination.Parent);
+
+        source.Copy(destination, FileSystemConflictResolveMode.ChangeSourceName);
+
+        Assert.Equal("old", destination.ReadAllText());
+        Assert.Equal("new", fileSystem.GetFile("report 2.txt").ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public void Copy_RootLevelDirectoryConflictResolveModeChangeSourceName_CreatesSiblingInTheRoot()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var source = fileSystem.GetDirectory("source");
+        source.GetFile("report.txt").WriteAllText("new");
+        var destination = fileSystem.GetDirectory("archive");
+        destination.Create();
+        Assert.Null(destination.Parent);
+
+        source.Copy(destination, FileSystemConflictResolveMode.ChangeSourceName);
+
+        Assert.Equal("new", fileSystem.GetFile("archive 2/report.txt").ReadAllText());
+    }
+
+    #endregion
+
+    #region SyncWith on the remaining overloads
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.SyncWithAsync))]
+    public async Task SyncWithAsync_IgnoredPaths_SkipsMatchingEntriesAsync()
+    {
+        var source = GetExistedDirectory();
+        source.GetFile("a.txt").WriteAllText("a");
+        source.GetFile("ignored.txt").WriteAllText("ignored");
+        var destination = GetExistedDirectory(1);
+
+        await source.SyncWithAsync(destination, FileSystemSynchronizeMode.OneWay, [source.GetFile("ignored.txt").FullName]);
+
+        Assert.True(destination.GetFile("a.txt").Exists);
+        Assert.False(destination.GetFile("ignored.txt").Exists);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.SyncWith))]
+    public void SyncWith_FileOntoDirectory_CopiesUnderTheSourceName()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("content");
+        var destination = GetExistedDirectory(1);
+
+        source.SyncWith(destination, FileSystemSynchronizeMode.OneWay);
+
+        Assert.Equal("content", destination.GetFile(source.Name).ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.SyncWith))]
+    public void SyncWith_FileOntoFile_CopiesContent()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("content");
+        var destination = GetExistedDirectory(1).GetFile("target.txt");
+
+        source.SyncWith((FileSystemStructureLink)destination, FileSystemSynchronizeMode.OneWay);
+
+        Assert.Equal("content", destination.ReadAllText());
+    }
+
+    #endregion
+
+    #region Helpers
+
+    private static byte[] CreateContent(int length)
+    {
+        var content = new byte[length];
+        for (var i = 0; i < length; i++)
+            content[i] = (byte)(i % 251);
+
+        return content;
+    }
+
+    private sealed class NonSeekableResourceLink(byte[] content) : IFileResourceLink
+    {
+        public FileSystem FileSystem => throw new NotSupportedException();
+        public FileSystemLinkType Type => FileSystemLinkType.File;
+        public string FullName => "/reports/measurements.bin";
+        public string Name => "measurements.bin";
+        public string NameWithoutExtension => "measurements";
+        public string Extension => ".bin";
+        public bool Exists => true;
+        public DateTime? CreationTime => null;
+        public DateTime? ModifyTime => null;
+        public bool IsReadOnly => true;
+        public bool CanRead => true;
+        public bool CanWrite => false;
+        public FileSystemLinkBag Bag => throw new NotSupportedException();
+        public FileHash Hash => FileHash.Empty;
+        public long Length => content.Length;
+        public string? ContentPath => null;
+
+        public Stream Read() => new NonSeekableStream(content);
+        public Task<Stream> ReadAsync() => Task.FromResult(Read());
+
+        public bool HasEqualContent(IFileResourceLink other) => throw new NotSupportedException();
+        public Task<bool> HasEqualContentAsync(IFileResourceLink other) => throw new NotSupportedException();
+        public void Delete() => throw new NotSupportedException();
+        public Task DeleteAsync() => throw new NotSupportedException();
+        public void LoadInfo() { }
+        public Task LoadInfoAsync() => Task.CompletedTask;
+        public void RefreshInfo() { }
+        public Task RefreshInfoAsync() => Task.CompletedTask;
+        public void DemandReadAccess() { }
+        public void Refresh() => throw new NotSupportedException();
     }
 
     #endregion
