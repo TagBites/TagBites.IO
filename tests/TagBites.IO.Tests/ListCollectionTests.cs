@@ -3,7 +3,7 @@ using Xunit;
 
 namespace TagBites.IO.Tests;
 
-[Trait("Category", nameof(ListCollection<string>))]
+[Trait("Category", nameof(ListCollection<>))]
 public class ListCollectionTests
 {
     [Fact]
@@ -16,9 +16,7 @@ public class ListCollectionTests
     public void Constructor_Container_IsUsedAsBackingStore()
     {
         var container = new List<string> { "a" };
-        var collection = new ListCollection<string>(container);
-
-        collection.Add("b");
+        _ = new ListCollection<string>(container) { "b" };
 
         Assert.Equal(["a", "b"], container);
     }
@@ -202,8 +200,23 @@ public class ListCollectionTests
 
         Assert.Equal(1, collection.IndexOf("b"));
         Assert.Equal(-1, collection.IndexOf("c"));
-        Assert.Contains("a", collection);
-        Assert.DoesNotContain("c", collection);
+
+        // Through locals, otherwise xUnit2017 rewrites the calls into the enumerating Assert.Contains overload.
+        var contained = collection.Contains("a");
+        var missing = collection.Contains("c");
+
+        Assert.True(contained);
+        Assert.False(missing);
+    }
+
+    [Fact]
+    public void RemoveAt_ExistingIndex_RemovesItem()
+    {
+        var collection = new ListCollection<string> { "a", "b", "c" };
+
+        collection.RemoveAt(1);
+
+        Assert.Equal(["a", "c"], collection);
     }
 
     [Fact]
@@ -334,6 +347,152 @@ public class ListCollectionTests
         Assert.Equal("a", collection[0]);
         Assert.Contains("a", collection);
     }
+
+    #region Non-generic interfaces
+
+    [Fact]
+    public void NonGenericEnumerator_YieldsAllItems()
+    {
+        IEnumerable collection = new ListCollection<string> { "a", "b" };
+
+        var items = new List<object?>();
+        foreach (var item in collection)
+            items.Add(item);
+
+        Assert.Equal(["a", "b"], items);
+    }
+
+    [Fact]
+    public void NonGenericCollection_IsNotSynchronizedAndSharesSyncRootWithBackingStore()
+    {
+        var container = new List<string>();
+        // ReSharper disable once CollectionNeverQueried.Local
+        ICollection collection = new ListCollection<string>(container);
+
+        Assert.False(collection.IsSynchronized);
+        Assert.Same(((ICollection)container).SyncRoot, collection.SyncRoot);
+    }
+
+    [Fact]
+    public void NonGenericList_IsFixedSize_FollowsIsReadOnly()
+    {
+        var collection = new ReadOnlyListCollection();
+        IList list = collection;
+
+        Assert.False(list.IsFixedSize);
+
+        collection.Locked = true;
+
+        Assert.True(list.IsFixedSize);
+    }
+
+    [Fact]
+    public void NonGenericIndexer_ReadsAndWritesItem()
+    {
+        IList list = new ListCollection<string> { "a" };
+
+        Assert.Equal("a", list[0]);
+
+        list[0] = "b";
+
+        Assert.Equal("b", list[0]);
+    }
+
+    [Fact]
+    public void NonGenericIndexOfAndContains_ForeignType_ReportNoMatch()
+    {
+        IList list = new ListCollection<string> { "a" };
+
+        Assert.Equal(0, list.IndexOf("a"));
+        Assert.True(list.Contains("a"));
+        Assert.Equal(-1, list.IndexOf(7));
+        Assert.False(list.Contains(7));
+    }
+
+    [Fact]
+    public void GenericCollectionAdd_AppendsAtEnd()
+    {
+        ICollection<string> collection = new ListCollection<string> { "a" };
+
+        collection.Add("b");
+
+        Assert.Equal(["a", "b"], collection);
+    }
+
+    [Fact]
+    public void GenericListInsert_PutsItemAtIndex()
+    {
+        IList<string> list = new ListCollection<string> { "a", "c" };
+
+        list.Insert(1, "b");
+
+        Assert.Equal(["a", "b", "c"], list);
+    }
+
+    [Fact]
+    public void NonGenericAdd_ReturnsIndexOfAddedItem()
+    {
+        IList list = new ListCollection<string> { "a" };
+
+        Assert.Equal(1, list.Add("b"));
+        Assert.Equal("b", list[1]);
+    }
+
+    [Fact]
+    public void NonGenericInsert_PutsItemAtIndex()
+    {
+        IList list = new ListCollection<string> { "a", "c" };
+
+        list.Insert(1, "b");
+
+        Assert.Equal("b", list[1]);
+    }
+
+    [Fact]
+    public void NonGenericRemove_ForeignType_LeavesCollectionUnchanged()
+    {
+        var collection = new ListCollection<string> { "a", "b" };
+        IList list = collection;
+
+        list.Remove(7);
+        Assert.Equal(["a", "b"], collection);
+
+        list.Remove("a");
+        Assert.Equal(["b"], collection);
+    }
+
+    [Fact]
+    public void NonGenericRemoveAt_RemovesItem()
+    {
+        var collection = new ListCollection<string> { "a", "b" };
+
+        ((IList)collection).RemoveAt(0);
+
+        Assert.Equal(["b"], collection);
+    }
+
+    [Fact]
+    public void NonGenericClear_RemovesEveryItem()
+    {
+        var collection = new ListCollection<string> { "a", "b" };
+
+        ((IList)collection).Clear();
+
+        Assert.Empty(collection);
+    }
+
+    [Fact]
+    public void NonGenericCopyTo_WritesItemsAtOffset()
+    {
+        ICollection collection = new ListCollection<string> { "a", "b" };
+        var target = new string[3];
+
+        collection.CopyTo(target, 1);
+
+        Assert.Equal(new[] { null, "a", "b" }, target);
+    }
+
+    #endregion
 
     private class RecordingListCollection : ListCollection<string>
     {
