@@ -1,4 +1,9 @@
 <Solution>
+  <Folder Name="/.docker/">
+    <File Path="docker-compose.linux-tests.yml" />
+    <File Path="docker-compose.tests.yml" />
+    <File Path="docker/sftp-init.d/01-writable-root.sh" />
+  </Folder>
   <Folder Name="/.github/">
     <File Path=".github/workflows/build-and-test.yml" />
     <File Path=".github/workflows/publish-preview.yml" />

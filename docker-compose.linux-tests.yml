@@ -1,0 +1,28 @@
+# Runs the whole test suite on Linux from a Windows host, so platform differences surface before CI.
+# Usage: docker compose -f docker-compose.linux-tests.yml run --rm tests
+
+# Own project name, otherwise compose shares one with docker-compose.tests.yml and reports the
+# provider service containers as orphans.
+name: tagbitesio-linux-tests
+
+services:
+  tests:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    working_dir: /work
+    volumes:
+      # Read-only, because the Linux build must not touch bin/obj belonging to the host build.
+      - .:/host:ro
+      # Kept between runs so a rerun does not download every package again.
+      - nuget:/root/.nuget/packages
+    # Sources are copied in rather than built in place: .vs is locked by Visual Studio while it runs,
+    # and the host bin/obj would collide with the Linux output.
+    command: >
+      bash -c "
+      cd /host &&
+      tar cf - --exclude=.vs --exclude=bin --exclude=obj . | (cd /work && tar xf -) &&
+      cd /work &&
+      dotnet test TagBites.IO.slnx --verbosity minimal
+      "
+
+volumes:
+  nuget:

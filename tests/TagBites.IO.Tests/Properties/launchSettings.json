@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "Linux tests (Docker)": {
+      "commandName": "Executable",
+      "executablePath": "docker",
+      "commandLineArgs": "compose -f docker-compose.linux-tests.yml run --rm tests",
+      "workingDirectory": "..\\..\\"
+    }
+  }
+}
