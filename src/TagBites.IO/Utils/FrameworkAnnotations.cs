@@ -4,7 +4,7 @@
 namespace System.Diagnostics.CodeAnalysis;
 
 /// <summary>
-///
+/// Specifies that the parameter is not <see langword="null" /> when the method returns the given value.
 /// </summary>
 [PublicAPI]
 [AttributeUsage(AttributeTargets.Parameter)]

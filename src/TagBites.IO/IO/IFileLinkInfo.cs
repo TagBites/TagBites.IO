@@ -14,8 +14,8 @@ public interface IFileLinkInfo : IFileSystemStructureLinkInfo
     string? ContentPath { get; }
     /// <summary>
     /// Gets the hash value for a file.
-    /// <returns>A <see cref="FileHash"/> object representing hash value for a file.</returns>
     /// </summary>
+    /// <returns>A <see cref="FileHash"/> object representing hash value for a file.</returns>
     FileHash Hash { get; }
     /// <summary>
     /// Gets the size, in bytes, of the current file.

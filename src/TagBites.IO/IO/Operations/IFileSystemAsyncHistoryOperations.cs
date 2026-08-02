@@ -1,7 +1,7 @@
 namespace TagBites.IO.Operations;
 
 /// <summary>
-/// Provides a mechanism for file history asynchronous operations for <see cref="FileSystem"/>.
+/// Provides the asynchronous file history operations of a <see cref="FileSystem"/>.
 /// </summary>
 [PublicAPI]
 public interface IFileSystemAsyncHistoryOperations
@@ -23,7 +23,7 @@ public interface IFileSystemAsyncHistoryOperations
     /// <summary>
     /// Determines whether a file version has access to written.
     /// </summary>
-    /// <param name="link">he handle for the file version being checked.</param>
+    /// <param name="link">The handle for the file version being checked.</param>
     /// <returns><see langword="true" /> if the file version can be written; otherwise, <see langword="false" />.</returns>
     bool HasWriteAccess(FileVersionLink link);
 
@@ -31,7 +31,7 @@ public interface IFileSystemAsyncHistoryOperations
     /// Asynchronously opens an existing file version to read.
     /// </summary>
     /// <param name="file">The link to the file version to be opened for reading.</param>
-    /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a read-only <see cref="Stream"/> for specified file version.</returns>
+    /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a read-only <see cref="Stream"/> for the specified file version.</returns>
     Task<Stream> ReadFileVersionAsync(FileVersionLink file);
     /// <summary>
     /// Asynchronously deletes the specified file version.

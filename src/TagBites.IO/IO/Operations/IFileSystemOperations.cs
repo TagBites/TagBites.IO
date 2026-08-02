@@ -1,7 +1,7 @@
 namespace TagBites.IO.Operations;
 
 /// <summary>
-/// Provides basic operations for <see cref="FileSystem"/>.
+/// Provides the basic operations of a <see cref="FileSystem"/>.
 /// </summary>
 [PublicAPI]
 public interface IFileSystemOperations

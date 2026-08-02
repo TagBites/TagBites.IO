@@ -6,8 +6,9 @@
 public class FileSystemLinkMoveEventArgs : FileSystemLinkChangeEventArgs
 {
     /// <summary>
-    /// Gets the link to the file/directory/file version.
+    /// Gets the link the file or directory is moved to.
     /// </summary>
+    /// <returns>A <see cref="IFileSystemLink"/> object representing the destination of the move.</returns>
     public IFileSystemLink Destination { get; }
 
     /// <summary>

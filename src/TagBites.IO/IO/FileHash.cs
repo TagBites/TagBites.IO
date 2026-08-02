@@ -13,18 +13,18 @@ public readonly struct FileHash
 
     /// <summary>
     /// Determines whether the current file hash is empty.
-    /// <returns><see langword="true" /> if the file hash is empty; otherwise, <see langword="false" />.</returns>
     /// </summary>
+    /// <returns><see langword="true" /> if the file hash is empty; otherwise, <see langword="false" />.</returns>
     public bool IsEmpty => Algorithm == FileHashAlgorithm.None;
     /// <summary>
-    /// Gets a <see cref="string"/> representing the value of current file hash.
-    /// <returns>Gets a <see cref="string"/> representing the value of current file hash.</returns>
+    /// Gets a <see cref="string"/> representing the value of the current file hash.
     /// </summary>
+    /// <returns>A <see cref="string"/> containing the hash value, or a null reference when no algorithm is used.</returns>
     public string? Value { get; }
     /// <summary>
     /// Gets the algorithm used for generating hash value.
-    /// <returns>A <see cref="FileHashAlgorithm"/> value specifies the algorithm used for generating hash value.</returns>
     /// </summary>
+    /// <returns>A <see cref="FileHashAlgorithm"/> value specifies the algorithm used for generating hash value.</returns>
     public FileHashAlgorithm Algorithm { get; }
 
     /// <summary>

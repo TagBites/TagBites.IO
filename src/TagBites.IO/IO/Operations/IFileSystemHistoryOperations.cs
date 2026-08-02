@@ -1,7 +1,7 @@
 namespace TagBites.IO.Operations;
 
 /// <summary>
-/// Provides a mechanism for file history operations for <see cref="FileSystem"/>.
+/// Provides the file history operations of a <see cref="FileSystem"/>.
 /// </summary>
 [PublicAPI]
 public interface IFileSystemHistoryOperations
@@ -31,7 +31,7 @@ public interface IFileSystemHistoryOperations
     /// Reads the specified file version.
     /// </summary>
     /// <param name="file">The link to the file version to be opened for reading.</param>
-    /// <returns>A read-only <see cref="Stream"/> for specified file version.</returns>
+    /// <returns>A read-only <see cref="Stream"/> for the specified file version.</returns>
     Stream ReadFileVersion(FileVersionLink file);
     /// <summary>
     /// Deletes the specified file version.

@@ -7,8 +7,8 @@ public interface IFileSystemStructureLinkInfo
 {
     /// <summary>
     /// Gets the full path of the directory or file.
-    /// <returns>A <see cref="string"/> containing the full path.</returns>
     /// </summary>
+    /// <returns>A <see cref="string"/> containing the full path.</returns>
     string FullName { get; }
     /// <summary>
     /// Gets a value indicating whether the file/directory exists.

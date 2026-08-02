@@ -1,7 +1,7 @@
 namespace TagBites.IO.Operations;
 
 /// <summary>
-/// Provides a permissions mechanism for <see cref="FileSystem"/>.
+/// Provides the permission checks of a <see cref="FileSystem"/>.
 /// </summary>
 [PublicAPI]
 public interface IFileSystemPermissionsOperations

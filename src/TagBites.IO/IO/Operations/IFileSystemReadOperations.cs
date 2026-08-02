@@ -1,7 +1,7 @@
 namespace TagBites.IO.Operations;
 
 /// <summary>
-/// Provides an read operations mechanism for <see cref="FileSystem"/>.
+/// Provides the read operations of a <see cref="FileSystem"/>.
 /// </summary>
 [PublicAPI]
 public interface IFileSystemReadOperations : IFileSystemOperations

@@ -9,20 +9,20 @@ namespace TagBites.IO;
 public interface IFileSystemLink
 {
     /// <summary>
-    /// Gets a file system to which the the file/directory/file version belongs.
-    /// <returns>A <see cref="IO.FileSystem"/>> object representing file system to which the the file/directory/file version belongs.</returns>
+    /// Gets a file system to which the file/directory/file version belongs.
     /// </summary>
+    /// <returns>A <see cref="IO.FileSystem"/> object representing file system to which the file/directory/file version belongs.</returns>
     FileSystem FileSystem { get; }
     /// <summary>
     /// Gets the type of file system link.
-    /// <returns>A <see cref="FileSystemLinkType"/> value defines whether the link is associated with file, directory or file version.</returns>
     /// </summary>
+    /// <returns>A <see cref="FileSystemLinkType"/> value defines whether the link is associated with file, directory or file version.</returns>
     FileSystemLinkType Type { get; }
 
     /// <summary>
     /// Gets the full path of the file/directory/file version.
-    /// <returns>A <see cref="string"/> containing the full path of the directory/file/file version.</returns>
     /// </summary>
+    /// <returns>A <see cref="string"/> containing the full path of the directory/file/file version.</returns>
     string FullName { get; }
     /// <summary>
     /// For files, gets the name of the file/file version. For directories, gets the name of the last directory in the hierarchy if a hierarchy exists. Otherwise, the <see langword="Name" /> property gets the name of the directory.
@@ -37,8 +37,8 @@ public interface IFileSystemLink
     bool Exists { get; }
     /// <summary>
     /// Gets the creation time of the file/directory/file version.
-    /// <returns>The creation time of the file/directory/file version.</returns>
     /// </summary>
+    /// <returns>The creation time of the file/directory/file version.</returns>
     DateTime? CreationTime { get; }
     /// <summary>
     /// Gets the time when the current file/directory/file version was last modified.
@@ -48,8 +48,8 @@ public interface IFileSystemLink
 
     /// <summary>
     /// Gets a value indicating whether the file/directory/file version is read only.
-    /// <returns><see langword="true" /> if the file/directory/file version is read only; otherwise, <see langword="false" />.</returns>
     /// </summary>
+    /// <returns><see langword="true" /> if the file/directory/file version is read only; otherwise, <see langword="false" />.</returns>
     bool IsReadOnly { get; }
 
     /// <summary>

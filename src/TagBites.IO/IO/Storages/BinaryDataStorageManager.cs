@@ -10,7 +10,7 @@ namespace TagBites.IO.Storages;
 public class BinaryDataStorageManager
 {
     /// <summary>
-    /// Gets list of registered storages.
+    /// Gets the list of registered storages.
     /// </summary>
     public IList<BinaryDataStorageInfo> Storages { get; private set; } = Array.Empty<BinaryDataStorageInfo>();
 
@@ -19,7 +19,7 @@ public class BinaryDataStorageManager
     /// Reads the data from storage related to resource content path.
     /// </summary>
     /// <param name="resource">The resource.</param>
-    /// <returns>A <see cref="Stream"/> object representing a read-only stream for specified <paramref name="resource"/> or <code>null</code>.</returns>
+    /// <returns>A <see cref="Stream"/> object representing a read-only stream for the specified <paramref name="resource"/> or <code>null</code>.</returns>
     public Stream Read(IFileResourceLink resource)
     {
         var contentPath = CheckContentPath(resource.ContentPath);
@@ -34,7 +34,7 @@ public class BinaryDataStorageManager
     /// Reads the data from storage related to resource content path.
     /// </summary>
     /// <param name="contentPath">The content path.</param>
-    /// <returns>A <see cref="Stream"/> object representing a read-only stream for specified <paramref name="contentPath"/> or <code>null</code>.</returns>
+    /// <returns>A <see cref="Stream"/> object representing a read-only stream for the specified <paramref name="contentPath"/> or <code>null</code>.</returns>
     public Stream Read(string contentPath)
     {
         var item = GetStorage(contentPath, out var contentPathInStorage);
@@ -113,10 +113,10 @@ public class BinaryDataStorageManager
     }
 
     /// <summary>
-    /// Gets a current storage for specified resource.
+    /// Gets a current storage for the specified resource.
     /// </summary>
     /// <param name="resource">The resource.</param>
-    /// <returns>A <see cref="BinaryDataStorageInfo"/> representing an preferred storage info.</returns>
+    /// <returns>A <see cref="BinaryDataStorageInfo"/> representing the preferred storage.</returns>
     public BinaryDataStorageInfo? GetCurrentStorage(IFileResourceLink resource)
     {
         return GetCurrentStorage(resource, true);
@@ -141,10 +141,10 @@ public class BinaryDataStorageManager
     }
 
     /// <summary>
-    /// Gets a preferred storage for specified resource.
+    /// Gets a preferred storage for the specified resource.
     /// </summary>
     /// <param name="resource">The resource.</param>
-    /// <returns>A <see cref="BinaryDataStorageInfo"/> representing an preferred storage info.</returns>
+    /// <returns>A <see cref="BinaryDataStorageInfo"/> representing the preferred storage.</returns>
     public virtual BinaryDataStorageInfo? GetPreferredStorage(IFileResourceLink resource)
     {
         var current = GetCurrentStorage(resource, false);

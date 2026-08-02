@@ -8,8 +8,8 @@ public abstract class FileSystemLinkEventArgs : EventArgs
 {
     /// <summary>
     /// Gets the link to the file/directory/file version.
-    /// <return>A <see cref="IFileSystemLink"/> object representing the link to the file/directory/file version.</return>
     /// </summary>
+    /// <returns>A <see cref="IFileSystemLink"/> object representing the link to the file/directory/file version.</returns>
     public IFileSystemLink Link { get; }
 
     /// <summary>

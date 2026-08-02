@@ -105,12 +105,12 @@ public sealed class DirectoryLink : FileSystemStructureLink
     /// <summary>
     /// Deletes a specified directory, and optionally any subdirectories.
     /// </summary>
-    /// <param name="recursive"><see langword="true" /> to remove directories, subdirectories, and files in path; otherwise, <see langword="false" />.</param>
+    /// <param name="recursive"><see langword="true" /> to remove directories, subdirectories, and files in the path; otherwise, <see langword="false" />.</param>
     public void Delete(bool recursive = false) => FileSystem.DeleteDirectoryInternal(this, recursive);
     /// <summary>
     /// Asynchronously deletes a specified directory, and optionally any subdirectories.
     /// </summary>
-    /// <param name="recursive"><see langword="true" /> to remove directories, subdirectories, and files in path; otherwise, <see langword="false" />.</param>
+    /// <param name="recursive"><see langword="true" /> to remove directories, subdirectories, and files in the path; otherwise, <see langword="false" />.</param>
     /// <returns>The task object representing the asynchronous operation.</returns>
     public Task DeleteAsync(bool recursive = false) => FileSystem.DeleteDirectoryAsyncInternal(this, recursive);
 
@@ -160,7 +160,7 @@ public sealed class DirectoryLink : FileSystemStructureLink
     /// <summary>
     /// Creates a directory watcher for current link.
     /// </summary>
-    /// <param name="recursive"><see langword="true" /> to watch directories, subdirectories, and files in path; otherwise, <see langword="false" />.</param>
+    /// <param name="recursive"><see langword="true" /> to watch directories, subdirectories, and files in the path; otherwise, <see langword="false" />.</param>
     /// <returns>A <see cref="IFileSystemLinkWatcher"/> object for listening to a directory change notifications and raises events when a directory changes.</returns>
     public IFileSystemLinkWatcher CreateWatcher(bool recursive = false) => FileSystem.CreateDirectoryWatcherInternal(this, recursive);
 

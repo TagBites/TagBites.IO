@@ -13,30 +13,30 @@ public sealed class FileLink : FileSystemStructureLink, IFileResourceLink
     public override FileSystemLinkType Type => FileSystemLinkType.File;
     /// <summary>
     /// Gets information about file.
-    /// <returns>A <see cref="IFileLinkInfo"/> object representing information about a file.</returns>
     /// </summary>
+    /// <returns>A <see cref="IFileLinkInfo"/> object representing information about a file.</returns>
     public new IFileLinkInfo Info => (IFileLinkInfo)base.Info;
 
     /// <summary>
     /// Gets a string representing the directory's full path.
-    /// <returns>A <see cref="string"/> representing the directory's full path.</returns>
     /// </summary>
+    /// <returns>A <see cref="string"/> representing the directory's full path.</returns>
     public string? DirectoryName => FileSystem.GetDirectoryName(FullName);
     /// <summary>
     /// Gets the name without extension part of the file.
-    /// <returns>A string containing the name without extension part of the file.</returns>
     /// </summary>
+    /// <returns>A string containing the name without extension part of the file.</returns>
     public string NameWithoutExtension => Path.GetFileNameWithoutExtension(FullName);
     /// <summary>
     /// Gets the extension part of the file.
-    /// <returns>A string containing the the extension part of the file.</returns>
     /// </summary>
+    /// <returns>A string containing the extension part of the file.</returns>
     public string? Extension => Path.GetExtension(FullName);
 
     /// <summary>
     /// Gets the hash value for the file.
-    /// <returns>A <see cref="FileHash"/> object representing hash value for the file.</returns>
     /// </summary>
+    /// <returns>A <see cref="FileHash"/> object representing hash value for the file.</returns>
     public FileHash Hash => Info.Hash;
     /// <summary>
     /// Gets the size, in bytes, of the file.

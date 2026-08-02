@@ -1,7 +1,7 @@
 namespace TagBites.IO.Operations;
 
 /// <summary>
-/// Provides asynchronous and direct read/write operations mechanism for <see cref="FileSystem"/>.
+/// Provides the asynchronous direct read and write operations of a <see cref="FileSystem"/>.
 /// </summary>
 [PublicAPI]
 public interface IFileSystemAsyncDirectReadWriteOperations

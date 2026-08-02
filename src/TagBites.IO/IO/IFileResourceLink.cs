@@ -8,19 +8,19 @@ public interface IFileResourceLink : IFileSystemLink
 {
     /// <summary>
     /// Gets the name without extension part of the file/file version.
-    /// <returns>A string containing the name without extension part of the file/file version.</returns>
     /// </summary>
+    /// <returns>A string containing the name without extension part of the file/file version.</returns>
     string NameWithoutExtension { get; }
     /// <summary>
     /// Gets the extension part of the file/file version.
-    /// <returns>A string containing the the extension part of the file/file version.</returns>
     /// </summary>
+    /// <returns>A string containing the extension part of the file/file version.</returns>
     string? Extension { get; }
 
     /// <summary>
     /// Gets the hash value for the file/file version.
-    /// <returns>A <see cref="FileHash"/> object representing hash value for the file/file version.</returns>
     /// </summary>
+    /// <returns>A <see cref="FileHash"/> object representing hash value for the file/file version.</returns>
     FileHash Hash { get; }
     /// <summary>
     /// Gets the size, in bytes, of the file/file version.

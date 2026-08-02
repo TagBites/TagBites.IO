@@ -1,7 +1,7 @@
 namespace TagBites.IO.Operations;
 
 /// <summary>
-/// Provides an asynchronous read operations mechanism for <see cref="FileSystem"/>.
+/// Provides the asynchronous read operations of a <see cref="FileSystem"/>.
 /// </summary>
 [PublicAPI]
 public interface IFileSystemAsyncReadOperations : IFileSystemOperations
@@ -18,7 +18,7 @@ public interface IFileSystemAsyncReadOperations : IFileSystemOperations
     /// </summary>
     /// <param name="file">The link to the file to be opened for reading.</param>
     /// <param name="stream">Stream to copy file content into.</param>
-    /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a read-only <see cref="Stream"/> for specified file.</returns>
+    /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains a read-only <see cref="Stream"/> for the specified file.</returns>
     Task ReadFileAsync(FileLink file, Stream stream);
 
     /// <summary>

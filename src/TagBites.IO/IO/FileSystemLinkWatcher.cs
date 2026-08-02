@@ -3,7 +3,7 @@ using Path = TagBites.Utils.Path;
 namespace TagBites.IO;
 
 /// <summary>
-/// Provides the base class from which the classes that represent  mechanism for listening to the file system change notifications and raises events when a directory, or file in directory changes are derived.
+/// Provides the base class for watchers that listen to file system notifications and raise events when a file or directory changes.
 /// </summary>
 [PublicAPI]
 public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
@@ -27,18 +27,18 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
 
     /// <summary>
     /// Gets the link to a file/directory/file version.
-    /// <return>A <see cref="IFileSystemLink"/> object representing the link to the file/directory/file version.</return>
     /// </summary>
+    /// <returns>A <see cref="IFileSystemLink"/> object representing the link to the file/directory/file version.</returns>
     public IFileSystemLink Link { get; }
     /// <summary>
     /// Gets the file system to which the <see cref="Link"/> belongs.
-    /// <returns>A <see cref="IO.FileSystem"/>> object representing file system to which the handle belongs.</returns>
     /// </summary>
+    /// <returns>A <see cref="IO.FileSystem"/> object representing file system to which the handle belongs.</returns>
     protected FileSystem FileSystem => Link.FileSystem;
     /// <summary>
     /// Gets a value indicating whether to watch the current directory, all its subdirectories.
-    /// <returns><see langword="true" /> to watch the current directory, all its subdirectories; otherwise, <see langword="false" />.</returns>
     /// </summary>
+    /// <returns><see langword="true" /> to watch the current directory, all its subdirectories; otherwise, <see langword="false" />.</returns>
     protected bool Recursive { get; }
     /// <summary>
     /// Gets a value indicating whether this instance has been disposed.
@@ -57,7 +57,7 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
         Recursive = recursive;
     }
     /// <summary>
-    ///
+    /// Finalizes the instance. A derived class releases its unmanaged resources through <see cref="Dispose(bool)"/>.
     /// </summary>
     ~FileSystemLinkWatcher()
     {

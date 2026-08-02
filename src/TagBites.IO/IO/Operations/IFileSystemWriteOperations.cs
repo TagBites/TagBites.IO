@@ -1,7 +1,7 @@
 namespace TagBites.IO.Operations;
 
 /// <summary>
-/// Provides write operations for <see cref="FileSystem"/>.
+/// Provides the write operations of a <see cref="FileSystem"/>.
 /// </summary>
 [PublicAPI]
 public interface IFileSystemWriteOperations : IFileSystemReadOperations
@@ -45,7 +45,7 @@ public interface IFileSystemWriteOperations : IFileSystemReadOperations
     /// Deletes a specified directory, and optionally any subdirectories.
     /// </summary>
     /// <param name="directory">The handle for the directory being  deleted.</param>
-    /// <param name="recursive"><see langword="true" /> to remove directories, subdirectories, and files in path; otherwise, <see langword="false" />.</param>
+    /// <param name="recursive"><see langword="true" /> to remove directories, subdirectories, and files in the path; otherwise, <see langword="false" />.</param>
     void DeleteDirectory(DirectoryLink directory, bool recursive);
 
     /// <summary>
