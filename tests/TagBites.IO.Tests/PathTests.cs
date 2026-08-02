@@ -7,15 +7,16 @@ namespace TagBites.IO.Tests;
 [Trait("Category", nameof(Path))]
 public class PathTests
 {
-    private FileSystem LocalWindows { get; } = new(new LocalFileSystemOperations { IsWindows = true });
-
-
+    // Drive letters, UNC shares and the backslash separator exist only on Windows, so these run there.
     [Theory]
     [InlineData("C:\\")]
     [InlineData("\\\\server\\share")]
     public void DirectoryLink_Parent_Null(string path)
     {
-        var link = LocalWindows.GetDirectory(path);
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var link = FileSystem.Local.GetDirectory(path);
         Assert.Equal(path, link.FullName);
         Assert.Null(link.Parent);
     }
@@ -25,7 +26,10 @@ public class PathTests
     [InlineData("\\\\server\\share")]
     public void GetDirectoryName_Null(string path)
     {
-        Assert.Null(LocalWindows.GetDirectoryName(path));
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        Assert.Null(FileSystem.Local.GetDirectoryName(path));
     }
 
     [Theory]
@@ -34,7 +38,10 @@ public class PathTests
     [InlineData("C:\\folder", "C:\\")]
     public void GetDirectoryName_WindowsPath(string path, string expected)
     {
-        Assert.Equal(expected, LocalWindows.GetDirectoryName(path));
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        Assert.Equal(expected, FileSystem.Local.GetDirectoryName(path));
     }
 
     [Theory]
@@ -42,7 +49,10 @@ public class PathTests
     [InlineData("\\\\server\\share\\folder\\sub", "\\\\server\\share\\folder")]
     public void GetDirectoryName_UncPath(string path, string expected)
     {
-        Assert.Equal(expected, LocalWindows.GetDirectoryName(path));
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        Assert.Equal(expected, FileSystem.Local.GetDirectoryName(path));
     }
 
     [Theory]
@@ -50,7 +60,21 @@ public class PathTests
     [InlineData("folder\\sub", "folder")]
     public void GetDirectoryName_RelativePath(string path, string expected)
     {
-        Assert.Equal(expected, LocalWindows.GetDirectoryName(path));
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        Assert.Equal(expected, FileSystem.Local.GetDirectoryName(path));
+    }
+
+    [Theory]
+    [InlineData("/a/b/file.txt", "/a/b")]
+    [InlineData("/a/b", "/a")]
+    public void GetDirectoryName_UnixPath(string path, string expected)
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        Assert.Equal(expected, FileSystem.Local.GetDirectoryName(path));
     }
 
     [Theory]
@@ -58,13 +82,13 @@ public class PathTests
     [InlineData("folder")]
     public void GetDirectoryName_RelativeRoot(string path)
     {
-        Assert.Null(LocalWindows.GetDirectoryName(path));
+        Assert.Null(FileSystem.Local.GetDirectoryName(path));
     }
 
     [Fact]
     public void GetDirectoryName_Empty_ReturnsNull()
     {
-        Assert.Null(LocalWindows.GetDirectoryName(string.Empty));
+        Assert.Null(FileSystem.Local.GetDirectoryName(string.Empty));
     }
 
     #region Combine
@@ -248,12 +272,21 @@ public class PathTests
     [InlineData("")]
     [InlineData(" ")]
     [InlineData("a/b.txt")]
-    [InlineData("a\\b.txt")]
     public void ArgumentIsValidFileName_Invalid_ThrowsArgumentException(string value)
     {
         // A file name must be a single segment, so a separator makes it invalid even though the same text is a valid path.
         var exception = Assert.Throws<ArgumentException>(() => Path.ArgumentIsValidFileName(value, "fileName"));
         Assert.Equal("fileName", exception.ParamName);
+    }
+
+    [Fact]
+    public void ArgumentIsValidFileName_Backslash_ThrowsOnWindowsOnly()
+    {
+        // Unix accepts a backslash in a file name, so validity follows Path.GetInvalidFileNameChars of the host.
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        Assert.Throws<ArgumentException>(() => Path.ArgumentIsValidFileName("a\\b.txt", "fileName"));
     }
 
     [Theory]

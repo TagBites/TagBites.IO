@@ -13,7 +13,7 @@ internal class LocalFileSystemOperations :
     IFileSystemCustomPathOperations,
     IFileSystemMetadataSupport
 {
-    public bool IsWindows { get; internal set; } = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
+    public bool IsWindows { get; } = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
 
     public string Kind => KnowFileSystemKind.Local;
     public string Name => Kind;
