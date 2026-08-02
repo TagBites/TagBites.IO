@@ -188,7 +188,7 @@ public abstract class DirectoryLinkTests : UnitTestBase
     [InlineData(false)]
     public void Delete_ContainsFileInUse_ThrowIOException(bool recursive)
     {
-        if (DefaultFileSystem != FileSystem.Local)
+        if (DefaultFileSystem != FileSystem.Local || !OperatingSystem.IsWindows())
             return;
 
         var file = GetExistedFile();
@@ -286,7 +286,7 @@ public abstract class DirectoryLinkTests : UnitTestBase
     [InlineData(false)]
     public async Task DeleteAsync_ContainsFileInUse_ThrowIOException(bool recursive)
     {
-        if (DefaultFileSystem != FileSystem.Local)
+        if (DefaultFileSystem != FileSystem.Local || !OperatingSystem.IsWindows())
             return;
 
         var file = GetExistedFile();

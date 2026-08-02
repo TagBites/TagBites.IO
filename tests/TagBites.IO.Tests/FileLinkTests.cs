@@ -209,7 +209,7 @@ public abstract class FileLinkTests : UnitTestBase
     [Fact]
     public void Write_NotExistsLocalDisc_ThrowException()
     {
-        if (DefaultFileSystem != FileSystem.Local)
+        if (DefaultFileSystem != FileSystem.Local || !OperatingSystem.IsWindows())
             return;
 
         var file = FileSystem.Local.GetFile("Y://test.txt");
