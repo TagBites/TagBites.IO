@@ -1,4 +1,5 @@
 using System.Globalization;
+using TagBites.IO.Tests.FileSystems;
 using TagBites.IO.Virtual;
 using Xunit;
 
@@ -419,4 +420,445 @@ public class VirtualFileSystemTests
 
         Assert.Equal("hello", root.GetFile("shared/file.txt").ReadAllText());
     }
+
+    #region File system identity
+
+    [Fact]
+    public void FileSystem_VirtualRoot_ReportsVirtualKindAndNoName()
+    {
+        var root = new VirtualDirectory().ToDirectory();
+
+        Assert.Equal(KnowFileSystemKind.Virtual, root.FileSystem.Kind);
+        Assert.Null(root.FileSystem.Name);
+    }
+
+    #endregion
+
+    #region Asynchronous operations
+
+    [Fact]
+    public async Task WriteFileAsync_ThroughMountedDirectory_WritesToBackingFileSystemAsync()
+    {
+        var (backing, root) = CreateMountedRoot();
+
+        await root.GetFile("mounted/report.txt").WriteAllTextAsync("written asynchronously");
+
+        Assert.Equal("written asynchronously", await backing.GetFile("report.txt").ReadAllTextAsync());
+    }
+
+    [Fact]
+    public async Task ReadFileAsync_ThroughMountedDirectory_ReadsBackingContentAsync()
+    {
+        var (backing, root) = CreateMountedRoot();
+        backing.GetFile("report.txt").WriteAllText("backing content");
+
+        Assert.Equal("backing content", await root.GetFile("mounted/report.txt").ReadAllTextAsync());
+    }
+
+    [Fact]
+    public async Task CreateDirectoryAsync_NewSubdirectoryUnderMount_CreatesOnBackingFileSystemAsync()
+    {
+        var (backing, root) = CreateMountedRoot();
+
+        await root.GetDirectory("mounted/reports").CreateAsync();
+
+        Assert.True(backing.GetDirectory("reports").Exists);
+    }
+
+    [Fact]
+    public async Task MoveFileAsync_UnderMount_MovesOnBackingFileSystemAsync()
+    {
+        var (backing, root) = CreateMountedRoot();
+        backing.GetFile("draft.txt").WriteAllText("content");
+
+        await root.GetFile("mounted/draft.txt").MoveAsync(root.GetFile("mounted/final.txt"));
+
+        Assert.False(backing.GetFile("draft.txt").Exists);
+        Assert.Equal("content", backing.GetFile("final.txt").ReadAllText());
+    }
+
+    [Fact]
+    public async Task MoveDirectoryAsync_UnderMount_MovesOnBackingFileSystemAsync()
+    {
+        var (backing, root) = CreateMountedRoot();
+        backing.GetFile("drafts/report.txt").WriteAllText("content");
+
+        await root.GetDirectory("mounted/drafts").MoveAsync(root.GetDirectory("mounted/final"));
+
+        Assert.False(backing.GetDirectory("drafts").Exists);
+        Assert.Equal("content", backing.GetFile("final/report.txt").ReadAllText());
+    }
+
+    [Fact]
+    public async Task GetLinksAsync_MountedDirectory_ListsBackingContentAsync()
+    {
+        var (backing, root) = CreateMountedRoot();
+        backing.GetFile("report.txt").WriteAllText("content");
+        backing.GetDirectory("archive").Create();
+
+        var links = await root.GetDirectory("mounted").GetLinksAsync();
+
+        Assert.Equal(["archive", "report.txt"], links.Select(x => x.Name).OrderBy(x => x));
+    }
+
+    [Fact]
+    public async Task GetLinksAsync_VirtualDirectory_ListsEntriesAsync()
+    {
+        var (_, root) = CreateMountedRoot();
+
+        var links = await root.GetLinksAsync();
+
+        Assert.Equal(["mounted"], links.Select(x => x.Name));
+    }
+
+    [Fact]
+    public async Task UpdateMetadataAsync_FileUnderMount_UpdatesBackingFileAsync()
+    {
+        var (backing, root) = CreateMountedRoot();
+        backing.GetFile("report.txt").WriteAllText("content");
+
+        await root.GetFile("mounted/report.txt").UpdateMetadataAsync(new FileSystemLinkMetadata { IsHidden = true });
+
+        Assert.True(backing.GetFile("report.txt").IsHidden);
+    }
+
+    [Fact]
+    public async Task DeleteFileAsync_UnderMount_DeletesOnBackingFileSystemAsync()
+    {
+        var (backing, root) = CreateMountedRoot();
+        backing.GetFile("report.txt").WriteAllText("content");
+
+        await root.GetFile("mounted/report.txt").DeleteAsync();
+
+        Assert.False(backing.GetFile("report.txt").Exists);
+    }
+
+    [Fact]
+    public async Task DeleteDirectoryAsync_UnderMount_DeletesOnBackingFileSystemAsync()
+    {
+        var (backing, root) = CreateMountedRoot();
+        backing.GetFile("archive/report.txt").WriteAllText("content");
+
+        await root.GetDirectory("mounted/archive").DeleteAsync(true);
+
+        Assert.False(backing.GetDirectory("archive").Exists);
+    }
+
+    #endregion
+
+    #region Synchronous operations
+
+    [Fact]
+    public void UpdateMetadata_FileUnderMount_UpdatesBackingFile()
+    {
+        var (backing, root) = CreateMountedRoot();
+        backing.GetFile("report.txt").WriteAllText("content");
+
+        root.GetFile("mounted/report.txt").UpdateMetadata(new FileSystemLinkMetadata { IsHidden = true });
+
+        Assert.True(backing.GetFile("report.txt").IsHidden);
+    }
+
+    [Fact]
+    public void MoveDirectory_UnderMount_MovesOnBackingFileSystem()
+    {
+        var (backing, root) = CreateMountedRoot();
+        backing.GetFile("drafts/report.txt").WriteAllText("content");
+
+        root.GetDirectory("mounted/drafts").Move(root.GetDirectory("mounted/final"));
+
+        Assert.False(backing.GetDirectory("drafts").Exists);
+        Assert.Equal("content", backing.GetFile("final/report.txt").ReadAllText());
+    }
+
+    [Fact]
+    public void DeleteDirectory_UnderMount_DeletesOnBackingFileSystem()
+    {
+        var (backing, root) = CreateMountedRoot();
+        backing.GetFile("archive/report.txt").WriteAllText("content");
+
+        root.GetDirectory("mounted/archive").Delete(true);
+
+        Assert.False(backing.GetDirectory("archive").Exists);
+    }
+
+    [Fact]
+    public void DeleteFile_UnderMount_DeletesOnBackingFileSystem()
+    {
+        var (backing, root) = CreateMountedRoot();
+        backing.GetFile("report.txt").WriteAllText("content");
+
+        root.GetFile("mounted/report.txt").Delete();
+
+        Assert.False(backing.GetFile("report.txt").Exists);
+    }
+
+    [Fact]
+    public void GetLinks_RecursiveUnderMount_ListsNestedContent()
+    {
+        var (backing, root) = CreateMountedRoot();
+        backing.GetFile("archive/2026/report.txt").WriteAllText("content");
+
+        var links = root.GetDirectory("mounted").GetLinks(recursive: true);
+
+        Assert.Contains(links, x => x.FullName == "/mounted/archive/2026/report.txt");
+    }
+
+    [Fact]
+    public void OpenFileStream_UnderMount_WritesToBackingFileSystem()
+    {
+        var (backing, root) = CreateMountedRoot();
+        var file = root.GetFile("mounted/report.txt");
+
+        using (var stream = file.OpenWrite())
+            stream.Write("content"u8);
+
+        Assert.Equal("content", backing.GetFile("report.txt").ReadAllText());
+    }
+
+    [Fact]
+    public async Task OpenFileStreamAsync_UnderMount_WritesToBackingFileSystemAsync()
+    {
+        var (backing, root) = CreateMountedRoot();
+        var file = root.GetFile("mounted/report.txt");
+
+        using (var stream = await file.OpenWriteAsync())
+            stream.Write("content"u8);
+
+        Assert.Equal("content", backing.GetFile("report.txt").ReadAllText());
+    }
+
+    #endregion
+
+    #region File versions
+
+    [Fact]
+    public void GetHistoryVersions_FileUnderMount_ListsBackingVersions()
+    {
+        var (backing, root) = CreateVersionedMountedRoot(out _);
+        var file = backing.GetFile("/report.txt");
+        file.WriteAllText("first");
+        file.WriteAllText("second");
+
+        var versions = root.GetFile("mounted/report.txt").GetHistoryVersions();
+
+        Assert.Single(versions);
+        Assert.Equal("first", versions[0].ReadAllText());
+    }
+
+    [Fact]
+    public async Task GetHistoryVersionsAsync_FileUnderMount_ListsBackingVersionsAsync()
+    {
+        var (backing, root) = CreateVersionedMountedRoot(out _);
+        var file = backing.GetFile("/report.txt");
+        file.WriteAllText("first");
+        file.WriteAllText("second");
+
+        var versions = await root.GetFile("mounted/report.txt").GetHistoryVersionsAsync();
+
+        Assert.Single(versions);
+        Assert.Equal("first", await versions[0].ReadAllTextAsync());
+    }
+
+    [Fact]
+    public void RefreshInfo_VersionUnderMount_ReloadsFromTheBackingHistory()
+    {
+        var (backing, root) = CreateVersionedMountedRoot(out _);
+        var file = backing.GetFile("/report.txt");
+        file.WriteAllText("first");
+        file.WriteAllText("second");
+
+        var version = root.GetFile("mounted/report.txt").GetHistoryVersions()[0];
+        version.RefreshInfo();
+
+        Assert.True(version.Exists);
+        Assert.Equal(5, version.Length);
+    }
+
+    [Fact]
+    public async Task RefreshInfoAsync_VersionUnderMount_ReloadsFromTheBackingHistoryAsync()
+    {
+        var (backing, root) = CreateVersionedMountedRoot(out _);
+        var file = backing.GetFile("/report.txt");
+        file.WriteAllText("first");
+        file.WriteAllText("second");
+
+        var version = root.GetFile("mounted/report.txt").GetHistoryVersions()[0];
+        await version.RefreshInfoAsync();
+
+        Assert.True(version.Exists);
+        Assert.Equal(5, version.Length);
+    }
+
+    [Fact]
+    public void RefreshInfo_RemovedVersion_ReportsItAsMissing()
+    {
+        var (backing, root) = CreateVersionedMountedRoot(out _);
+        var file = backing.GetFile("/report.txt");
+        file.WriteAllText("first");
+        file.WriteAllText("second");
+
+        var version = root.GetFile("mounted/report.txt").GetHistoryVersions()[0];
+        version.Delete();
+        version.RefreshInfo();
+
+        Assert.False(version.Exists);
+    }
+
+    [Fact]
+    public void DeleteVersion_FileUnderMount_RemovesItFromTheBackingHistory()
+    {
+        var (backing, root) = CreateVersionedMountedRoot(out _);
+        var file = backing.GetFile("/report.txt");
+        file.WriteAllText("first");
+        file.WriteAllText("second");
+
+        var virtualFile = root.GetFile("mounted/report.txt");
+        virtualFile.GetHistoryVersions()[0].Delete();
+
+        Assert.Empty(virtualFile.GetHistoryVersions());
+    }
+
+    [Fact]
+    public void VersionAccess_FollowsTheBackingHistoryOperations()
+    {
+        var (backing, root) = CreateVersionedMountedRoot(out var operations);
+        backing.GetFile("/report.txt").WriteAllText("first");
+        backing.GetFile("/report.txt").WriteAllText("second");
+
+        var version = root.GetFile("mounted/report.txt").GetHistoryVersions()[0];
+        Assert.True(version.CanRead);
+        Assert.True(version.CanWrite);
+
+        operations.ReadAccess = false;
+        operations.WriteAccess = false;
+
+        Assert.False(version.CanRead);
+        Assert.False(version.CanWrite);
+    }
+
+    #endregion
+
+    #region Access
+
+    [Fact]
+    public void Access_FileUnderMount_FollowsTheBackingPermissions()
+    {
+        var backing = PermissionFileSystemOperations.CreateFileSystem(out var permissions);
+        backing.GetFile("/report.txt").WriteAllText("content");
+        var root = Mount(backing);
+
+        var file = root.GetFile("mounted/report.txt");
+        Assert.True(file.CanRead);
+        Assert.True(file.CanWrite);
+
+        permissions.ReadDenied.Add("/report.txt");
+        permissions.WriteDenied.Add("/report.txt");
+        file.RefreshInfo();
+
+        Assert.False(file.CanRead);
+        Assert.False(file.CanWrite);
+    }
+
+    [Fact]
+    public void Access_DirectoryUnderMount_FollowsTheBackingPermissions()
+    {
+        var backing = PermissionFileSystemOperations.CreateFileSystem(out var permissions);
+        backing.GetDirectory("/archive").Create();
+        var root = Mount(backing);
+
+        var directory = root.GetDirectory("mounted/archive");
+        Assert.True(directory.CanRead);
+
+        permissions.ReadDenied.Add("/archive");
+        directory.RefreshInfo();
+
+        Assert.False(directory.CanRead);
+    }
+
+    [Fact]
+    public void Access_VirtualDirectory_IsAlwaysGranted()
+    {
+        var backing = PermissionFileSystemOperations.CreateFileSystem(out var permissions);
+        permissions.ReadDenied.Add("/");
+        var root = Mount(backing);
+
+        Assert.True(root.CanRead);
+    }
+
+    #endregion
+
+    #region Watcher
+
+    [Fact]
+    public void Watcher_FileCreatedUnderMount_RaisesCreatedForTheWatchedLink()
+    {
+        var (backing, root) = CreateMountedRoot();
+
+        using var watcher = root.GetDirectory("mounted").CreateWatcher();
+        var created = new List<FileSystemLinkChangeEventArgs>();
+        watcher.Created += (_, e) => created.Add(e);
+
+        backing.GetFile("/report.txt").WriteAllText("content");
+
+        Assert.NotEmpty(created);
+        Assert.All(created, x => Assert.Equal("/mounted", x.Link.FullName));
+    }
+
+    [Fact]
+    public void Watcher_FileDeletedUnderMount_RaisesDeletedForTheWatchedLink()
+    {
+        var (backing, root) = CreateMountedRoot();
+        backing.GetFile("/report.txt").WriteAllText("content");
+
+        using var watcher = root.GetDirectory("mounted").CreateWatcher();
+        var deleted = new List<FileSystemLinkChangeEventArgs>();
+        watcher.Deleted += (_, e) => deleted.Add(e);
+
+        backing.GetFile("/report.txt").Delete();
+
+        Assert.NotEmpty(deleted);
+        Assert.All(deleted, x => Assert.Equal("/mounted", x.Link.FullName));
+    }
+
+    [Fact]
+    public void Watcher_FileMovedUnderMount_RaisesMovedForTheWatchedLink()
+    {
+        var (backing, root) = CreateMountedRoot();
+        backing.GetFile("/draft.txt").WriteAllText("content");
+
+        using var watcher = root.GetDirectory("mounted").CreateWatcher();
+        var moved = new List<FileSystemLinkMoveEventArgs>();
+        watcher.Moved += (_, e) => moved.Add(e);
+
+        backing.GetFile("/draft.txt").Move(backing.GetFile("/final.txt"));
+
+        Assert.NotEmpty(moved);
+        Assert.All(moved, x => Assert.Equal("/mounted", x.Link.FullName));
+    }
+
+    #endregion
+
+    #region Helpers
+
+    private static (FileSystem Backing, DirectoryLink Root) CreateMountedRoot()
+    {
+        var backing = FileSystem.CreateMemory();
+        return (backing, Mount(backing));
+    }
+    private static (FileSystem Backing, DirectoryLink Root) CreateVersionedMountedRoot(out VersioningFileSystemOperations operations)
+    {
+        var backing = VersioningFileSystemOperations.CreateFileSystem(out operations);
+        return (backing, Mount(backing));
+    }
+    private static DirectoryLink Mount(FileSystem backing)
+    {
+        var virtualDirectory = new VirtualDirectory
+        {
+            Entries = { new VirtualDirectoryEntry(backing.GetDirectory("/"), "mounted") }
+        };
+        return virtualDirectory.ToDirectory();
+    }
+
+    #endregion
 }
