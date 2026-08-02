@@ -12,6 +12,7 @@ internal sealed class VersioningFileSystemOperations : IFileSystemWriteOperation
 
     public bool ReadAccess { get; set; } = true;
     public bool WriteAccess { get; set; } = true;
+    public bool HistoryFails { get; set; }
 
     public int ReadFileVersionCount { get; private set; }
 
@@ -37,19 +38,32 @@ internal sealed class VersioningFileSystemOperations : IFileSystemWriteOperation
     public IFileSystemStructureLinkInfo UpdateMetadata(FileSystemStructureLink link, IFileSystemLinkMetadata metadata) => Operations.UpdateMetadata(link, metadata);
 
     public IFileVersionLinkInfo? GetFileVersionInfo(FileLink file, DateTime modifyTime) => GetVersions(file.FullName).FirstOrDefault(x => x.ModifyTime == modifyTime);
-    public IList<IFileVersionLinkInfo> GetFileVersions(FileLink file) => GetVersions(file.FullName).Cast<IFileVersionLinkInfo>().ToList();
+    public IList<IFileVersionLinkInfo> GetFileVersions(FileLink file)
+    {
+        ThrowIfHistoryFails();
+        return GetVersions(file.FullName).Cast<IFileVersionLinkInfo>().ToList();
+    }
 
     public Stream ReadFileVersion(FileVersionLink file)
     {
         ReadFileVersionCount++;
+        ThrowIfHistoryFails();
 
         var version = Find(file) ?? throw new FileNotFoundException(file.FullName);
         return new MemoryStream(version.Content, false);
     }
     public void DeleteFileVersion(FileVersionLink file)
     {
+        ThrowIfHistoryFails();
+
         if (Find(file) is { } version)
             _versions[file.FullName].Remove(version);
+    }
+
+    private void ThrowIfHistoryFails()
+    {
+        if (HistoryFails)
+            throw new IOException("The version history is not available.");
     }
 
     public bool HasReadAccess(FileVersionLink link) => ReadAccess;
