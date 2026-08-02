@@ -10,7 +10,8 @@ internal class LocalFileSystemOperations :
     IFileSystemDirectReadWriteOperations,
     IFileSystemAsyncDirectReadWriteOperations,
     IFileSystemWatchOperations,
-    IFileSystemCustomPathOperations
+    IFileSystemCustomPathOperations,
+    IFileSystemMetadataSupport
 {
     public bool IsWindows { get; internal set; } = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
 
@@ -18,6 +19,10 @@ internal class LocalFileSystemOperations :
     public string Name => Kind;
 
     public char DirectorySeparator => System.IO.Path.DirectorySeparatorChar;
+
+    public bool SupportsIsHiddenMetadata => IsWindows;
+    public bool SupportsIsReadOnlyMetadata => true;
+    public bool SupportsLastWriteTimeMetadata => true;
 
 
     public IFileSystemStructureLinkInfo? GetLinkInfo(string fullName)
