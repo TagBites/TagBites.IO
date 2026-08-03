@@ -1,3 +1,4 @@
+using System.Globalization;
 using TagBites.Utils;
 using Xunit;
 
@@ -21,6 +22,14 @@ public class UtilsTests
     [InlineData("", "*", true)]
     [InlineData("a.b.c", "*.c", true)]
     [InlineData("a.b.c", "a.*", true)]
+    [InlineData("a.b.c", "*.*.*", true)]
+    [InlineData("", "", true)]
+    [InlineData("", "?", false)]
+    [InlineData("file.txt", "*.*", true)]
+    [InlineData("file", "*.*", false)]
+    [InlineData("file.txt", "*file*txt*", true)]
+    [InlineData("report", "report*", true)]
+    [InlineData("report", "*report", true)]
     public void EqualsWildcard_MatchesExpected(string text, string pattern, bool expected)
     {
         Assert.Equal(expected, WildcardUtils.EqualsWildcard(text, pattern, false));
@@ -43,6 +52,30 @@ public class UtilsTests
     {
         // The pattern is escaped before '*' and '?' are translated, so regex metacharacters in a file name match themselves.
         Assert.True(WildcardUtils.EqualsWildcard(text, pattern, false));
+    }
+
+    [Theory]
+    [InlineData("axtxt", "a.txt")]
+    [InlineData("abtxt", "a+b.txt")]
+    public void EqualsWildcard_RegexCharactersDoNotMatchOtherCharacters(string text, string pattern)
+    {
+        Assert.False(WildcardUtils.EqualsWildcard(text, pattern, false));
+    }
+
+    [Fact]
+    public void EqualsWildcard_TurkishCulture_MatchesCaseInsensitively()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("tr-TR");
+
+            Assert.True(WildcardUtils.EqualsWildcard("FILE.TXT", "file.*", true));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
     }
 
     #endregion

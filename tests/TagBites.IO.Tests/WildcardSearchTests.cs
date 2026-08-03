@@ -11,6 +11,10 @@ public class WildcardSearchTests
     [InlineData("*b*", "ab.txt,b.log,sub")]
     [InlineData("nomatch*", "")]
     [InlineData("A.TXT", "a.txt")]
+    [InlineData(null, "a.txt,ab.txt,b.log,sub")]
+    [InlineData("*.*", "a.txt,ab.txt,b.log")]
+    [InlineData("*b*.*", "ab.txt,b.log")]
+    [InlineData("a.txt", "a.txt")]
     public void SearchPattern_MatchesExpectedLinks(string? searchPattern, string expected)
     {
         var directory = CreateTree();
