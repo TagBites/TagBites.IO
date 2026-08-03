@@ -839,6 +839,66 @@ public class VirtualFileSystemTests
 
     #endregion
 
+    #region Operations without direct access
+
+    [Fact]
+    public void MoveFile_UnderMount_MovesOnBackingFileSystem()
+    {
+        var (backing, root) = CreateMountedRoot();
+        backing.GetFile("draft.txt").WriteAllText("content");
+
+        root.GetFile("mounted/draft.txt").Move(root.GetFile("mounted/final.txt"));
+
+        Assert.False(backing.GetFile("draft.txt").Exists);
+        Assert.Equal("content", backing.GetFile("final.txt").ReadAllText());
+    }
+
+    [Fact]
+    public void ReadFile_BackingWithoutDirectAccess_ReadsThroughTheReadOperation()
+    {
+        var backing = FailingFileSystemOperations.CreateFileSystem(out _);
+        backing.GetFile("/report.txt").WriteAllText("content");
+        var root = Mount(backing);
+
+        Assert.Equal("content", root.GetFile("mounted/report.txt").ReadAllText());
+    }
+
+    [Fact]
+    public async Task ReadFileAsync_BackingWithoutDirectAccess_ReadsThroughTheReadOperationAsync()
+    {
+        var backing = FailingFileSystemOperations.CreateFileSystem(out _);
+        backing.GetFile("/report.txt").WriteAllText("content");
+        var root = Mount(backing);
+
+        Assert.Equal("content", await root.GetFile("mounted/report.txt").ReadAllTextAsync());
+    }
+
+    [Fact]
+    public async Task DeleteVersionAsync_FileUnderMount_RemovesItFromTheBackingHistoryAsync()
+    {
+        var (backing, root) = CreateVersionedMountedRoot(out _);
+        var file = backing.GetFile("/report.txt");
+        file.WriteAllText("first");
+        file.WriteAllText("second");
+
+        var virtualFile = root.GetFile("mounted/report.txt");
+        await virtualFile.GetHistoryVersions()[0].DeleteAsync();
+
+        Assert.Empty(virtualFile.GetHistoryVersions());
+    }
+
+    [Fact]
+    public void Watcher_PureVirtualDirectory_UsesTheLocalWatcher()
+    {
+        var (_, root) = CreateMountedRoot();
+
+        using var watcher = root.CreateWatcher();
+
+        Assert.Same(root, watcher.Link);
+    }
+
+    #endregion
+
     #region Helpers
 
     private static (FileSystem Backing, DirectoryLink Root) CreateMountedRoot()

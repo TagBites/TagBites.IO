@@ -277,6 +277,129 @@ public class ProxyFileSystemOperationsTests
         Assert.Same(inner, first.FileSystem);
     }
 
+    #region Forwarding to the inner file system
+
+    [Fact]
+    public async Task ReadAsync_ForwardsToInnerFileSystemAsync()
+    {
+        var inner = FileSystem.CreateMemory();
+        inner.GetFile("/file.txt").WriteAllText("content");
+        var fileSystem = CreateProxy(inner, out _);
+
+        Assert.Equal("content", await fileSystem.GetFile("/file.txt").ReadAllTextAsync());
+    }
+
+    [Fact]
+    public async Task MoveFileAsync_ReachesInnerFileSystemAsync()
+    {
+        var inner = FileSystem.CreateMemory();
+        inner.GetFile("/draft.txt").WriteAllText("content");
+        var fileSystem = CreateProxy(inner, out _);
+
+        await fileSystem.GetFile("/draft.txt").MoveAsync(fileSystem.GetFile("/final.txt"));
+
+        Assert.False(inner.GetFile("/draft.txt").Exists);
+        Assert.Equal("content", inner.GetFile("/final.txt").ReadAllText());
+    }
+
+    [Fact]
+    public async Task MoveDirectoryAsync_ReachesInnerFileSystemAsync()
+    {
+        var inner = FileSystem.CreateMemory();
+        inner.GetFile("/drafts/report.txt").WriteAllText("content");
+        var fileSystem = CreateProxy(inner, out _);
+
+        await fileSystem.GetDirectory("/drafts").MoveAsync(fileSystem.GetDirectory("/final"));
+
+        Assert.False(inner.GetDirectory("/drafts").Exists);
+        Assert.Equal("content", inner.GetFile("/final/report.txt").ReadAllText());
+    }
+
+    #endregion
+
+    #region File history
+
+    [Fact]
+    public void FileVersions_ForwardToInnerHistory()
+    {
+        var fileSystem = CreateVersionedProxy(out var inner);
+        var innerFile = inner.GetFile("/report.txt");
+        innerFile.WriteAllText("first");
+        innerFile.WriteAllText("second");
+
+        var version = Assert.Single(fileSystem.GetFile("/report.txt").GetHistoryVersions());
+
+        Assert.Equal("first", version.ReadAllText());
+        Assert.True(version.CanRead);
+        Assert.True(version.CanWrite);
+
+        version.RefreshInfo();
+        Assert.True(version.Exists);
+
+        version.Delete();
+        Assert.Empty(fileSystem.GetFile("/report.txt").GetHistoryVersions());
+    }
+
+    [Fact]
+    public async Task FileVersionsAsync_ForwardToInnerHistoryAsync()
+    {
+        var fileSystem = CreateVersionedProxy(out var inner);
+        var innerFile = inner.GetFile("/report.txt");
+        innerFile.WriteAllText("first");
+        innerFile.WriteAllText("second");
+
+        var versions = await fileSystem.GetFile("/report.txt").GetHistoryVersionsAsync();
+        var version = Assert.Single(versions);
+
+        Assert.Equal("first", await version.ReadAllTextAsync());
+
+        await version.RefreshInfoAsync();
+        Assert.True(version.Exists);
+
+        await version.DeleteAsync();
+        Assert.Empty(await fileSystem.GetFile("/report.txt").GetHistoryVersionsAsync());
+    }
+
+    #endregion
+
+    #region Watchers
+
+    [Fact]
+    public void CreateFileWatcher_ForwardsToInnerFileSystem()
+    {
+        var fileSystem = CreateWatchableProxy(out _);
+        var file = fileSystem.GetFile("/report.txt");
+        file.WriteAllText("content");
+
+        using var watcher = file.CreateWatcher();
+
+        Assert.Same(file, watcher.Link);
+    }
+
+    [Fact]
+    public void CreateDirectoryWatcher_ForwardsToInnerFileSystem()
+    {
+        var fileSystem = CreateWatchableProxy(out _);
+        var directory = fileSystem.GetDirectory("/reports");
+        directory.Create();
+
+        using var watcher = directory.CreateWatcher();
+
+        Assert.Same(directory, watcher.Link);
+    }
+
+    #endregion
+
+    private static FileSystem CreateVersionedProxy(out FileSystem inner)
+    {
+        inner = VersioningFileSystemOperations.CreateFileSystem(out _);
+        return new FileSystem(new RecordingProxyOperations(inner));
+    }
+    private static FileSystem CreateWatchableProxy(out FileSystem inner)
+    {
+        inner = WatchFailingFileSystemOperations.CreateFileSystem(out _);
+        return new FileSystem(new RecordingProxyOperations(inner));
+    }
     private static FileSystem CreateProxy(FileSystem inner, out RecordingProxyOperations operations)
     {
         operations = new RecordingProxyOperations(inner);
