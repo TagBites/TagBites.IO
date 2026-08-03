@@ -1601,7 +1601,10 @@ public sealed class FileSystem : IDisposable
                 }
             }
             else if (mode is FileSystemLinkTransferMode.Sync or FileSystemLinkTransferMode.FullSync && dd.ExistsAsDifferentResource)
+            {
                 dd.FileSystem.GetFile(dd.FullName).Delete();
+                dd.NeedRefresh();
+            }
 
             if (overwrite)
                 dd.Delete(true);
@@ -1760,6 +1763,7 @@ public sealed class FileSystem : IDisposable
             {
                 var file = await dd.FileSystem.GetFileAsync(dd.FullName).ConfigureAwait(false);
                 await file.DeleteAsync().ConfigureAwait(false);
+                dd.NeedRefresh();
             }
 
             if (overwrite)
@@ -1894,6 +1898,7 @@ public sealed class FileSystem : IDisposable
         {
             var directory = destination.FileSystem.GetDirectory(destination.FullName);
             directory.Delete(true);
+            destination.NeedRefresh();
         }
 
         if (mode == FileSystemLinkTransferMode.Move)
@@ -2045,6 +2050,7 @@ public sealed class FileSystem : IDisposable
         {
             var directory = await destination.FileSystem.GetDirectoryAsync(destination.FullName).ConfigureAwait(false);
             await directory.DeleteAsync(true).ConfigureAwait(false);
+            destination.NeedRefresh();
         }
 
         if (mode == FileSystemLinkTransferMode.Move)

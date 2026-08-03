@@ -1780,6 +1780,66 @@ public class FileSystemExtensionsTests : UnitTestBase
     }
 
     [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.SyncWith))]
+    public void SyncWith_EmptyDirectoryDestinationPathHoldsFile_ReplacesIt()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var source = fileSystem.GetDirectory("/reports");
+        source.Create();
+        fileSystem.GetFile("/archive").WriteAllText("occupied");
+
+        source.SyncWith(fileSystem.GetDirectory("/archive"), FileSystemSynchronizeMode.OneWay);
+
+        var result = fileSystem.GetDirectory("/archive");
+        Assert.True(result.Exists);
+        Assert.False(result.ExistsAsDifferentResource);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.SyncWithAsync))]
+    public async Task SyncWithAsync_EmptyDirectoryDestinationPathHoldsFile_ReplacesItAsync()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var source = fileSystem.GetDirectory("/reports");
+        source.Create();
+        fileSystem.GetFile("/archive").WriteAllText("occupied");
+
+        await source.SyncWithAsync(fileSystem.GetDirectory("/archive"), FileSystemSynchronizeMode.OneWay);
+
+        var result = fileSystem.GetDirectory("/archive");
+        Assert.True(result.Exists);
+        Assert.False(result.ExistsAsDifferentResource);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.SyncWith))]
+    public void SyncWith_FileDestinationPathHoldsDirectory_ReplacesIt()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var source = fileSystem.GetFile("/report.txt");
+        source.WriteAllText("content");
+        fileSystem.GetDirectory("/archive").Create();
+
+        source.SyncWith(fileSystem.GetFile("/archive"), FileSystemSynchronizeMode.OneWayWithRemoveNotExisting);
+
+        Assert.Equal("content", fileSystem.GetFile("/archive").ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.SyncWithAsync))]
+    public async Task SyncWithAsync_FileDestinationPathHoldsDirectory_ReplacesItAsync()
+    {
+        var fileSystem = FileSystem.CreateMemory();
+        var source = fileSystem.GetFile("/report.txt");
+        source.WriteAllText("content");
+        fileSystem.GetDirectory("/archive").Create();
+
+        await source.SyncWithAsync(fileSystem.GetFile("/archive"), FileSystemSynchronizeMode.OneWayWithRemoveNotExisting);
+
+        Assert.Equal("content", fileSystem.GetFile("/archive").ReadAllText());
+    }
+
+    [Fact]
     [Trait("Category", nameof(FileSystemExtensions.MoveAsync))]
     public async Task MoveAsync_FileOperationFails_MarksBothLinksForRefreshAsync()
     {
