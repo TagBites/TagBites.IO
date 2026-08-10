@@ -14,6 +14,9 @@
   <PropertyGroup>
     <IncludeProviderTests>false</IncludeProviderTests>
     <IncludeProviderTests Condition="'$(SolutionName)' == 'TagBites.IO-dev'">true</IncludeProviderTests>
+
+    <!-- The smb service publishes no host port, so these tests only run from the compose network - see docker-compose.tests.yml. -->
+    <IncludeSmbTests Condition="'$(IncludeSmbTests)' == ''">false</IncludeSmbTests>
   </PropertyGroup>
 
   <ItemGroup>
@@ -27,6 +30,7 @@
     <ProjectReference Include="..\..\..\TagBites.IO.S3\src\TagBites.IO.S3\TagBites.IO.S3.csproj" />
     <ProjectReference Include="..\..\..\TagBites.IO.AzureBlob\src\TagBites.IO.AzureBlob\TagBites.IO.AzureBlob.csproj" />
     <ProjectReference Include="..\..\..\TagBites.IO.WebDav\src\TagBites.IO.WebDav\TagBites.IO.WebDav.csproj" />
+    <ProjectReference Include="..\..\..\TagBites.IO.Smb\src\TagBites.IO.Smb\TagBites.IO.Smb.csproj" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(IncludeProviderTests)' != 'true'">
@@ -37,6 +41,10 @@
     <Compile Remove="Providers\AzureBlobProviderTests.cs" />
     <Compile Remove="Providers\WebDavProviderTests.cs" />
     <Compile Remove="Core\DockerTestServicesBootstrap.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(IncludeSmbTests)' != 'true'">
+    <Compile Remove="Providers\SmbProviderTests.cs" />
   </ItemGroup>
 
 </Project>

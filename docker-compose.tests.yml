@@ -84,3 +84,40 @@ services:
     command: serve webdav /data --addr :8080 --user testuser --pass testpass
     ports:
       - "8081:8080"
+
+  # No host port: SMBLibrary always dials 445, and on Windows that port belongs to the operating
+  # system, so the SMB contract tests only work from inside this network - see the provider-tests runner.
+  smb:
+    image: dperson/samba
+    command: -p -u "testuser;testpass" -s "share;/share;yes;no;no;testuser"
+
+  # Runs the provider contract tests from inside this network, which is the only way to reach the
+  # smb service. Not started by "up -d" - it sits behind a profile.
+  # Usage: docker compose -f docker-compose.tests.yml --profile tests run --rm provider-tests
+  # Ftp joins Smb here because a passive-mode transfer over a published port loses whole 64 KB
+  # blocks and still reports success - inside this network the same transfer is intact.
+  provider-tests:
+    profiles: [ tests ]
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    depends_on:
+      - smb
+      - ftp
+    environment:
+      TAGBITES_TEST_FTP_HOST: ftp
+      TAGBITES_TEST_FTP_PORT: 21
+    volumes:
+      # The parent directory, because the dev solution reaches into the sibling provider repositories.
+      - ../:/host:ro
+      - nuget:/root/.nuget/packages
+    command: >
+      bash -c "
+      cd /host &&
+      tar cf - --exclude=.vs --exclude=bin --exclude=obj TagBites.IO TagBites.IO.Smb TagBites.IO.Zip TagBites.IO.Ftp TagBites.IO.Sftp TagBites.IO.S3 TagBites.IO.AzureBlob TagBites.IO.WebDav | (mkdir -p /work && cd /work && tar xf -) &&
+      cd /work/TagBites.IO &&
+      dotnet test tests/TagBites.IO.Tests/TagBites.IO.Tests.csproj
+      -p:SolutionName=TagBites.IO-dev -p:SolutionDir=/work/TagBites.IO/ -p:IncludeSmbTests=true
+      --filter 'Provider=Smb|Provider=Ftp' --verbosity minimal
+      "
+
+volumes:
+  nuget:

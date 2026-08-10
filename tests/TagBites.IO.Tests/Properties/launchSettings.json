@@ -5,6 +5,12 @@
       "executablePath": "docker",
       "commandLineArgs": "compose -f docker-compose.linux-tests.yml run --rm tests",
       "workingDirectory": "..\\..\\"
+    },
+    "SMB tests (Docker)": {
+      "commandName": "Executable",
+      "executablePath": "docker",
+      "commandLineArgs": "compose -f docker-compose.tests.yml --profile tests run --rm provider-tests",
+      "workingDirectory": "..\\..\\"
     }
   }
 }
