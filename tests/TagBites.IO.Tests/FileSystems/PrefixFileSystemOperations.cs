@@ -2,7 +2,7 @@ using TagBites.IO.Operations;
 
 namespace TagBites.IO.Tests.FileSystems;
 
-internal sealed class PrefixFileSystemOperations : IFileSystemWriteOperations
+internal sealed class PrefixFileSystemOperations : IFileSystemWriteOperations, IFileSystemFeatureSupport
 {
     private readonly Dictionary<string, byte[]> _objects = new();
 
@@ -11,6 +11,12 @@ internal sealed class PrefixFileSystemOperations : IFileSystemWriteOperations
 
     public string Kind => "prefix";
     public string? Name => null;
+
+    public FileSystemOperationsFeatures Features { get; set; } =
+        FileSystemOperationsFeatures.HiddenAttribute
+        | FileSystemOperationsFeatures.ReadOnlyAttribute
+        | FileSystemOperationsFeatures.LastWriteTimeAttributes
+        | FileSystemOperationsFeatures.ConcurrentWriteOperations;
 
     public bool HandleSearchPattern { get; set; }
     public bool HandleRecursion { get; set; }
@@ -135,10 +141,10 @@ internal sealed class PrefixFileSystemOperations : IFileSystemWriteOperations
 
     private static string DirectoryPrefix(string fullName) => fullName.EndsWith("/") ? fullName : fullName + "/";
 
-    public static FileSystem CreateFileSystem(FileSystemFlags flags, out PrefixFileSystemOperations operations)
+    public static FileSystem CreateFileSystem(FileSystemOperationsFeatures features, out PrefixFileSystemOperations operations)
     {
-        operations = new PrefixFileSystemOperations();
-        return new FileSystem(operations, flags);
+        operations = new PrefixFileSystemOperations { Features = features };
+        return new FileSystem(operations);
     }
 
     private sealed class LinkInfo(string fullName, bool isDirectory, long length) : IFileLinkInfo

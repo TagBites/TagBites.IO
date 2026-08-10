@@ -132,6 +132,7 @@ public sealed class FileSystem : IDisposable
     /// </summary>
     public event EventHandler<FileSystemLinkChangeEventArgs>? Deleted;
 
+    internal IFileSystemOperations SourceOperations { get; }
     internal IFileSystemOperations Operations => ReadOperations;
     internal IFileSystemReadOperations ReadOperations { get; }
     internal IFileSystemAsyncReadOperations ReadOperationsAsync { get; }
@@ -148,35 +149,68 @@ public sealed class FileSystem : IDisposable
     /// <summary>
     /// Gets whether file system supports permissions.
     /// </summary>
-    public bool SupportsPermissions => PermissionsOperations != null;
+    internal bool SupportsPermissions => PermissionsOperations != null;
     /// <summary>
     /// Gets whether file system supports watch operations.
     /// </summary>
-    public bool SupportsWatcher => WatchOperations != null;
+    internal bool SupportsWatcher => WatchOperations != null;
 
+    /// <summary>
+    /// Gets the optional features supported by the file system.
+    /// </summary>
+    public FileSystemFeatures Features
+    {
+        get
+        {
+            var features = (FileSystemFeatures)OperationsFeatures | FileSystemFeatures.AsynchronousCalls;
+
+            if (SupportsWriteOperations)
+                features |= FileSystemFeatures.WriteOperations;
+
+            if (SupportsPermissions)
+                features |= FileSystemFeatures.Permissions;
+
+            if (SupportsWatcher)
+                features |= FileSystemFeatures.Watcher;
+
+            if (SupportsSynchronousCalls)
+                features |= FileSystemFeatures.SynchronousCalls;
+
+            return features;
+        }
+    }
+    /// <summary>
+    /// Gets the optional features declared by the underlying operations.
+    /// </summary>
+    internal FileSystemOperationsFeatures OperationsFeatures => (SourceOperations as IFileSystemFeatureSupport)?.Features ?? default;
     /// <summary>
     /// Gets whether file system supports hidden metadata.
     /// </summary>
-    public bool SupportsIsHiddenMetadata { get; }
+    internal bool SupportsHiddenAttribute => (OperationsFeatures & FileSystemOperationsFeatures.HiddenAttribute) != 0;
     /// <summary>
     /// Gets whether file system supports readonly metadata.
     /// </summary>
-    public bool SupportsIsReadOnlyMetadata { get; }
+    internal bool SupportsReadOnlyAttribute => (OperationsFeatures & FileSystemOperationsFeatures.ReadOnlyAttribute) != 0;
     /// <summary>
     /// Gets whether file system supports last write time metadata.
     /// </summary>
-    public bool SupportsLastWriteTimeMetadata { get; }
+    internal bool SupportsLastWriteTimeAttributes => (OperationsFeatures & FileSystemOperationsFeatures.LastWriteTimeAttributes) != 0;
     /// <summary>
     /// Gets whether file system supports sync operations (including when sync over async is possible).
     /// </summary>
-    public bool SupportsSyncOperations { get; }
+    internal bool SupportsSynchronousCalls { get; }
     /// <summary>
     /// Gets whether file system supports write operations.
     /// </summary>
-    public bool SupportsWriteOperations => WriteOperations != null || WriteOperationsAsync != null;
+    internal bool SupportsWriteOperations => WriteOperations != null || WriteOperationsAsync != null;
+    /// <summary>
+    /// Gets whether write operations can run concurrently with other operations.
+    /// When <c>false</c>, a write operation waits until every open read stream is closed.
+    /// </summary>
+    internal bool SupportsConcurrentWriteOperations => (OperationsFeatures & FileSystemOperationsFeatures.ConcurrentWriteOperations) != 0;
 
     internal bool IsBrowserEnvironment { get; }
-    internal bool IsDirectoryAsPrefix { get; }
+    internal bool HasHierarchicalDirectories => (OperationsFeatures & FileSystemOperationsFeatures.HierarchicalDirectories) != 0;
 
     /// <summary>
     /// Gets a kind of the filesystem.
@@ -211,16 +245,8 @@ public sealed class FileSystem : IDisposable
     /// </summary>
     /// <param name="operations">The operations for file system.</param>
     public FileSystem(IFileSystemOperations operations)
-        : this(operations, default)
-    { }
-    /// <summary>
-    /// Initializes a new instance of the <see cref="FileSystem"/> class for a specified file system operations and flags.
-    /// </summary>
-    /// <param name="operations">The operations for file system.</param>
-    /// <param name="flags">Flags describing how directories are represented by <paramref name="operations"/>.</param>
-    public FileSystem(IFileSystemOperations operations, FileSystemFlags flags)
     {
-        IsDirectoryAsPrefix = flags == FileSystemFlags.IsDirectoryAsPrefix;
+        SourceOperations = operations ?? throw new ArgumentNullException(nameof(operations));
 
         if (operations is ProxyFileSystemOperations proxy)
         {
@@ -239,7 +265,7 @@ public sealed class FileSystem : IDisposable
             WatchOperations = proxy.System.WatchOperations != null ? proxy : null;
             PermissionsOperations = proxy.System.PermissionsOperations != null ? proxy : null;
 
-            SupportsSyncOperations = proxy.System.SupportsSyncOperations;
+            SupportsSynchronousCalls = proxy.System.SupportsSynchronousCalls;
 
             CustomPathOperation = proxy.System.CustomPathOperation;
         }
@@ -260,7 +286,7 @@ public sealed class FileSystem : IDisposable
             WatchOperations = operations as IFileSystemWatchOperations;
             PermissionsOperations = operations as IFileSystemPermissionsOperations;
 
-            SupportsSyncOperations = operations is IFileSystemReadOperations;
+            SupportsSynchronousCalls = operations is IFileSystemReadOperations;
 
             CustomPathOperation = operations as IFileSystemCustomPathOperations;
         }
@@ -269,24 +295,10 @@ public sealed class FileSystem : IDisposable
         DirectorySeparator = CustomPathOperation?.DirectorySeparator ?? Path.DefaultSeparator;
         DirectorySeparatorString = DirectorySeparator.ToString();
 
-        // Metadata
-        if (operations is IFileSystemMetadataSupport metadataOperations)
-        {
-            SupportsIsHiddenMetadata = metadataOperations.SupportsIsHiddenMetadata;
-            SupportsIsReadOnlyMetadata = metadataOperations.SupportsIsReadOnlyMetadata;
-            SupportsLastWriteTimeMetadata = metadataOperations.SupportsLastWriteTimeMetadata;
-        }
-        else
-        {
-            SupportsIsHiddenMetadata = true;
-            SupportsIsReadOnlyMetadata = true;
-            SupportsLastWriteTimeMetadata = true;
-        }
-
 #if NET5_0_OR_GREATER
         IsBrowserEnvironment = OperatingSystem.IsBrowser();
 #endif
-        SupportsSyncOperations |= !IsBrowserEnvironment;
+        SupportsSynchronousCalls |= !IsBrowserEnvironment;
     }
 
 
@@ -443,7 +455,6 @@ public sealed class FileSystem : IDisposable
             if (info.Exists && isDirectory == null || isDirectory == true || info is not IFileLinkInfo file)
                 return new ExistsAsDifferentFileSystemLinkInfo(fullName, true);
 
-            //if (file.Exists)
             return file;
         }
 
@@ -487,7 +498,7 @@ public sealed class FileSystem : IDisposable
 
         CheckWriteSupport();
 
-        var parent = !IsDirectoryAsPrefix ? fileLink.Parent : null;
+        var parent = HasHierarchicalDirectories ? fileLink.Parent : null;
         var exists = fileLink.Exists;
 
         if (exists)
@@ -533,7 +544,7 @@ public sealed class FileSystem : IDisposable
 
         await fileLink.LoadInfoAsync().ConfigureAwait(false);
 
-        var parent = !IsDirectoryAsPrefix ? fileLink.Parent : null;
+        var parent = HasHierarchicalDirectories ? fileLink.Parent : null;
         var exists = fileLink.Exists;
 
         if (parent != null)
@@ -578,7 +589,7 @@ public sealed class FileSystem : IDisposable
     {
         if (DirectReadWriteOperations == null || (DirectReadWriteOperations.GetSupportedDirectAccess(fileLink) & access) != access)
         {
-            if (!SupportsSyncOperations)
+            if (!SupportsSynchronousCalls)
                 throw new InvalidOperationException("OpenWrite or OpenReadWrite is unsupported in this file system (sync operations is missing).");
 
             if (access == FileAccess.Write || access == FileAccess.ReadWrite && !fileLink.Exists)
@@ -615,7 +626,7 @@ public sealed class FileSystem : IDisposable
         // Checks
         var read = access != FileAccess.Write;
         var write = access != FileAccess.Read;
-        var parent = !IsDirectoryAsPrefix ? fileLink.Parent : null;
+        var parent = HasHierarchicalDirectories ? fileLink.Parent : null;
         var exists = fileLink.Exists;
 
         if (exists)
@@ -712,7 +723,7 @@ public sealed class FileSystem : IDisposable
         // Checks
         var read = access != FileAccess.Write;
         var write = access != FileAccess.Read;
-        var parent = !IsDirectoryAsPrefix ? fileLink.Parent : null;
+        var parent = HasHierarchicalDirectories ? fileLink.Parent : null;
         var exists = fileLink.Exists;
 
         if (exists)
@@ -777,7 +788,7 @@ public sealed class FileSystem : IDisposable
             return;
 
         CheckWriteSupport();
-        if (!IsDirectoryAsPrefix)
+        if (HasHierarchicalDirectories)
             fileLink.Parent?.DemandWriteAccess();
 
         var e = new FileSystemLinkChangeEventArgs(fileLink, FileSystemLinkEventType.Delete);
@@ -805,7 +816,7 @@ public sealed class FileSystem : IDisposable
 
         CheckWriteSupport();
 
-        if (!IsDirectoryAsPrefix && fileLink.Parent is { } parent)
+        if (HasHierarchicalDirectories && fileLink.Parent is { } parent)
         {
             await parent.LoadInfoAsync().ConfigureAwait(false);
             parent.DemandWriteAccess();
@@ -849,7 +860,6 @@ public sealed class FileSystem : IDisposable
             if (info.Exists && isDirectory == null || isDirectory == false)
                 return new ExistsAsDifferentFileSystemLinkInfo(fullName, true);
 
-            //if (info.Exists)
             return info;
         }
 
@@ -866,7 +876,7 @@ public sealed class FileSystem : IDisposable
 
         CheckWriteSupport();
 
-        if (!IsDirectoryAsPrefix)
+        if (HasHierarchicalDirectories)
         {
             var parent = directoryLink.Parent;
             if (parent?.Exists == false)
@@ -903,7 +913,7 @@ public sealed class FileSystem : IDisposable
 
         CheckWriteSupport();
 
-        if (!IsDirectoryAsPrefix)
+        if (HasHierarchicalDirectories)
         {
             var parent = directoryLink.Parent;
             if (parent != null)
@@ -938,7 +948,7 @@ public sealed class FileSystem : IDisposable
 
         CheckWriteSupport();
 
-        if (!IsDirectoryAsPrefix)
+        if (HasHierarchicalDirectories)
             directoryLink.Parent?.DemandWriteAccess();
 
         var e = new FileSystemLinkChangeEventArgs(directoryLink, FileSystemLinkEventType.Delete);
@@ -965,7 +975,7 @@ public sealed class FileSystem : IDisposable
 
         CheckWriteSupport();
 
-        if (!IsDirectoryAsPrefix && directoryLink.Parent is { } parent)
+        if (HasHierarchicalDirectories && directoryLink.Parent is { } parent)
         {
             await parent.LoadInfoAsync().ConfigureAwait(false);
             parent.DemandWriteAccess();
@@ -1310,13 +1320,13 @@ public sealed class FileSystem : IDisposable
 
     internal void UpdateMetadataInternal(FileSystemStructureLink link, IFileSystemLinkMetadata metadata)
     {
-        if (metadata.IsReadOnly.HasValue && !SupportsIsReadOnlyMetadata)
+        if (metadata.IsReadOnly.HasValue && !SupportsReadOnlyAttribute)
             throw new NotSupportedException($"Updating field {nameof(metadata.IsReadOnly)} is not supported");
 
-        if (metadata.IsHidden.HasValue && !SupportsIsHiddenMetadata)
+        if (metadata.IsHidden.HasValue && !SupportsHiddenAttribute)
             throw new NotSupportedException($"Updating field {nameof(metadata.IsHidden)} is not supported");
 
-        if (metadata.LastWriteTime.HasValue && !SupportsLastWriteTimeMetadata)
+        if (metadata.LastWriteTime.HasValue && !SupportsLastWriteTimeAttributes)
             throw new NotSupportedException($"Updating field {nameof(metadata.LastWriteTime)} is not supported");
 
         CheckWriteSupport();
@@ -1343,13 +1353,13 @@ public sealed class FileSystem : IDisposable
     {
         await link.LoadInfoAsync().ConfigureAwait(false);
 
-        if (metadata.IsReadOnly.HasValue && !SupportsIsReadOnlyMetadata)
+        if (metadata.IsReadOnly.HasValue && !SupportsReadOnlyAttribute)
             throw new NotSupportedException($"Updating field {nameof(metadata.IsReadOnly)} is not supported");
 
-        if (metadata.IsHidden.HasValue && !SupportsIsHiddenMetadata)
+        if (metadata.IsHidden.HasValue && !SupportsHiddenAttribute)
             throw new NotSupportedException($"Updating field {nameof(metadata.IsHidden)} is not supported");
 
-        if (metadata.LastWriteTime.HasValue && !SupportsLastWriteTimeMetadata)
+        if (metadata.LastWriteTime.HasValue && !SupportsLastWriteTimeAttributes)
             throw new NotSupportedException($"Updating field {nameof(metadata.LastWriteTime)} is not supported");
 
         CheckWriteSupport();

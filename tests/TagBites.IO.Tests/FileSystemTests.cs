@@ -1,3 +1,4 @@
+using TagBites.IO.Operations;
 using System.Text;
 using TagBites.IO.Tests.Core;
 using TagBites.IO.Tests.FileSystems;
@@ -139,7 +140,7 @@ public class FileSystemTests
         var fileSystem = FileSystem.CreateMemory();
 
         Assert.True(fileSystem.SupportsWriteOperations);
-        Assert.True(fileSystem.SupportsSyncOperations);
+        Assert.True(fileSystem.SupportsSynchronousCalls);
         Assert.True(fileSystem.SupportsPermissions);
         Assert.False(fileSystem.SupportsWatcher);
     }
@@ -148,7 +149,7 @@ public class FileSystemTests
     public void Local_ReportsItsCapabilities()
     {
         Assert.True(FileSystem.Local.SupportsWriteOperations);
-        Assert.True(FileSystem.Local.SupportsSyncOperations);
+        Assert.True(FileSystem.Local.SupportsSynchronousCalls);
         Assert.True(FileSystem.Local.SupportsWatcher);
     }
 
@@ -157,9 +158,118 @@ public class FileSystemTests
     {
         var fileSystem = FileSystem.CreateMemory();
 
-        Assert.True(fileSystem.SupportsIsHiddenMetadata);
-        Assert.True(fileSystem.SupportsIsReadOnlyMetadata);
-        Assert.True(fileSystem.SupportsLastWriteTimeMetadata);
+        Assert.True(fileSystem.SupportsHiddenAttribute);
+        Assert.True(fileSystem.SupportsReadOnlyAttribute);
+        Assert.True(fileSystem.SupportsLastWriteTimeAttributes);
+    }
+
+    [Fact]
+    public void Memory_ReportsConcurrentWriteSupport()
+    {
+        Assert.True(FileSystem.CreateMemory().SupportsConcurrentWriteOperations);
+    }
+
+    [Fact]
+    public void ExclusiveWriteOperations_ReportedThroughTheFileSystem()
+    {
+        var operations = new PrefixFileSystemOperations { Features = FileSystemOperationsFeatures.HiddenAttribute | FileSystemOperationsFeatures.ReadOnlyAttribute | FileSystemOperationsFeatures.LastWriteTimeAttributes };
+        var fileSystem = new FileSystem(operations);
+
+        Assert.False(fileSystem.SupportsConcurrentWriteOperations);
+    }
+
+    [Fact]
+    public void Features_Memory_ReportsEverythingItCanDo()
+    {
+        var features = FileSystem.CreateMemory().Features;
+
+        Assert.Equal(
+            FileSystemFeatures.HiddenAttribute
+            | FileSystemFeatures.ReadOnlyAttribute
+            | FileSystemFeatures.LastWriteTimeAttributes
+            | FileSystemFeatures.WriteOperations
+            | FileSystemFeatures.ConcurrentWriteOperations
+            | FileSystemFeatures.Permissions
+            | FileSystemFeatures.HierarchicalDirectories
+            | FileSystemFeatures.SynchronousCalls
+            | FileSystemFeatures.AsynchronousCalls,
+            features);
+    }
+
+    [Fact]
+    public void Features_Local_ReportsTheWatcher()
+    {
+        Assert.True(FileSystem.Local.Features.HasFlag(FileSystemFeatures.Watcher));
+    }
+
+    [Fact]
+    public void Features_Always_ReportAsync()
+    {
+        Assert.True(new FileSystem(new PrefixFileSystemOperations { Features = default }).Features.HasFlag(FileSystemFeatures.AsynchronousCalls));
+    }
+
+    [Theory]
+    [InlineData(FileSystemOperationsFeatures.HiddenAttribute, FileSystemFeatures.HiddenAttribute)]
+    [InlineData(FileSystemOperationsFeatures.ReadOnlyAttribute, FileSystemFeatures.ReadOnlyAttribute)]
+    [InlineData(FileSystemOperationsFeatures.LastWriteTimeAttributes, FileSystemFeatures.LastWriteTimeAttributes)]
+    [InlineData(FileSystemOperationsFeatures.ConcurrentWriteOperations, FileSystemFeatures.ConcurrentWriteOperations)]
+    public void Features_DeclaredByOperations_MapToTheFileSystem(FileSystemOperationsFeatures declared, FileSystemFeatures expected)
+    {
+        var fileSystem = new FileSystem(new PrefixFileSystemOperations { Features = declared });
+
+        Assert.Equal(expected, fileSystem.Features & expected);
+        Assert.Equal(default, fileSystem.Features & ToOther(expected));
+    }
+
+    [Fact]
+    public void Features_AsyncOnlyOperations_StillReportWhatTheyDeclare()
+    {
+        var operations = new FakeAsyncOperations { Features = FileSystemOperationsFeatures.HierarchicalDirectories | FileSystemOperationsFeatures.ConcurrentWriteOperations };
+
+        var features = new FileSystem(operations).Features;
+
+        Assert.True(features.HasFlag(FileSystemFeatures.HierarchicalDirectories));
+        Assert.True(features.HasFlag(FileSystemFeatures.ConcurrentWriteOperations));
+    }
+
+    [Fact]
+    public void Features_OperationsWithoutFeatureSupport_ReportNoOptionalFeature()
+    {
+        var fileSystem = new FileSystem(new ReadOnlyFileSystemOperations());
+
+        Assert.Equal(FileSystemFeatures.SynchronousCalls | FileSystemFeatures.AsynchronousCalls, fileSystem.Features);
+    }
+
+    [Fact]
+    public void Features_HierarchicalDirectories_ReportedThroughTheFileSystem()
+    {
+        var fileSystem = PrefixFileSystemOperations.CreateFileSystem(FileSystemOperationsFeatures.HierarchicalDirectories, out _);
+
+        Assert.True(fileSystem.Features.HasFlag(FileSystemFeatures.HierarchicalDirectories));
+    }
+
+    [Fact]
+    public void Features_WithoutHierarchicalDirectories_OmitsIt()
+    {
+        var fileSystem = PrefixFileSystemOperations.CreateFileSystem(default, out _);
+
+        Assert.False(fileSystem.Features.HasFlag(FileSystemFeatures.HierarchicalDirectories));
+    }
+
+    [Fact]
+    public void Features_WithoutWriteOperations_OmitsWrite()
+    {
+        Assert.False(new FileSystem(new ReadOnlyFileSystemOperations()).Features.HasFlag(FileSystemFeatures.WriteOperations));
+    }
+
+    private static FileSystemFeatures ToOther(FileSystemFeatures feature)
+    {
+        var all = FileSystemFeatures.HiddenAttribute
+                  | FileSystemFeatures.ReadOnlyAttribute
+                  | FileSystemFeatures.LastWriteTimeAttributes
+                  | FileSystemFeatures.ConcurrentWriteOperations;
+
+        return all & ~feature;
     }
 
     [Fact]
@@ -170,9 +280,8 @@ public class FileSystemTests
     }
 
     [Fact]
-    public void Name_CreateMemory_IsTheGivenName()
+    public void Name_CreateMemory_IsNull()
     {
-        Assert.Equal("named", FileSystem.CreateMemory("named").Name);
         Assert.Null(FileSystem.CreateMemory().Name);
     }
 

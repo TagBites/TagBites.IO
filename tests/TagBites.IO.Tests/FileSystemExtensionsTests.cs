@@ -1019,7 +1019,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExceptionResolveDelegate))]
     public void Copy_ExceptionResolverNotProvided_PropagatesWriteFailureImmediately()
     {
-        if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
+        if (!DefaultFileSystem.SupportsReadOnlyAttribute)
             return;
 
         var source = GetExistedFile();
@@ -1035,7 +1035,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExceptionResolveDelegate))]
     public void Copy_ExceptionResolverSkip_SwallowsWriteFailureAndDoesNotThrow()
     {
-        if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
+        if (!DefaultFileSystem.SupportsReadOnlyAttribute)
             return;
 
         var source = GetExistedFile();
@@ -1058,7 +1058,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExceptionResolveDelegate))]
     public void Copy_ExceptionResolverRetry_RetriesUntilWriteSucceeds()
     {
-        if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
+        if (!DefaultFileSystem.SupportsReadOnlyAttribute)
             return;
 
         var source = GetExistedFile();
@@ -1084,7 +1084,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExceptionResolveDelegate))]
     public async Task CopyAsync_ExceptionResolverSkip_SwallowsWriteFailureAndDoesNotThrow()
     {
-        if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
+        if (!DefaultFileSystem.SupportsReadOnlyAttribute)
             return;
 
         var source = GetExistedFile();

@@ -13,16 +13,19 @@ internal sealed class VirtualFileSystemOperations :
     IFileSystemAsyncHistoryOperations,
     IFileSystemWatchOperations,
     IFileSystemPermissionsOperations,
-    IFileSystemMetadataSupport
+    IFileSystemFeatureSupport
 {
     private VirtualDirectory Root { get; }
 
     public string Kind => KnowFileSystemKind.Virtual;
     public string? Name => null;
 
-    public bool SupportsIsHiddenMetadata => true;
-    public bool SupportsIsReadOnlyMetadata => true;
-    public bool SupportsLastWriteTimeMetadata => true;
+    public FileSystemOperationsFeatures Features =>
+        FileSystemOperationsFeatures.HiddenAttribute
+        | FileSystemOperationsFeatures.ReadOnlyAttribute
+        | FileSystemOperationsFeatures.LastWriteTimeAttributes
+        | FileSystemOperationsFeatures.ConcurrentWriteOperations
+        | FileSystemOperationsFeatures.HierarchicalDirectories;
 
     private VirtualFileSystemOperations(VirtualDirectory root) => Root = root;
 

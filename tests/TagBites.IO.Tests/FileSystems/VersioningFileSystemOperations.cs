@@ -2,13 +2,20 @@ using TagBites.IO.Operations;
 
 namespace TagBites.IO.Tests.FileSystems;
 
-internal sealed class VersioningFileSystemOperations : IFileSystemWriteOperations, IFileSystemHistoryOperations
+internal sealed class VersioningFileSystemOperations : IFileSystemWriteOperations, IFileSystemHistoryOperations, IFileSystemFeatureSupport
 {
     private readonly FileSystem _inner = FileSystem.CreateMemory();
     private readonly Dictionary<string, List<VersionInfo>> _versions = new();
 
     public string Kind => _inner.Kind;
     public string? Name => _inner.Name;
+
+    public FileSystemOperationsFeatures Features =>
+        FileSystemOperationsFeatures.HiddenAttribute
+        | FileSystemOperationsFeatures.ReadOnlyAttribute
+        | FileSystemOperationsFeatures.LastWriteTimeAttributes
+        | FileSystemOperationsFeatures.ConcurrentWriteOperations
+        | FileSystemOperationsFeatures.HierarchicalDirectories;
 
     public bool ReadAccess { get; set; } = true;
     public bool WriteAccess { get; set; } = true;

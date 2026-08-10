@@ -262,7 +262,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         var link = GetFileSystemStructureLink(linkType, true);
         var metadata = new FileSystemLinkMetadata { LastWriteTime = DateTime.Now };
 
-        if (link.FileSystem.SupportsLastWriteTimeMetadata)
+        if (link.FileSystem.SupportsLastWriteTimeAttributes)
         {
             link.UpdateMetadata(metadata);
             if (link is { CreationTime: not null, ModifyTime: not null })
@@ -292,11 +292,11 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     [Trait("Category", nameof(FileSystemStructureLink.IsReadOnly))]
     public void IsReadOnly_UpdatedToTrueValue_TrueResult(FileSystemLinkType linkType)
     {
-        if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
+        if (!DefaultFileSystem.SupportsReadOnlyAttribute)
             return;
 
         var link = GetFileSystemStructureLink(linkType, true);
-        link.UpdateMetadata(new FileSystemLinkMetadata() { IsReadOnly = true });
+        link.UpdateMetadata(new FileSystemLinkMetadata { IsReadOnly = true });
 
         Assert.Equal(!IsLocalDirectory(link), link.IsReadOnly);
     }
@@ -348,7 +348,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     {
         var link = GetFileSystemStructureLink(linkType, true);
         var metadata = new FileSystemLinkMetadata { IsReadOnly = true };
-        if (link.FileSystem.SupportsIsReadOnlyMetadata)
+        if (link.FileSystem.SupportsReadOnlyAttribute)
         {
             link.UpdateMetadata(metadata);
             Assert.Equal(!IsLocalDirectory(link), link.IsReadOnly);
@@ -364,8 +364,8 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     public void CanWrite_IsNotReadonly_FalseResult(FileSystemLinkType linkType)
     {
         var link = GetFileSystemStructureLink(linkType, true);
-        var metadata = new FileSystemLinkMetadata() { IsReadOnly = false };
-        if (link.FileSystem.SupportsIsReadOnlyMetadata)
+        var metadata = new FileSystemLinkMetadata { IsReadOnly = false };
+        if (link.FileSystem.SupportsReadOnlyAttribute)
         {
             link.UpdateMetadata(metadata);
             Assert.False(link.IsReadOnly);
@@ -473,7 +473,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     [Trait("Category", nameof(FileSystemStructureLink.UpdateMetadata))]
     public void UpdateMetadata_IsHiddenToTrue_TrueResult(FileSystemLinkType linkType)
     {
-        if (!DefaultFileSystem.SupportsIsHiddenMetadata)
+        if (!DefaultFileSystem.SupportsHiddenAttribute)
             return;
 
         var link = GetFileSystemStructureLink(linkType, true);
@@ -493,7 +493,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         var metadata1 = new FileSystemLinkMetadata { IsHidden = true };
         var metadata2 = new FileSystemLinkMetadata { IsHidden = false };
 
-        if (link.FileSystem.SupportsIsHiddenMetadata)
+        if (link.FileSystem.SupportsHiddenAttribute)
         {
             link.UpdateMetadata(metadata1);
             link.UpdateMetadata(metadata2);
@@ -512,7 +512,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     [Trait("Category", nameof(FileSystemStructureLink.UpdateMetadata))]
     public void UpdateMetadata_IsReadOnlyToTrue_TrueResult(FileSystemLinkType linkType)
     {
-        if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
+        if (!DefaultFileSystem.SupportsReadOnlyAttribute)
             return;
 
         var link = GetFileSystemStructureLink(linkType, true);
@@ -532,7 +532,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         var metadata1 = new FileSystemLinkMetadata { IsReadOnly = true };
         var metadata2 = new FileSystemLinkMetadata { IsReadOnly = false };
 
-        if (link.FileSystem.SupportsIsReadOnlyMetadata)
+        if (link.FileSystem.SupportsReadOnlyAttribute)
         {
             link.UpdateMetadata(metadata1);
             link.UpdateMetadata(metadata2);
@@ -551,7 +551,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     [Trait("Category", nameof(FileSystemStructureLink.UpdateMetadata))]
     public void UpdateMetadata_UpdateLastWriteTime_CorrectResult(FileSystemLinkType linkType)
     {
-        if (!DefaultFileSystem.SupportsLastWriteTimeMetadata)
+        if (!DefaultFileSystem.SupportsLastWriteTimeAttributes)
             return;
 
         // Local denies FILE_WRITE_ATTRIBUTES on directory handles in this environment.
@@ -583,7 +583,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         var link = GetFileSystemStructureLink(linkType, true);
         Assert.False(link.IsHidden);
 
-        if (DefaultFileSystem.SupportsIsHiddenMetadata)
+        if (DefaultFileSystem.SupportsHiddenAttribute)
         {
             await link.UpdateMetadataAsync(new FileSystemLinkMetadata { IsHidden = true });
             Assert.True(link.IsHidden);
@@ -600,7 +600,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     {
         var link = GetFileSystemStructureLink(linkType, true);
 
-        if (DefaultFileSystem.SupportsIsHiddenMetadata)
+        if (DefaultFileSystem.SupportsHiddenAttribute)
         {
             await link.UpdateMetadataAsync(new FileSystemLinkMetadata { IsHidden = true });
             await link.UpdateMetadataAsync(new FileSystemLinkMetadata { IsHidden = false });
@@ -618,7 +618,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         var link = GetFileSystemStructureLink(linkType, true);
         Assert.False(link.IsReadOnly);
 
-        if (DefaultFileSystem.SupportsIsReadOnlyMetadata)
+        if (DefaultFileSystem.SupportsReadOnlyAttribute)
         {
             await link.UpdateMetadataAsync(new FileSystemLinkMetadata { IsReadOnly = true });
             Assert.Equal(!IsLocalDirectory(link), link.IsReadOnly);
@@ -634,7 +634,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         var link = GetFileSystemStructureLink(linkType, true);
         var metadata1 = new FileSystemLinkMetadata { IsReadOnly = true };
         var metadata2 = new FileSystemLinkMetadata { IsReadOnly = false };
-        if (link.FileSystem.SupportsIsReadOnlyMetadata)
+        if (link.FileSystem.SupportsReadOnlyAttribute)
         {
             await link.UpdateMetadataAsync(metadata1);
             await link.UpdateMetadataAsync(metadata2);
@@ -653,7 +653,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     [Trait("Category", nameof(FileSystemStructureLink.UpdateMetadata))]
     public async Task UpdateMetadataAsync_UpdateLastWriteTime_CorrectResult(FileSystemLinkType linkType)
     {
-        if (!DefaultFileSystem.SupportsLastWriteTimeMetadata)
+        if (!DefaultFileSystem.SupportsLastWriteTimeAttributes)
             return;
 
         // See UpdateMetadata_UpdateLastWriteTime_CorrectResult for why Local/Ftp skip Directory.
@@ -808,7 +808,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     public void DemandWriteAccess_IsReadonly_ThrowsException(FileSystemLinkType linkType)
     {
         var link = GetFileSystemStructureLink(linkType, true);
-        if (link.FileSystem.SupportsIsReadOnlyMetadata)
+        if (link.FileSystem.SupportsReadOnlyAttribute)
         {
             link.UpdateMetadata(new FileSystemLinkMetadata { IsReadOnly = true });
 

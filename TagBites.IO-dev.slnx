@@ -20,7 +20,7 @@
     <File Path="README.md" />
     <File Path="SECURITY.md" />
   </Folder>
-  <Folder Name="/Src/">
+  <Folder Name="/src/">
     <Project Path="../TagBites.IO.WinDrive/src/TagBites.IO.WinDrive/TagBites.IO.WinDrive.csproj" />
     <Project Path="src/TagBites.IO/TagBites.IO.csproj" />
   </Folder>
@@ -37,7 +37,7 @@
     <Project Path="../TagBites.IO.WebDav/src/TagBites.IO.WebDav/TagBites.IO.WebDav.csproj" />
     <Project Path="../TagBites.IO.Zip/src/TagBites.IO.Zip/TagBites.IO.Zip.csproj" />
   </Folder>
-  <Folder Name="/Tests/">
+  <Folder Name="/tests/">
     <Project Path="tests/TagBites.IO.Tests/TagBites.IO.Tests.csproj" />
   </Folder>
 </Solution>

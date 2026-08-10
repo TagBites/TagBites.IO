@@ -195,11 +195,11 @@ public abstract class FileLinkTests : UnitTestBase
     [Fact]
     public void Write_ReadonlyFile_ThrowException()
     {
-        if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
+        if (!DefaultFileSystem.SupportsReadOnlyAttribute)
             return;
 
         var file = GetExistedFile();
-        file.UpdateMetadata(new FileSystemLinkMetadata() { IsReadOnly = true });
+        file.UpdateMetadata(new FileSystemLinkMetadata { IsReadOnly = true });
         using var ms = new MemoryStream("test"u8.ToArray());
 
         if (file.IsReadOnly)
@@ -277,11 +277,11 @@ public abstract class FileLinkTests : UnitTestBase
     [Fact]
     public async Task WriteAsync_ReadonlyFile_ThrowException()
     {
-        if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
+        if (!DefaultFileSystem.SupportsReadOnlyAttribute)
             return;
 
         var file = GetExistedFile();
-        await file.UpdateMetadataAsync(new FileSystemLinkMetadata() { IsReadOnly = true });
+        await file.UpdateMetadataAsync(new FileSystemLinkMetadata { IsReadOnly = true });
         await using var ms = new MemoryStream("test"u8.ToArray());
 
         if (file.IsReadOnly)
@@ -572,7 +572,7 @@ public abstract class FileLinkTests : UnitTestBase
         var file = GetExistedFile();
         var metadata = new FileSystemLinkMetadata { IsReadOnly = true };
 
-        if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
+        if (!DefaultFileSystem.SupportsReadOnlyAttribute)
         {
             Assert.ThrowsAny<NotSupportedException>(() => file.UpdateMetadata(metadata));
             return;
@@ -594,7 +594,7 @@ public abstract class FileLinkTests : UnitTestBase
         var file = GetExistedFile();
         var metadata = new FileSystemLinkMetadata { IsReadOnly = true };
 
-        if (!DefaultFileSystem.SupportsIsReadOnlyMetadata)
+        if (!DefaultFileSystem.SupportsReadOnlyAttribute)
         {
             Assert.ThrowsAny<NotSupportedException>(() => file.UpdateMetadata(metadata));
             return;

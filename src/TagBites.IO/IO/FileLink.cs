@@ -138,9 +138,6 @@ public sealed class FileLink : FileSystemStructureLink, IFileResourceLink
     /// <returns>The task object representing the asynchronous operation. The value of the <cref name="Task{TResult}" /> parameter contains A collection of strongly typed <see cref="FileVersionLink"/> objects representing the file versions.</returns>
     public Task<IList<FileVersionLink>> GetHistoryVersionsAsync() => FileSystem.GetFileVersionsAsyncInternal(this);
 
-    //public bool TryLock(bool lockReadAccess = false, bool takeOver = false) => FileSystem.TryLockFileInternal(this, lockReadAccess, takeOver);
-    //public void Unlock() => FileSystem.UnlockFileInternal();
-
     /// <summary>
     /// Returns a value indicating whether the file has equal content to other file/file version.
     /// </summary>

@@ -44,11 +44,11 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public void KindAndName_ComeFromInnerFileSystem()
     {
-        var inner = FileSystem.CreateMemory("inner name");
+        var inner = new FileSystem(new FakeSyncOperations());
         var fileSystem = CreateProxy(inner, out _);
 
         Assert.Equal(inner.Kind, fileSystem.Kind);
-        Assert.Equal("inner name", fileSystem.Name);
+        Assert.Equal("fake name", fileSystem.Name);
     }
 
     [Fact]
@@ -57,9 +57,10 @@ public class ProxyFileSystemOperationsTests
         var inner = FileSystem.CreateMemory();
         var fileSystem = CreateProxy(inner, out _);
 
-        Assert.Equal(inner.SupportsIsHiddenMetadata, fileSystem.SupportsIsHiddenMetadata);
-        Assert.Equal(inner.SupportsIsReadOnlyMetadata, fileSystem.SupportsIsReadOnlyMetadata);
-        Assert.Equal(inner.SupportsLastWriteTimeMetadata, fileSystem.SupportsLastWriteTimeMetadata);
+        Assert.Equal(inner.SupportsHiddenAttribute, fileSystem.SupportsHiddenAttribute);
+        Assert.Equal(inner.SupportsReadOnlyAttribute, fileSystem.SupportsReadOnlyAttribute);
+        Assert.Equal(inner.SupportsLastWriteTimeAttributes, fileSystem.SupportsLastWriteTimeAttributes);
+        Assert.Equal(inner.SupportsConcurrentWriteOperations, fileSystem.SupportsConcurrentWriteOperations);
     }
 
     [Fact]

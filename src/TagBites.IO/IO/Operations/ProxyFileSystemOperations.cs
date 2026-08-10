@@ -12,7 +12,7 @@ public abstract class ProxyFileSystemOperations :
     IFileSystemAsyncHistoryOperations,
     IFileSystemWatchOperations,
     IFileSystemPermissionsOperations,
-    IFileSystemMetadataSupport,
+    IFileSystemFeatureSupport,
     IDisposable
 {
     private const string InnerLinkBagKey = "__innerLink";
@@ -22,9 +22,7 @@ public abstract class ProxyFileSystemOperations :
     public string Kind => System.ReadOperations.Kind;
     public string? Name => System.ReadOperations.Name;
 
-    public bool SupportsIsHiddenMetadata => System.SupportsIsHiddenMetadata;
-    public bool SupportsIsReadOnlyMetadata => System.SupportsIsReadOnlyMetadata;
-    public bool SupportsLastWriteTimeMetadata => System.SupportsLastWriteTimeMetadata;
+    public FileSystemOperationsFeatures Features => System.OperationsFeatures;
 
     protected ProxyFileSystemOperations(FileSystem system) => System = system;
 

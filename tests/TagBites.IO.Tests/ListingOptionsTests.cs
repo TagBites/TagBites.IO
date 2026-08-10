@@ -1,3 +1,4 @@
+using TagBites.IO.Operations;
 using TagBites.IO.Tests.FileSystems;
 using Xunit;
 
@@ -121,7 +122,7 @@ public class ListingOptionsTests
 
     private static FileSystem CreateFileSystem(out PrefixFileSystemOperations operations)
     {
-        var fileSystem = PrefixFileSystemOperations.CreateFileSystem(FileSystemFlags.IsDirectoryAsPrefix, out operations);
+        var fileSystem = PrefixFileSystemOperations.CreateFileSystem(default, out operations);
 
         fileSystem.GetFile("/root.txt").WriteAllText("root");
         fileSystem.GetFile("/a/nested.txt").WriteAllText("nested");

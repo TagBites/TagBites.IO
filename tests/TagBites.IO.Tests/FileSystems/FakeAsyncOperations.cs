@@ -2,9 +2,11 @@ using TagBites.IO.Operations;
 
 namespace TagBites.IO.Tests.FileSystems;
 
-internal sealed class FakeAsyncOperations : IFileSystemAsyncWriteOperations, IFileSystemAsyncDirectReadWriteOperations, IFileSystemAsyncHistoryOperations
+internal sealed class FakeAsyncOperations : IFileSystemAsyncWriteOperations, IFileSystemAsyncDirectReadWriteOperations, IFileSystemAsyncHistoryOperations, IFileSystemFeatureSupport
 {
     public List<string> Items { get; } = [];
+
+    public FileSystemOperationsFeatures Features { get; set; }
 
     public string Kind => "fake";
     public string? Name => "fake name";

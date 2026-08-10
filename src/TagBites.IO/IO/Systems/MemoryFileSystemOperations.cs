@@ -8,7 +8,7 @@ internal class MemoryFileSystemOperations(string? name) :
     IFileSystemWriteOperations,
     IFileSystemDirectReadWriteOperations,
     IFileSystemPermissionsOperations,
-    IFileSystemMetadataSupport
+    IFileSystemFeatureSupport
 {
     private readonly object _lock = new();
     private readonly MemoryDirectoryNode _root = new("");
@@ -16,9 +16,12 @@ internal class MemoryFileSystemOperations(string? name) :
     public string Kind => KnowFileSystemKind.Memory;
     public string? Name => name;
 
-    public bool SupportsIsHiddenMetadata => true;
-    public bool SupportsIsReadOnlyMetadata => true;
-    public bool SupportsLastWriteTimeMetadata => true;
+    public FileSystemOperationsFeatures Features =>
+        FileSystemOperationsFeatures.HiddenAttribute
+        | FileSystemOperationsFeatures.ReadOnlyAttribute
+        | FileSystemOperationsFeatures.LastWriteTimeAttributes
+        | FileSystemOperationsFeatures.ConcurrentWriteOperations
+        | FileSystemOperationsFeatures.HierarchicalDirectories;
 
 
     public IFileSystemStructureLinkInfo? GetLinkInfo(string fullName)

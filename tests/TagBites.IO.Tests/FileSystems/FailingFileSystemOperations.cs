@@ -2,16 +2,14 @@ using TagBites.IO.Operations;
 
 namespace TagBites.IO.Tests.FileSystems;
 
-internal sealed class FailingFileSystemOperations : IFileSystemWriteOperations, IFileSystemMetadataSupport, IFileSystemDirectReadWriteOperations
+internal sealed class FailingFileSystemOperations : IFileSystemWriteOperations, IFileSystemFeatureSupport, IFileSystemDirectReadWriteOperations
 {
     private readonly FileSystem _inner = FileSystem.CreateMemory();
 
     public string Kind => _inner.Kind;
     public string? Name => _inner.Name;
 
-    public bool SupportsIsHiddenMetadata { get; }
-    public bool SupportsIsReadOnlyMetadata { get; }
-    public bool SupportsLastWriteTimeMetadata { get; }
+    public FileSystemOperationsFeatures Features { get; }
 
     public FailingOperation Failing { get; set; }
     public bool SupportsDirectAccess { get; set; }
@@ -20,9 +18,14 @@ internal sealed class FailingFileSystemOperations : IFileSystemWriteOperations, 
 
     private FailingFileSystemOperations(bool supportsMetadata)
     {
-        SupportsIsHiddenMetadata = supportsMetadata;
-        SupportsIsReadOnlyMetadata = supportsMetadata;
-        SupportsLastWriteTimeMetadata = supportsMetadata;
+        Features = FileSystemOperationsFeatures.ConcurrentWriteOperations | FileSystemOperationsFeatures.HierarchicalDirectories;
+
+        if (supportsMetadata)
+        {
+            Features |= FileSystemOperationsFeatures.HiddenAttribute
+                        | FileSystemOperationsFeatures.ReadOnlyAttribute
+                        | FileSystemOperationsFeatures.LastWriteTimeAttributes;
+        }
     }
 
 
