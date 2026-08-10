@@ -186,6 +186,25 @@ public sealed class FileSystem : IDisposable
     /// Gets a name of the filesystem.
     /// </summary>
     public string? Name => Operations.Name;
+    /// <summary>
+    /// Gets a link to the top directory of the file system, or <c>null</c> when the file system has no single top directory.
+    /// </summary>
+    /// <remarks>
+    /// Reading this property asks the file system to resolve the directory separator.
+    /// The returned link carries the loaded information, so <see cref="FileSystemStructureLink.Exists"/> costs no further request.
+    /// The local file system on Windows has no single top directory, because a path made only of the separator resolves against the current drive.
+    /// </remarks>
+    public DirectoryLink? Root
+    {
+        get
+        {
+            var info = ReadOperations.GetLinkInfo(DirectorySeparatorString);
+
+            return info != null && CorrectPathInternal(info.FullName) == DirectorySeparatorString
+                ? new DirectoryLink(this, info)
+                : null;
+        }
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="FileSystem"/> class for a specified file system operations.

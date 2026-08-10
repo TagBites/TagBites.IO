@@ -6,6 +6,8 @@ namespace TagBites.IO.Tests;
 [Trait("Category", nameof(DirectoryLink))]
 public abstract class DirectoryLinkTests : UnitTestBase
 {
+    protected virtual bool HasRoot => true;
+
     protected DirectoryLinkTests() { }
     protected DirectoryLinkTests(FileSystem fileSystem) : base(fileSystem) { }
 
@@ -87,6 +89,166 @@ public abstract class DirectoryLinkTests : UnitTestBase
         var result = directory.GetDirectory(relativeName!);
 
         Assert.Equal(directory, result);
+    }
+
+    #endregion
+
+    #region Root
+
+    [Fact]
+    public void Root_Always_MatchesTheProviderContract()
+    {
+        Assert.Equal(HasRoot, DefaultFileSystem.Root != null);
+    }
+
+    [Fact]
+    public void Root_WithSingleTopDirectory_IsNamedAfterTheSeparator()
+    {
+        if (GetRoot() is not { } root)
+            return;
+
+        Assert.Equal(DefaultFileSystem.DirectorySeparatorString, root.FullName);
+    }
+
+    [Fact]
+    public void Root_Always_Exists()
+    {
+        if (GetRoot() is not { } root)
+            return;
+
+        Assert.True(root.Exists);
+    }
+
+    [Fact]
+    public void Root_Always_IsDirectory()
+    {
+        if (GetRoot() is not { } root)
+            return;
+
+        Assert.Equal(FileSystemLinkType.Directory, root.Type);
+    }
+
+    [Fact]
+    public void Root_Always_HasNoParent()
+    {
+        if (GetRoot() is not { } root)
+            return;
+
+        Assert.Null(root.Parent);
+    }
+
+    [Fact]
+    public void Root_ReadTwice_AreEqual()
+    {
+        if (GetRoot() is not { } root)
+            return;
+
+        Assert.Equal(root, GetRoot());
+    }
+
+    [Fact]
+    public void Root_AfterRefresh_StillExists()
+    {
+        if (GetRoot() is not { } root)
+            return;
+
+        root.RefreshInfo();
+
+        Assert.True(root.Exists);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("/")]
+    [InlineData("\\")]
+    public void Root_GetDirectory_ReturnsSelf(string? relativeName)
+    {
+        if (GetRoot() is not { } root)
+            return;
+
+        Assert.Equal(root, root.GetDirectory(relativeName!));
+    }
+
+    [Fact]
+    public void GetDirectory_RootFullName_ReturnsRoot()
+    {
+        if (GetRoot() is not { } root)
+            return;
+
+        Assert.Equal(root, DefaultFileSystem.GetDirectory(root.FullName));
+    }
+
+    [Fact]
+    public async Task GetDirectoryAsync_RootFullName_ReturnsRootAsync()
+    {
+        if (GetRoot() is not { } root)
+            return;
+
+        Assert.Equal(root, await DefaultFileSystem.GetDirectoryAsync(root.FullName));
+    }
+
+    [Fact]
+    public void GetExisting_RootFullName_ReturnsDirectory()
+    {
+        if (GetRoot() is not { } root)
+            return;
+
+        Assert.IsType<DirectoryLink>(DefaultFileSystem.GetExisting(root.FullName));
+    }
+
+    [Fact]
+    public void Root_Always_CanBeListed()
+    {
+        if (GetRoot() is not { } root)
+            return;
+
+        GetExistedDirectory();
+
+        Assert.NotNull(root.GetLinks());
+    }
+
+    [Fact]
+    public async Task Root_Always_CanBeListedAsync()
+    {
+        if (GetRoot() is not { } root)
+            return;
+
+        GetExistedDirectory();
+
+        Assert.NotNull(await root.GetLinksAsync());
+    }
+
+    [Fact]
+    public void Root_Links_AreNamedBelowIt()
+    {
+        if (GetRoot() is not { } root)
+            return;
+
+        GetExistedDirectory();
+
+        foreach (var link in root.GetLinks())
+            Assert.Equal(root.FullName, link.Parent?.FullName);
+    }
+
+    [Fact]
+    public void Root_Links_Exist()
+    {
+        if (GetRoot() is not { } root)
+            return;
+
+        GetExistedDirectory();
+
+        foreach (var link in root.GetLinks())
+            Assert.True(link.Exists);
+    }
+
+    private DirectoryLink? GetRoot()
+    {
+        var root = DefaultFileSystem.Root;
+        Assert.Equal(HasRoot, root != null);
+
+        return root;
     }
 
     #endregion

@@ -6,7 +6,10 @@ namespace TagBites.IO.Tests.Providers;
 public class LocalFileLinkTests : FileLinkTests;
 
 [Trait("Provider", "Local")]
-public class LocalDirectoryLinkTests : DirectoryLinkTests;
+public class LocalDirectoryLinkTests : DirectoryLinkTests
+{
+    protected override bool HasRoot => !OperatingSystem.IsWindows();
+}
 
 [Trait("Provider", "Local")]
 public class LocalFileSystemStructureLinkTests : FileSystemStructureLinkTests;
