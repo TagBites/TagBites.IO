@@ -11,6 +11,26 @@ public abstract class FileLinkTests : UnitTestBase
     protected FileLinkTests() { }
     protected FileLinkTests(FileSystem fileSystem) : base(fileSystem) { }
 
+    #region GetFileAsync
+
+    [Fact]
+    public async Task GetFileAsync_ExistingFile_HasTheSameFullNameAsGetFileAsync()
+    {
+        var name = GetExistedFile().FullName;
+
+        Assert.Equal(DefaultFileSystem.GetFile(name).FullName, (await DefaultFileSystem.GetFileAsync(name)).FullName);
+    }
+
+    [Fact]
+    public async Task GetFileAsync_MissingFile_HasTheSameFullNameAsGetFileAsync()
+    {
+        var name = GetFile().FullName;
+
+        Assert.Equal(DefaultFileSystem.GetFile(name).FullName, (await DefaultFileSystem.GetFileAsync(name)).FullName);
+    }
+
+    #endregion
+
     #region Type
 
     [Fact]

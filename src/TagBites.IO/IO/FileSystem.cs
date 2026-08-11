@@ -362,12 +362,15 @@ public sealed class FileSystem : IDisposable
     /// Returns a link to file with loaded information.
     /// </summary>
     /// <param name="fullName">Full name including directory.</param>
+    /// <remarks>The returned link carries the same <see cref="FileSystemStructureLink.FullName"/> as the one from <see cref="GetFile"/>.</remarks>
     public async Task<FileLink> GetFileAsync(string fullName)
     {
         Path.ArgumentIsValidFullFileName(fullName, nameof(fullName));
 
-        var info = await GetFileInfoAsyncInternal(CorrectPathInternal(fullName)).ConfigureAwait(false);
-        return new FileLink(this, (IFileLinkInfo)info);
+        var file = new FileLink(this, CorrectPathInternal(fullName));
+        await file.LoadInfoAsync().ConfigureAwait(false);
+
+        return file;
     }
 
     /// <summary>
@@ -383,12 +386,15 @@ public sealed class FileSystem : IDisposable
     /// Returns a link to directory with loaded information.
     /// </summary>
     /// <param name="fullName">Full name including parent directories.</param>
+    /// <remarks>The returned link carries the same <see cref="FileSystemStructureLink.FullName"/> as the one from <see cref="GetDirectory"/>.</remarks>
     public async Task<DirectoryLink> GetDirectoryAsync(string fullName)
     {
         Path.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
 
-        var info = await GetDirectoryInfoAsyncInternal(CorrectPathInternal(fullName)).ConfigureAwait(false);
-        return new DirectoryLink(this, info);
+        var directory = new DirectoryLink(this, CorrectPathInternal(fullName));
+        await directory.LoadInfoAsync().ConfigureAwait(false);
+
+        return directory;
     }
 
     internal DirectoryLink? GetParentDirectoryLinkInternal(string fullName)

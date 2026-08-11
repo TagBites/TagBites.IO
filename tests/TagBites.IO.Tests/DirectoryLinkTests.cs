@@ -11,6 +11,26 @@ public abstract class DirectoryLinkTests : UnitTestBase
     protected DirectoryLinkTests() { }
     protected DirectoryLinkTests(FileSystem fileSystem) : base(fileSystem) { }
 
+    #region GetDirectoryAsync
+
+    [Fact]
+    public async Task GetDirectoryAsync_ExistingDirectory_HasTheSameFullNameAsGetDirectoryAsync()
+    {
+        var name = GetExistedDirectory().FullName;
+
+        Assert.Equal(DefaultFileSystem.GetDirectory(name).FullName, (await DefaultFileSystem.GetDirectoryAsync(name)).FullName);
+    }
+
+    [Fact]
+    public async Task GetDirectoryAsync_MissingDirectory_HasTheSameFullNameAsGetDirectoryAsync()
+    {
+        var name = GetDirectory().FullName;
+
+        Assert.Equal(DefaultFileSystem.GetDirectory(name).FullName, (await DefaultFileSystem.GetDirectoryAsync(name)).FullName);
+    }
+
+    #endregion
+
     #region Type
 
     [Fact]
