@@ -174,6 +174,40 @@ public class BinaryDataStorageTests
     }
 
     [Fact]
+    public void Delete_Resource_UsesResourceContentPath()
+    {
+        var storage = new FakeBinaryDataStorage
+        {
+            Contents = { ["a.txt"] = "content" }
+        };
+        var manager = new BinaryDataStorageManager();
+        manager.RegisterStorage("files://", storage);
+
+        var deleted = manager.Delete(new FakeFileResourceLink { ContentPath = "files://a.txt" });
+
+        Assert.True(deleted);
+        Assert.Empty(storage.Contents);
+    }
+
+    [Fact]
+    public void Delete_ResourceWithoutContentPath_ThrowsInvalidOperationException()
+    {
+        var manager = new BinaryDataStorageManager();
+        manager.RegisterStorage("files://", new FakeBinaryDataStorage());
+
+        Assert.Throws<InvalidOperationException>(() => manager.Delete(new FakeFileResourceLink()));
+    }
+
+    [Fact]
+    public void Delete_ResourceWithUnknownPrefix_ThrowsStorageNotFound()
+    {
+        var manager = new BinaryDataStorageManager();
+        manager.RegisterStorage("files://", new FakeBinaryDataStorage());
+
+        Assert.Throws<BinaryDataStorageNotFoundException>(() => manager.Delete(new FakeFileResourceLink { ContentPath = "other://a.txt" }));
+    }
+
+    [Fact]
     public void Write_SingleStorage_ReturnsPathWithPrefix()
     {
         var storage = new FakeBinaryDataStorage();

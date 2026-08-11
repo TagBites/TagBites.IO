@@ -273,6 +273,84 @@ public abstract class DirectoryLinkTests : UnitTestBase
 
     #endregion
 
+    #region Move
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Move))]
+    public void Move_WithNestedContent_KeepsEveryFile()
+    {
+        var source = BuildTree();
+        var destination = GetDirectory(2);
+
+        source.Move(destination);
+
+        Assert.False(source.Exists);
+        Assert.Equal("top", destination.GetFile("top.txt").ReadAllText());
+        Assert.Equal("nested", destination.GetFile("inner/nested.txt").ReadAllText());
+        Assert.True(destination.GetDirectory("inner").Exists);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.MoveAsync))]
+    public async Task MoveAsync_WithNestedContent_KeepsEveryFileAsync()
+    {
+        var source = BuildTree();
+        var destination = GetDirectory(2);
+
+        await source.MoveAsync(destination);
+
+        Assert.False(source.Exists);
+        Assert.Equal("top", await destination.GetFile("top.txt").ReadAllTextAsync());
+        Assert.Equal("nested", await destination.GetFile("inner/nested.txt").ReadAllTextAsync());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Move))]
+    public void Move_WithLargeFiles_KeepsContentIntact()
+    {
+        const int fileCount = 8;
+        const int fileSize = 256 * 1024;
+
+        var source = GetExistedDirectory(1);
+        for (var i = 0; i < fileCount; i++)
+        {
+            using var content = new MemoryStream(BuildPayload((byte)('A' + i), fileSize));
+            source.GetFile($"payload-{i}.bin").Write(content);
+        }
+
+        var destination = GetDirectory(2);
+        source.Move(destination);
+
+        Assert.False(source.Exists);
+
+        for (var i = 0; i < fileCount; i++)
+            Assert.Equal(BuildPayload((byte)('A' + i), fileSize), destination.GetFile($"payload-{i}.bin").ReadAllBytes());
+    }
+
+    private static byte[] BuildPayload(byte seed, int size)
+    {
+        var buffer = new byte[size];
+
+        for (var i = 0; i < size; i++)
+            buffer[i] = (byte)(seed + i % 17);
+
+        return buffer;
+    }
+
+    private DirectoryLink BuildTree()
+    {
+        var directory = GetExistedDirectory(1);
+        directory.GetFile("top.txt").WriteAllText("top");
+
+        var inner = directory.GetDirectory("inner");
+        inner.Create();
+        inner.GetFile("nested.txt").WriteAllText("nested");
+
+        return directory;
+    }
+
+    #endregion
+
     #region Create
 
     [Fact]

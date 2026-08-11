@@ -1245,6 +1245,19 @@ public class FileSystemExtensionsTests : UnitTestBase
     }
 
     [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.RenameAsync))]
+    public async Task RenameAsync_SameName_ReturnsSourceLinkAsync()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("content");
+
+        var result = await source.RenameAsync(source.Name);
+
+        Assert.Same(source, result);
+        Assert.Equal("content", source.ReadAllText());
+    }
+
+    [Fact]
     [Trait("Category", nameof(FileSystemExtensions.Rename))]
     public void Rename_Directory_MovesContent()
     {

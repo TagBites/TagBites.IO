@@ -531,6 +531,67 @@ public abstract class FileLinkTests : UnitTestBase
 
     #endregion
 
+    #region Move
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Move))]
+    public void Move_ToAnotherDirectory_KeepsContent()
+    {
+        var source = GetExistedFile();
+        var destination = GetExistedDirectory(1).GetFile(source.Name);
+
+        source.Move(destination);
+
+        Assert.False(source.Exists);
+        Assert.True(destination.Exists);
+        Assert.Equal("test", destination.ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.MoveAsync))]
+    public async Task MoveAsync_ToAnotherDirectory_KeepsContentAsync()
+    {
+        var source = GetExistedFile();
+        var destination = GetExistedDirectory(1).GetFile(source.Name);
+
+        await source.MoveAsync(destination);
+
+        Assert.False(source.Exists);
+        Assert.True(destination.Exists);
+        Assert.Equal("test", await destination.ReadAllTextAsync());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Move))]
+    public void Move_OntoExistingWithoutOverwrite_LeavesBothFiles()
+    {
+        var source = GetExistedFile();
+        var destination = GetExistedDirectory(1).GetFile(source.Name);
+        destination.WriteAllText("other");
+
+        Assert.ThrowsAny<Exception>(() => source.Move(destination));
+
+        Assert.True(source.Exists);
+        Assert.Equal("test", source.ReadAllText());
+        Assert.Equal("other", destination.ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Move))]
+    public void Move_OntoExistingWithOverwrite_ReplacesContent()
+    {
+        var source = GetExistedFile();
+        var destination = GetExistedDirectory(1).GetFile(source.Name);
+        destination.WriteAllText("other");
+
+        source.Move(destination, true);
+
+        Assert.False(source.Exists);
+        Assert.Equal("test", destination.ReadAllText());
+    }
+
+    #endregion
+
     #region SpecialCharacters
 
     [Theory]
