@@ -1,28 +1,48 @@
 # TagBites.IO
 
 [![Nuget](https://img.shields.io/nuget/v/TagBites.IO.svg)](https://www.nuget.org/packages/TagBites.IO/)
-![.NET Standard 2.0](https://img.shields.io/badge/.NET%20Standard-2.0%20%7C%202.1-512BD4)
+![Targets](https://img.shields.io/badge/targets-netstandard2.0%20%7C%20netstandard2.1%20%7C%20net5.0-512BD4)
 [![License](https://img.shields.io/github/license/TagBites/TagBites.IO)](https://github.com/TagBites/TagBites.IO/blob/master/LICENSE.md)
+[![Downloads](https://img.shields.io/nuget/dt/TagBites.IO.svg)](https://www.nuget.org/packages/TagBites.IO/)
 
-Lightweight, unified file system API for .NET. Read, write, copy, move, sync and version files the same way whether they live on the local disk, an in-memory virtual tree, or any other TagBites.IO-supported storage (FTP, SFTP, SMB, WebDAV, HTTP, ZIP, Dropbox, OneDrive, Google Cloud Storage, Azure Blob Storage, S3, ...).
+TagBites.IO turns any storage into the same thing: a `FileSystem` browsed with `FileLink` and `DirectoryLink`. The local disk, an in-memory tree and a composed virtual tree are built in, and separate packages add FTP, SFTP, SMB, WebDAV, HTTP, ZIP, Dropbox, OneDrive, Google Cloud Storage, Azure Blob Storage and S3. An operation is written once - copy, move, sync, watch, restore a version - and runs wherever the files live, without a provider-specific SDK.
 
-The `FileSystem` API stays the same when the underlying storage changes - local disk in development, S3 or FTP in production - so the rest of the code does not change.
+## One API, any storage
 
-## Why TagBites.IO?
-
-`System.IO` covers the local disk. Every other storage arrives with its own client - `FluentFTP`, `AWSSDK.S3`, `Azure.Storage.Blobs`, `Dropbox.Api` - and its own vocabulary for the same four operations. Code written against one of them does not move to another.
-
-`Microsoft.Extensions.FileProviders` unifies **reading**. `TagBites.IO` unifies reading, writing, copying, moving and synchronizing, and adds one API for the parts that usually get hand-rolled per storage:
+Restore yesterday's FTP backup to disk:
 
 ```csharp
-source.SyncWith(destination, FileSystemSynchronizeMode.OneWayWithRemoveNotExisting);
-source.Copy(destination, overwrite: true);
-file.HasEqualContent(other);        // by hash where the provider exposes one
+using var ftp = FtpFileSystem.Create("ftp.example.com", "user", "password");
+
+var backup = ftp.GetDirectory("/backups/2026-07-04");
+var restore = FileSystem.Local.GetDirectory("C:/Restore");
+
+backup.CopyTo(restore);
 ```
 
-Swapping the storage is a one-line change, which makes local disk in development and remote storage in production a configuration decision rather than a rewrite. In tests, `FileSystem.CreateMemory()` replaces the disk entirely, with no temporary directories to clean up.
+Turn an S3 bucket, a Dropbox account and a local folder into one Windows drive:
 
-**Where it does not help.** It is an abstraction over the common denominator, so storage-specific features - S3 object tagging, Dropbox sharing links, SMB ACLs - are not exposed; reach for the native client there. Capability differs between providers and is reported rather than emulated (`SupportsWriteOperations`, `SupportsIsReadOnlyMetadata`, `SupportsWatcher`, ...), so code that needs a capability must check for it. File history exists in the API, but no shipped provider implements it yet.
+```csharp
+var s3 = S3FileSystem.Create(serviceUrl, accessKey, secretKey, "bucket");
+var dropbox = DropboxFileSystem.Create(dropboxToken);
+
+var backups = s3.GetDirectory("backups");
+var photos = dropbox.GetDirectory("Photos");
+var files = FileSystem.Local.GetDirectory("C:/Files");
+
+var merged = new VirtualDirectory
+{
+    Entries =
+    {
+        new VirtualDirectoryEntry(backups, "S3"),
+        new VirtualDirectoryEntry(photos, "Dropbox"),
+        new VirtualDirectoryEntry(files, "Local")
+    }
+};
+
+using var drive = new WinDrive(merged.ToDirectory()) { Name = "Merged Drive" };
+drive.Mount(); // "V:\S3", "V:\Dropbox", "V:\Local"
+```
 
 ## Install
 
@@ -30,35 +50,35 @@ Swapping the storage is a one-line change, which makes local disk in development
 dotnet add package TagBites.IO
 ```
 
-Targets `netstandard2.0` and `netstandard2.1`. No dependencies.
+Targets `netstandard2.0`, `netstandard2.1` and `net5.0`. No dependencies.
 
-Local disk, an in-memory file system, and a virtual composed tree are built in. Remote storages ship as separate packages that plug into the same API:
+Local disk, an in-memory file system and a virtual composed tree are built in. Remote storages ship as separate packages that plug into the same API:
 
-| Package | Storage |
-|---|---|
-| [TagBites.IO.Ftp](https://github.com/TagBites/TagBites.IO.Ftp) | FTP/FTPS |
-| [TagBites.IO.Sftp](https://github.com/TagBites/TagBites.IO.Sftp) | SFTP |
-| [TagBites.IO.Smb](https://github.com/TagBites/TagBites.IO.Smb) | SMB/CIFS network shares |
-| [TagBites.IO.WebDav](https://github.com/TagBites/TagBites.IO.WebDav) | WebDAV |
-| [TagBites.IO.Http](https://github.com/TagBites/TagBites.IO.Http) | Read-only HTTP |
-| [TagBites.IO.Zip](https://github.com/TagBites/TagBites.IO.Zip) | ZIP archives |
-| [TagBites.IO.Dropbox](https://github.com/TagBites/TagBites.IO.Dropbox) | Dropbox |
-| [TagBites.IO.OneDrive](https://github.com/TagBites/TagBites.IO.OneDrive) | OneDrive (Microsoft Graph) |
-| [TagBites.IO.Google](https://github.com/TagBites/TagBites.IO.Google) | Google Cloud Storage |
-| [TagBites.IO.AzureBlob](https://github.com/TagBites/TagBites.IO.AzureBlob) | Azure Blob Storage |
-| [TagBites.IO.S3](https://github.com/TagBites/TagBites.IO.S3) | Amazon S3 / S3-compatible storage (e.g. Cloudflare R2) |
-| [TagBites.IO.WinDrive](https://github.com/TagBites/TagBites.IO.WinDrive) | Mount any of the above as a Windows drive letter (Dokan) |
+| File system | Package | Storage |
+|---|---|---|
+| [`FileSystem.Local`](https://tagbites.com/io/file-systems/local) | `TagBites.IO` | Local disk (`System.IO`) |
+| [`MemoryFileSystem.CreateMemory`](https://tagbites.com/io/file-systems/memory) | `TagBites.IO` | In-memory tree, held for the lifetime of the instance |
+| [`VirtualFileSystem`](https://tagbites.com/io/file-systems/virtual) | `TagBites.IO` | Several file systems composed into one tree |
+| [`FtpFileSystem`](https://tagbites.com/io/file-systems/ftp) | [`TagBites.IO.Ftp`](https://www.nuget.org/packages/TagBites.IO.Ftp/) | FTP / FTPS |
+| [`SftpFileSystem`](https://tagbites.com/io/file-systems/sftp) | [`TagBites.IO.Sftp`](https://www.nuget.org/packages/TagBites.IO.Sftp/) | SFTP |
+| [`SmbFileSystem`](https://tagbites.com/io/file-systems/smb) | [`TagBites.IO.Smb`](https://www.nuget.org/packages/TagBites.IO.Smb/) | SMB/CIFS network shares |
+| [`WebDavFileSystem`](https://tagbites.com/io/file-systems/webdav) | [`TagBites.IO.WebDav`](https://www.nuget.org/packages/TagBites.IO.WebDav/) | WebDAV |
+| [`HttpFileSystem`](https://tagbites.com/io/file-systems/http) | [`TagBites.IO.Http`](https://www.nuget.org/packages/TagBites.IO.Http/) | HTTP, read-only |
+| [`ZipFileSystem`](https://tagbites.com/io/file-systems/zip) | [`TagBites.IO.Zip`](https://www.nuget.org/packages/TagBites.IO.Zip/) | ZIP archives |
+| [`DropboxFileSystem`](https://tagbites.com/io/file-systems/dropbox) | [`TagBites.IO.Dropbox`](https://www.nuget.org/packages/TagBites.IO.Dropbox/) | Dropbox |
+| [`OneDriveFileSystem`](https://tagbites.com/io/file-systems/onedrive) | [`TagBites.IO.OneDrive`](https://www.nuget.org/packages/TagBites.IO.OneDrive/) | OneDrive (Microsoft Graph) |
+| [`GoogleFileSystem`](https://tagbites.com/io/file-systems/google) | [`TagBites.IO.Google`](https://www.nuget.org/packages/TagBites.IO.Google/) | Google Cloud Storage |
+| [`AzureBlobFileSystem`](https://tagbites.com/io/file-systems/azureblob) | [`TagBites.IO.AzureBlob`](https://www.nuget.org/packages/TagBites.IO.AzureBlob/) | Azure Blob Storage |
+| [`S3FileSystem`](https://tagbites.com/io/file-systems/s3) | [`TagBites.IO.S3`](https://www.nuget.org/packages/TagBites.IO.S3/) | Amazon S3 and S3-compatible storage (e.g. Cloudflare R2) |
+
+and also allows to create [custom file system](https://tagbites.com/io/file-systems/custom).
+
+[`TagBites.IO.WinDrive`](windrive.md) lets you mount any `DirectoryLink` - regardless of the underlying file system - as a real Windows drive letter.
 
 ## Usage
 
 ```csharp
-using TagBites.IO;
-
-// Built-in: local disk
 var fs = FileSystem.Local;
-
-// Or an in-memory file system, useful for tests
-// var fs = FileSystem.CreateMemory();
 
 var directory = fs.GetDirectory("/some/folder");
 directory.Create();
@@ -75,33 +95,73 @@ foreach (var f in directory.GetFiles(recursive: true))
 Every provider package (`TagBites.IO.Ftp`, `TagBites.IO.S3`, ...) exposes the same shape - a static `Create(...)` method returning a `FileSystem` - so the code above works unchanged regardless of the storage:
 
 ```csharp
-using TagBites.IO.Ftp;
-
-var fs = FtpFileSystem.Create("ftp.example.com", "user", "password");
+using var fs = FtpFileSystem.Create("ftp.example.com", "user", "password");
 var file = fs.GetFile("/reports/2024/summary.csv");
 ```
 
 ### Copy, move and sync
 
+Source and destination can live in different storages:
+
 ```csharp
-using TagBites.IO;
+using var ftp = FtpFileSystem.Create("ftp.example.com", "user", "password");
+using var s3 = S3FileSystem.Create(serviceUrl, accessKey, secretKey, "archive");
 
-sourceFile.Copy(destinationFile, overwrite: true);
-sourceDirectory.Move(destinationDirectory);
+var reports = ftp.GetDirectory("/reports");
+var archive = s3.GetDirectory("/reports");
 
-sourceDirectory.SyncWith(destinationDirectory, FileSystemSynchronizeMode.OneWayWithRemoveNotExisting);
+reports.Copy(archive, overwrite: true);
+reports.Move(archive);
+reports.SyncWith(archive, FileSystemSynchronizeMode.OneWayWithRemoveNotExisting);
 ```
 
-### Async
+What happens when the destination exists, and what happens when one file in a tree fails, is decided per call - see [conflicts and errors](https://tagbites.com/io/guides/conflicts-and-errors).
 
-Every read/write operation has an async counterpart (`ReadAllTextAsync`, `WriteAllTextAsync`, `CopyAsync`, `SyncWithAsync`, ...).
+### Live synchronization
 
-### Composing storages into a virtual tree
+`SyncWith` runs once. `FileSystemLinkSynchronizer` keeps a pair in step for as long as it is enabled, across two different storages:
 
-The `VirtualDirectory` and `VirtualDirectoryEntry` types (`IO/Virtual`) mount links from several file systems - local, FTP, ZIP, cloud storage - as entries of a single logical directory tree, so consumers only ever see one `FileSystem`.
+```csharp
+using var ftp = FtpFileSystem.Create("ftp.example.com", "user", "password");
+
+var local = FileSystem.Local.GetDirectory("C:/Reports");
+var remote = ftp.GetDirectory("/reports");
+
+using var synchronizer = new FileSystemLinkSynchronizer();
+synchronizer.Add(local, remote, FileSystemSynchronizeMode.BothWaysUsingLastWriteTime);
+
+synchronizer.SyncFailed += (_, e) =>
+    Console.WriteLine($"{e.Source.FullName}: {e.Exception.Message}, retry: {e.WillRetry}");
+
+synchronizer.Enabled = true;
+```
+
+Change detection uses the same watcher the provider reports through `FileSystemFeatures.Watcher`. A storage without one notices only the changes made through the registered `FileSystem` instances, so call `ForceSyncAsync()` on a timer to catch what another client wrote:
+
+```csharp
+await synchronizer.ForceSyncAsync();
+```
+
+See [synchronization](https://tagbites.com/io/guides/synchronization) for what each mode does and what a watcher on a remote storage does not see.
+
+### File versions
+
+A file system whose operations implement `IFileSystemHistoryOperations` exposes previous versions of a file:
+
+```csharp
+var versions = file.GetHistoryVersions();
+
+foreach (var version in versions)
+    Console.WriteLine($"{version.ModifyTime} {version.Length}");
+
+var previous = versions[0];
+
+using var stream = previous.Read(); // the content of that version, without restoring it
+previous.Restore();
+```
+
+No shipped provider implements file history yet. The API is there for a [custom file system](https://tagbites.com/io/file-systems/custom) built over a storage that keeps versions - see [file history and versioning](https://tagbites.com/io/guides/file-history).
 
 ## Links
 
-- [Changelog](https://github.com/TagBites/TagBites.IO/blob/master/CHANGELOG.md)
-- [Security policy](https://github.com/TagBites/TagBites.IO/blob/master/SECURITY.md)
-- [License (MIT)](https://github.com/TagBites/TagBites.IO/blob/master/LICENSE.md)
+- [Changelog](https://tagbites.com/io/changelog)
