@@ -8,7 +8,7 @@ namespace System.Diagnostics.CodeAnalysis;
 /// </summary>
 [PublicAPI]
 [AttributeUsage(AttributeTargets.Parameter)]
-public sealed class NotNullWhenAttribute : Attribute
+internal sealed class NotNullWhenAttribute : Attribute
 {
     /// <summary>Initializes the attribute with the specified return value condition.</summary>
     /// <param name="returnValue">The return value condition. If the method returns this value, the associated parameter will not be <see langword="null" />.</param>

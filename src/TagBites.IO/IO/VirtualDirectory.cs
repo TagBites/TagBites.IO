@@ -2,7 +2,7 @@ using TagBites.IO.Systems;
 
 #pragma warning disable CS1591
 
-namespace TagBites.IO.Virtual;
+namespace TagBites.IO;
 
 [PublicAPI]
 public class VirtualDirectory

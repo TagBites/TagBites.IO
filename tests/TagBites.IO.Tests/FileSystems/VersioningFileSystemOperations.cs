@@ -4,7 +4,7 @@ namespace TagBites.IO.Tests.FileSystems;
 
 internal sealed class VersioningFileSystemOperations : IFileSystemWriteOperations, IFileSystemHistoryOperations, IFileSystemFeatureSupport
 {
-    private readonly FileSystem _inner = FileSystem.CreateMemory();
+    private readonly FileSystem _inner = MemoryFileSystem.CreateMemory();
     private readonly Dictionary<string, List<VersionInfo>> _versions = new();
 
     public string Kind => _inner.Kind;

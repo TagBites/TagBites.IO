@@ -1,8 +1,12 @@
+using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
+using System.Text;
 
 #pragma warning disable CS1591
 
-namespace TagBites.IO.Virtual;
+namespace TagBites.IO;
 
 [PublicAPI]
 public readonly struct VirtualDirectoryEntry

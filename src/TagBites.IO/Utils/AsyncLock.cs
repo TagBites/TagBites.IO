@@ -5,7 +5,7 @@ namespace TagBites.Utils;
 
 [PublicAPI]
 [EditorBrowsable(EditorBrowsableState.Never)]
-public class AsyncLock
+internal class AsyncLock
 {
     private readonly SemaphoreSlim _semaphore = new(1, 1);
 

@@ -2,7 +2,7 @@ using System.Text;
 
 namespace TagBites.Utils;
 
-internal static class Path
+internal static class PathUtils
 {
     internal const char DefaultSeparator = '/';
     internal const string DefaultSeparatorString = "/";

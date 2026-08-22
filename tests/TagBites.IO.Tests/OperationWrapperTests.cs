@@ -11,7 +11,7 @@ public class OperationWrapperTests : IDisposable
     private static readonly AsyncLocal<Counter?> s_counter = new();
 
     private readonly Func<Func<Task>, CancellationToken, Task> _originalFactory = GlobalFileSystemConfig.TaskFactory;
-    private readonly FileSystem _fileSystem = FileSystem.CreateMemory();
+    private readonly FileSystem _fileSystem = MemoryFileSystem.CreateMemory();
 
     public OperationWrapperTests()
     {

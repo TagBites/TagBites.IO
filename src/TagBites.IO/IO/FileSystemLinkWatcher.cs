@@ -1,5 +1,3 @@
-using Path = TagBites.Utils.Path;
-
 namespace TagBites.IO;
 
 /// <summary>
@@ -212,7 +210,7 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
 
         if (link == null)
         {
-            var isDirectory = correctPath.EndsWith(FileSystem.DirectorySeparatorString, StringComparison.Ordinal) || string.IsNullOrEmpty(Path.GetExtension(correctPath));
+            var isDirectory = correctPath.EndsWith(FileSystem.DirectorySeparatorString, StringComparison.Ordinal) || string.IsNullOrEmpty(PathUtils.GetExtension(correctPath));
             link = isDirectory
                 ? FileSystem.GetDirectory(correctPath)
                 : FileSystem.GetFile(correctPath);

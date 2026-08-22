@@ -3,10 +3,11 @@ using Xunit;
 namespace TagBites.IO.Tests.Providers;
 
 [Trait("Provider", "Memory")]
-public class MemoryFileLinkTests() : FileLinkTests(FileSystem.CreateMemory());
+public class MemoryFileLinkTests() : FileLinkTests(MemoryFileSystem.CreateMemory());
 
 [Trait("Provider", "Memory")]
-public class MemoryDirectoryLinkTests() : DirectoryLinkTests(FileSystem.CreateMemory());
+public class MemoryDirectoryLinkTests() : DirectoryLinkTests(MemoryFileSystem.CreateMemory());
 
 [Trait("Provider", "Memory")]
-public class MemoryFileSystemStructureLinkTests() : FileSystemStructureLinkTests(FileSystem.CreateMemory());
+public class MemoryFileSystemStructureLinkTests() : FileSystemStructureLinkTests(MemoryFileSystem.CreateMemory());
+

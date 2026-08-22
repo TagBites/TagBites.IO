@@ -1,5 +1,3 @@
-using Path = TagBites.Utils.Path;
-
 namespace TagBites.IO;
 
 /// <summary>
@@ -26,12 +24,12 @@ public sealed class FileLink : FileSystemStructureLink, IFileResourceLink
     /// Gets the name without extension part of the file.
     /// </summary>
     /// <returns>A string containing the name without extension part of the file.</returns>
-    public string NameWithoutExtension => Path.GetFileNameWithoutExtension(FullName);
+    public string NameWithoutExtension => PathUtils.GetFileNameWithoutExtension(FullName);
     /// <summary>
     /// Gets the extension part of the file.
     /// </summary>
     /// <returns>A string containing the extension part of the file.</returns>
-    public string? Extension => Path.GetExtension(FullName);
+    public string? Extension => PathUtils.GetExtension(FullName);
 
     /// <summary>
     /// Gets the hash value for the file.

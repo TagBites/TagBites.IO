@@ -1,6 +1,5 @@
 using System.Globalization;
 using TagBites.IO.Tests.FileSystems;
-using TagBites.IO.Virtual;
 using Xunit;
 
 namespace TagBites.IO.Tests;
@@ -10,7 +9,7 @@ public class VirtualFileSystemTests
     [Fact]
     public void ToDirectory_MountedDirectory_ReadsBackingContent()
     {
-        var backing = FileSystem.CreateMemory();
+        var backing = MemoryFileSystem.CreateMemory();
         backing.GetFile("file.txt").WriteAllText("hello");
 
         var virtualDirectory = new VirtualDirectory
@@ -25,7 +24,7 @@ public class VirtualFileSystemTests
     [Fact]
     public void ToDirectory_Aliases_AllNamesResolveToSameContent()
     {
-        var backing = FileSystem.CreateMemory();
+        var backing = MemoryFileSystem.CreateMemory();
         backing.GetFile("file.txt").WriteAllText("hello");
 
         var virtualDirectory = new VirtualDirectory
@@ -42,7 +41,7 @@ public class VirtualFileSystemTests
     [Fact]
     public void Entries_RemovedEntry_ReleasesItsAliases()
     {
-        var backing = FileSystem.CreateMemory();
+        var backing = MemoryFileSystem.CreateMemory();
         backing.GetFile("file.txt").WriteAllText("hello");
 
         var virtualDirectory = new VirtualDirectory();
@@ -60,8 +59,8 @@ public class VirtualFileSystemTests
     [Fact]
     public void ToDirectory_NestedEmptyVirtualDirectory_ListsMountedChildren()
     {
-        var backing1 = FileSystem.CreateMemory();
-        var backing2 = FileSystem.CreateMemory();
+        var backing1 = MemoryFileSystem.CreateMemory();
+        var backing2 = MemoryFileSystem.CreateMemory();
 
         var virtualDirectory = new VirtualDirectory
         {
@@ -86,7 +85,7 @@ public class VirtualFileSystemTests
     [Fact]
     public void WriteFile_ThroughMountedDirectory_WritesToBackingFileSystem()
     {
-        var backing = FileSystem.CreateMemory();
+        var backing = MemoryFileSystem.CreateMemory();
 
         var virtualDirectory = new VirtualDirectory
         {
@@ -102,7 +101,7 @@ public class VirtualFileSystemTests
     [Fact]
     public void CreateDirectory_NewSubdirectoryUnderMount_CreatesOnBackingFileSystem()
     {
-        var backing = FileSystem.CreateMemory();
+        var backing = MemoryFileSystem.CreateMemory();
 
         var virtualDirectory = new VirtualDirectory
         {
@@ -147,7 +146,7 @@ public class VirtualFileSystemTests
     [Fact]
     public void IsVirtualLink_MountedFile_ReturnsTrueAndExtractsRealSourceLink()
     {
-        var backing = FileSystem.CreateMemory();
+        var backing = MemoryFileSystem.CreateMemory();
         backing.GetFile("file.txt").WriteAllText("hello");
 
         var virtualDirectory = new VirtualDirectory
@@ -181,7 +180,7 @@ public class VirtualFileSystemTests
     [Fact]
     public void EntriesResolve_LazyContent_ResolvesEntriesOnDemand()
     {
-        var backing = FileSystem.CreateMemory();
+        var backing = MemoryFileSystem.CreateMemory();
         backing.GetFile("file.txt").WriteAllText("hello");
 
         var virtualDirectory = new VirtualDirectory();
@@ -231,7 +230,7 @@ public class VirtualFileSystemTests
     [Fact]
     public void EntriesResolve_WaitFor_IsAwaitedBeforeEntriesAreUsed()
     {
-        var backing = FileSystem.CreateMemory();
+        var backing = MemoryFileSystem.CreateMemory();
         backing.GetFile("file.txt").WriteAllText("hello");
 
         var virtualDirectory = new VirtualDirectory();
@@ -291,7 +290,7 @@ public class VirtualFileSystemTests
     [Fact]
     public void Watcher_FileUnderMount_RaisesChangedForTheWatchedLink()
     {
-        var backing = FileSystem.CreateMemory();
+        var backing = MemoryFileSystem.CreateMemory();
         var file = backing.GetFile("/file.txt");
         file.WriteAllText("first");
 
@@ -315,7 +314,7 @@ public class VirtualFileSystemTests
     [Fact]
     public void Watcher_DirectoryUnderMount_ReportsTheWatchedDirectoryNotTheChangedChild()
     {
-        var backing = FileSystem.CreateMemory();
+        var backing = MemoryFileSystem.CreateMemory();
         backing.GetFile("/child.txt").WriteAllText("first");
 
         var virtualDirectory = new VirtualDirectory
@@ -338,7 +337,7 @@ public class VirtualFileSystemTests
     [Fact]
     public void Watcher_Disposed_ReleasesTheBackingWatcher()
     {
-        var backing = FileSystem.CreateMemory();
+        var backing = MemoryFileSystem.CreateMemory();
         var file = backing.GetFile("/file.txt");
         file.WriteAllText("first");
 
@@ -366,7 +365,7 @@ public class VirtualFileSystemTests
         {
             CultureInfo.CurrentCulture = new CultureInfo("tr-TR");
 
-            var backing = FileSystem.CreateMemory();
+            var backing = MemoryFileSystem.CreateMemory();
             backing.GetFile("file.txt").WriteAllText("hello");
 
             var virtualDirectory = new VirtualDirectory
@@ -386,7 +385,7 @@ public class VirtualFileSystemTests
     [Fact]
     public void Entries_DuplicateAlias_LeavesTheCollectionUnchanged()
     {
-        var backing = FileSystem.CreateMemory();
+        var backing = MemoryFileSystem.CreateMemory();
 
         var virtualDirectory = new VirtualDirectory
         {
@@ -402,7 +401,7 @@ public class VirtualFileSystemTests
     [Fact]
     public void Entries_RemovingAnEntryThatFailedToInsert_KeepsTheOriginalAlias()
     {
-        var backing = FileSystem.CreateMemory();
+        var backing = MemoryFileSystem.CreateMemory();
         backing.GetFile("file.txt").WriteAllText("hello");
 
         var virtualDirectory = new VirtualDirectory
@@ -903,7 +902,7 @@ public class VirtualFileSystemTests
 
     private static (FileSystem Backing, DirectoryLink Root) CreateMountedRoot()
     {
-        var backing = FileSystem.CreateMemory();
+        var backing = MemoryFileSystem.CreateMemory();
         return (backing, Mount(backing));
     }
     private static (FileSystem Backing, DirectoryLink Root) CreateVersionedMountedRoot(out VersioningFileSystemOperations operations)

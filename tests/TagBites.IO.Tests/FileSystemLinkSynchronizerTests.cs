@@ -5,7 +5,7 @@ using Xunit;
 namespace TagBites.IO.Tests;
 
 [Trait("Category", nameof(FileSystemLinkSynchronizer))]
-public class FileSystemLinkSynchronizerTests() : UnitTestBase(FileSystem.CreateMemory())
+public class FileSystemLinkSynchronizerTests() : UnitTestBase(MemoryFileSystem.CreateMemory())
 {
     [Fact]
     public void Add_SamePairTwice_ThrowsException()

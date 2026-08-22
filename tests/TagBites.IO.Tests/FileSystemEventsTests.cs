@@ -5,7 +5,7 @@ using Xunit;
 namespace TagBites.IO.Tests;
 
 [Trait("Category", nameof(FileSystem))]
-public class FileSystemEventsTests() : UnitTestBase(FileSystem.CreateMemory())
+public class FileSystemEventsTests() : UnitTestBase(MemoryFileSystem.CreateMemory())
 {
     [Fact]
     public void WriteFile_NewFile_RaisesCreatingThenCreated()

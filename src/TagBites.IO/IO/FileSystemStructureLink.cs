@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using Path = TagBites.Utils.Path;
 
 namespace TagBites.IO;
 
@@ -62,7 +61,7 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     {
         get
         {
-            var name = Path.GetFileName(FullName);
+            var name = PathUtils.GetFileName(FullName);
             if (string.IsNullOrEmpty(name) && Type == FileSystemLinkType.Directory)
                 return FullName;
             return name;
@@ -224,7 +223,7 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     public bool IsParentOf(FileSystemStructureLink link)
     {
         var prefix = FileSystem.GetPathPrefix(FullName);
-        return Path.IsParentDirectory(prefix, link.FullName, link.FileSystem.DirectorySeparator);
+        return PathUtils.IsParentDirectory(prefix, link.FullName, link.FileSystem.DirectorySeparator);
     }
     /// <summary>
     /// Retrieves a relative name of directory associated with specified link.
@@ -234,7 +233,7 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     public string? GetRelativeNameTo(DirectoryLink parent)
     {
         var prefix = FileSystem.GetPathPrefix(parent.FullName);
-        return Path.IsParentDirectory(prefix, parent.FullName, parent.FileSystem.DirectorySeparator)
+        return PathUtils.IsParentDirectory(prefix, parent.FullName, parent.FileSystem.DirectorySeparator)
             ? FullName.Remove(0, prefix.Length)
             : null;
     }

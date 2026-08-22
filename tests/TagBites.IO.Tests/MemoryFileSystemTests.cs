@@ -128,7 +128,7 @@ public class MemoryFileSystemTests
     [Fact]
     public void Hash_PathHoldsDirectory_IsEmpty()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         fileSystem.GetDirectory("/reports").Create();
 
         Assert.Equal(FileHash.Empty, fileSystem.GetFile("/reports").Hash);
@@ -136,7 +136,7 @@ public class MemoryFileSystemTests
 
     private static (FileSystem FileSystem, IFileSystemWriteOperations Operations) CreateOperations()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         return (fileSystem, fileSystem.WriteOperations!);
     }
 }

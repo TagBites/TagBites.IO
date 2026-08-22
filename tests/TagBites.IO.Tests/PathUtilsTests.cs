@@ -1,11 +1,11 @@
 using TagBites.IO.Systems;
+using TagBites.Utils;
 using Xunit;
-using Path = TagBites.Utils.Path;
 
 namespace TagBites.IO.Tests;
 
-[Trait("Category", nameof(Path))]
-public class PathTests
+[Trait("Category", nameof(PathUtils))]
+public class PathUtilsTests
 {
     // Drive letters, UNC shares and the backslash separator exist only on Windows, so these run there.
     [Theory]
@@ -99,19 +99,19 @@ public class PathTests
     [InlineData("/a", "b", "/a/b")]
     public void Combine_TwoSegments_CorrectResult(string path1, string path2, string expected)
     {
-        Assert.Equal(expected, Path.Combine(path1, path2));
+        Assert.Equal(expected, PathUtils.Combine(path1, path2));
     }
 
     [Fact]
     public void Combine_EmptySecondPath_ReturnsFirstPath()
     {
-        Assert.Equal("a", Path.Combine("a", ""));
+        Assert.Equal("a", PathUtils.Combine("a", ""));
     }
 
     [Fact]
     public void Combine_EmptyFirstPath_ReturnsSecondPath()
     {
-        Assert.Equal("b", Path.Combine("", "b"));
+        Assert.Equal("b", PathUtils.Combine("", "b"));
     }
 
     #endregion
@@ -124,7 +124,7 @@ public class PathTests
     [InlineData("/a", "/a")]
     public void IsParentDirectory_Valid_TrueResult(string directory, string fullName)
     {
-        Assert.True(Path.IsParentDirectory(directory, fullName, '/'));
+        Assert.True(PathUtils.IsParentDirectory(directory, fullName, '/'));
     }
 
     [Theory]
@@ -133,7 +133,7 @@ public class PathTests
     [InlineData("/a/b", "/a")]
     public void IsParentDirectory_NotParent_FalseResult(string directory, string fullName)
     {
-        Assert.False(Path.IsParentDirectory(directory, fullName, '/'));
+        Assert.False(PathUtils.IsParentDirectory(directory, fullName, '/'));
     }
 
     #endregion
@@ -145,7 +145,7 @@ public class PathTests
     [InlineData("file.txt", "file.txt")]
     public void GetFileName_CorrectResult(string path, string expected)
     {
-        Assert.Equal(expected, Path.GetFileName(path));
+        Assert.Equal(expected, PathUtils.GetFileName(path));
     }
 
     #endregion
@@ -158,7 +158,7 @@ public class PathTests
     [InlineData("/a/b/file", "file")]
     public void GetFileNameWithoutExtension_CorrectResult(string path, string expected)
     {
-        Assert.Equal(expected, Path.GetFileNameWithoutExtension(path));
+        Assert.Equal(expected, PathUtils.GetFileNameWithoutExtension(path));
     }
 
     #endregion
@@ -170,7 +170,7 @@ public class PathTests
     [InlineData("/a/b/file.tar.gz", ".gz")]
     public void GetExtension_HasExtension_CorrectResult(string path, string expected)
     {
-        Assert.Equal(expected, Path.GetExtension(path));
+        Assert.Equal(expected, PathUtils.GetExtension(path));
     }
 
     [Theory]
@@ -178,7 +178,7 @@ public class PathTests
     [InlineData("/a.b/file")] // the dot is in a directory segment, not the file name
     public void GetExtension_NoExtension_NullResult(string path)
     {
-        Assert.Null(Path.GetExtension(path));
+        Assert.Null(PathUtils.GetExtension(path));
     }
 
     #endregion
@@ -191,7 +191,7 @@ public class PathTests
     [InlineData("", -1)]
     public void GetLastDirectorySeparator_CorrectResult(string path, int expected)
     {
-        Assert.Equal(expected, Path.GetLastDirectorySeparator(path));
+        Assert.Equal(expected, PathUtils.GetLastDirectorySeparator(path));
     }
 
     #endregion
@@ -210,7 +210,7 @@ public class PathTests
     [InlineData("//a", "/a")]
     public void CorrectSeparators_UnifiesAndCollapses(string path, string expected)
     {
-        Assert.Equal(expected, Path.CorrectSeparators(path, '/'));
+        Assert.Equal(expected, PathUtils.CorrectSeparators(path, '/'));
     }
 
     [Theory]
@@ -220,7 +220,7 @@ public class PathTests
     public void CorrectSeparators_KeepsDriveRootSeparator(string path, string expected)
     {
         // A trailing separator is trimmed everywhere except right after a drive letter, where it is part of the root.
-        Assert.Equal(expected, Path.CorrectSeparators(path, '\\'));
+        Assert.Equal(expected, PathUtils.CorrectSeparators(path, '\\'));
     }
 
     [Theory]
@@ -228,13 +228,13 @@ public class PathTests
     [InlineData("//server/share", "\\\\server\\share")]
     public void CorrectSeparators_AcceptNetworkPath_KeepsLeadingDoubleSeparator(string path, string expected)
     {
-        Assert.Equal(expected, Path.CorrectSeparators(path, '\\', true));
+        Assert.Equal(expected, PathUtils.CorrectSeparators(path, '\\', true));
     }
 
     [Fact]
     public void CorrectSeparators_NetworkPathNotAccepted_CollapsesLeadingSeparators()
     {
-        Assert.Equal("\\server\\share", Path.CorrectSeparators("\\\\server\\share", '\\'));
+        Assert.Equal("\\server\\share", PathUtils.CorrectSeparators("\\\\server\\share", '\\'));
     }
 
     #endregion
@@ -247,7 +247,7 @@ public class PathTests
     [InlineData("a b")]
     public void ArgumentIsValidDirectoryName_Valid_DoesNotThrow(string value)
     {
-        Path.ArgumentIsValidDirectoryName(value, nameof(value));
+        PathUtils.ArgumentIsValidDirectoryName(value, nameof(value));
     }
 
     [Theory]
@@ -256,7 +256,7 @@ public class PathTests
     [InlineData("a\0b")]
     public void ArgumentIsValidDirectoryName_Invalid_ThrowsArgumentException(string value)
     {
-        var exception = Assert.Throws<ArgumentException>(() => Path.ArgumentIsValidDirectoryName(value, "directoryName"));
+        var exception = Assert.Throws<ArgumentException>(() => PathUtils.ArgumentIsValidDirectoryName(value, "directoryName"));
         Assert.Equal("directoryName", exception.ParamName);
     }
 
@@ -265,7 +265,7 @@ public class PathTests
     [InlineData("file")]
     public void ArgumentIsValidFileName_Valid_DoesNotThrow(string value)
     {
-        Path.ArgumentIsValidFileName(value, nameof(value));
+        PathUtils.ArgumentIsValidFileName(value, nameof(value));
     }
 
     [Theory]
@@ -275,7 +275,7 @@ public class PathTests
     public void ArgumentIsValidFileName_Invalid_ThrowsArgumentException(string value)
     {
         // A file name must be a single segment, so a separator makes it invalid even though the same text is a valid path.
-        var exception = Assert.Throws<ArgumentException>(() => Path.ArgumentIsValidFileName(value, "fileName"));
+        var exception = Assert.Throws<ArgumentException>(() => PathUtils.ArgumentIsValidFileName(value, "fileName"));
         Assert.Equal("fileName", exception.ParamName);
     }
 
@@ -286,7 +286,7 @@ public class PathTests
         if (!OperatingSystem.IsWindows())
             return;
 
-        Assert.Throws<ArgumentException>(() => Path.ArgumentIsValidFileName("a\\b.txt", "fileName"));
+        Assert.Throws<ArgumentException>(() => PathUtils.ArgumentIsValidFileName("a\\b.txt", "fileName"));
     }
 
     [Theory]
@@ -295,7 +295,7 @@ public class PathTests
     [InlineData("a\\b\\file.txt")]
     public void ArgumentIsValidFullFileName_Valid_DoesNotThrow(string value)
     {
-        Path.ArgumentIsValidFullFileName(value, nameof(value));
+        PathUtils.ArgumentIsValidFullFileName(value, nameof(value));
     }
 
     [Theory]
@@ -305,7 +305,7 @@ public class PathTests
     [InlineData("a\0b/file.txt")]
     public void ArgumentIsValidFullFileName_Invalid_ThrowsArgumentException(string value)
     {
-        var exception = Assert.Throws<ArgumentException>(() => Path.ArgumentIsValidFullFileName(value, "fullFileName"));
+        var exception = Assert.Throws<ArgumentException>(() => PathUtils.ArgumentIsValidFullFileName(value, "fullFileName"));
         Assert.Equal("fullFileName", exception.ParamName);
     }
 

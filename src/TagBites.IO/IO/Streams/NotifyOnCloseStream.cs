@@ -5,7 +5,7 @@ namespace TagBites.IO.Streams;
 
 [EditorBrowsable(EditorBrowsableState.Never)]
 [PublicAPI]
-public class NotifyOnCloseStream : ProxyStream
+internal class NotifyOnCloseStream : ProxyStream
 {
     private Action? _onClosed;
 

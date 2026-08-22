@@ -17,7 +17,7 @@ internal sealed class PermissionFileSystemOperations : ProxyFileSystemOperations
 
     public static FileSystem CreateFileSystem(out PermissionFileSystemOperations operations)
     {
-        operations = new PermissionFileSystemOperations(FileSystem.CreateMemory());
+        operations = new PermissionFileSystemOperations(MemoryFileSystem.CreateMemory());
         return new FileSystem(operations);
     }
 }

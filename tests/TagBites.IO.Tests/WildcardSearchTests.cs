@@ -48,7 +48,7 @@ public class WildcardSearchTests
 
     private static DirectoryLink CreateTree()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var root = fileSystem.GetDirectory("/");
 
         fileSystem.GetFile("/a.txt").WriteAllText("a");

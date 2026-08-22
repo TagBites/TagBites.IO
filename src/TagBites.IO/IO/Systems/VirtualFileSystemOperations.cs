@@ -1,6 +1,4 @@
 using TagBites.IO.Operations;
-using TagBites.IO.Virtual;
-using Path = TagBites.Utils.Path;
 
 namespace TagBites.IO.Systems;
 
@@ -33,7 +31,7 @@ internal sealed class VirtualFileSystemOperations :
     public IFileSystemStructureLinkInfo? GetLinkInfo(string fullName) => GetLinkInfoAsync(fullName).GetAwaiter().GetResult();
     public async Task<IFileSystemStructureLinkInfo?> GetLinkInfoAsync(string fullName)
     {
-        if (fullName == Path.DefaultSeparatorString)
+        if (fullName == PathUtils.DefaultSeparatorString)
             return Root.Root!.Info;
 
         var current = Root;
@@ -315,12 +313,12 @@ internal sealed class VirtualFileSystemOperations :
     private static IFileSystemStructureLinkInfo ToLinkInfo(string directory, VirtualDirectoryEntry x)
     {
         return x.Value is FileSystemStructureLink sl
-            ? new RealLinkInfo(Path.Combine(directory, x.Name), sl)
-            : new VirtualDirectoryInfo(Path.Combine(directory, x.Name), (VirtualDirectory)x.Value);
+            ? new RealLinkInfo(PathUtils.Combine(directory, x.Name), sl)
+            : new VirtualDirectoryInfo(PathUtils.Combine(directory, x.Name), (VirtualDirectory)x.Value);
     }
     private static IFileSystemStructureLinkInfo ToLinkInfo(string directory, FileSystemStructureLink sl)
     {
-        return new RealLinkInfo(Path.Combine(directory, sl.Name), sl);
+        return new RealLinkInfo(PathUtils.Combine(directory, sl.Name), sl);
     }
 
     private static FileSystemStructureLink ToRealLink(FileSystemStructureLink link)
@@ -364,7 +362,7 @@ internal sealed class VirtualFileSystemOperations :
         var operations = new VirtualFileSystemOperations(directory);
         var fs = new FileSystem(operations);
 
-        return new DirectoryLink(fs, new VirtualDirectoryInfo(Path.DefaultSeparatorString, directory));
+        return new DirectoryLink(fs, new VirtualDirectoryInfo(PathUtils.DefaultSeparatorString, directory));
     }
 
     private sealed class VirtualDirectoryInfo : IFileSystemStructureLinkInfo
@@ -472,7 +470,7 @@ internal sealed class VirtualFileSystemOperations :
                 return false;
 
             _start = _end + 1;
-            _end = _fullName.IndexOf(Path.DefaultSeparator, _start);
+            _end = _fullName.IndexOf(PathUtils.DefaultSeparator, _start);
             if (_end < 0)
                 _end = _fullName.Length;
 

@@ -5,7 +5,7 @@ namespace TagBites.IO.Streams;
 
 [EditorBrowsable(EditorBrowsableState.Never)]
 [PublicAPI]
-public class ProxyStream : Stream
+internal class ProxyStream : Stream
 {
     private readonly Stream _stream;
 

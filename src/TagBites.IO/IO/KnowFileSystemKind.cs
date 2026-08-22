@@ -4,7 +4,7 @@ namespace TagBites.IO;
 /// Provides well-known values for <see cref="FileSystem.Kind"/>, identifying which underlying
 /// storage a <see cref="FileSystem"/> instance is backed by.
 /// </summary>
-public class KnowFileSystemKind
+public static class KnowFileSystemKind
 {
     /// <summary>
     /// The local disk file system.

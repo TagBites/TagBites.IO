@@ -1274,7 +1274,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.Rename))]
     public void Rename_RootLevelFile_ResolvesNewNameAgainstFileSystemRoot()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var source = fileSystem.GetFile("draft.txt");
         source.WriteAllText("content");
         Assert.Null(source.Parent);
@@ -1289,7 +1289,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.Rename))]
     public void Rename_RootLevelDirectory_ResolvesNewNameAgainstFileSystemRoot()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var source = fileSystem.GetDirectory("drafts");
         source.Create();
         Assert.Null(source.Parent);
@@ -1479,7 +1479,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemConflictResolveMode))]
     public void Copy_DirectoryOntoFilePath_ThrowsIOException(FileSystemConflictResolveMode mode)
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var source = fileSystem.GetDirectory("/reports");
         source.GetFile("summary.txt").WriteAllText("content");
         fileSystem.GetFile("/archive").WriteAllText("occupied");
@@ -1491,7 +1491,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.SyncWith))]
     public void SyncWith_DestinationPathHoldsFile_ReplacesItWithTheDirectory()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var source = fileSystem.GetDirectory("/reports");
         source.GetFile("summary.txt").WriteAllText("content");
         fileSystem.GetFile("/archive").WriteAllText("occupied");
@@ -1524,7 +1524,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemConflictResolveMode))]
     public void Copy_FileOntoDirectoryPathConflictOverwrite_ThrowsIOException()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var source = fileSystem.GetFile("/report.txt");
         source.WriteAllText("content");
         fileSystem.GetDirectory("/archive").Create();
@@ -1549,8 +1549,8 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.Move))]
     public void Move_FileToAnotherFileSystem_MovesContent()
     {
-        var sourceFileSystem = FileSystem.CreateMemory();
-        var destinationFileSystem = FileSystem.CreateMemory();
+        var sourceFileSystem = MemoryFileSystem.CreateMemory();
+        var destinationFileSystem = MemoryFileSystem.CreateMemory();
         var source = sourceFileSystem.GetFile("/report.txt");
         source.WriteAllText("content");
 
@@ -1568,8 +1568,8 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.Move))]
     public void Move_DirectoryToAnotherFileSystem_RaisesEventsOnBothSides()
     {
-        var sourceFileSystem = FileSystem.CreateMemory();
-        var destinationFileSystem = FileSystem.CreateMemory();
+        var sourceFileSystem = MemoryFileSystem.CreateMemory();
+        var destinationFileSystem = MemoryFileSystem.CreateMemory();
         var source = sourceFileSystem.GetDirectory("/reports");
         source.GetFile("summary.txt").WriteAllText("content");
 
@@ -1590,8 +1590,8 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.Move))]
     public void Move_EmptyDirectoryToAnotherFileSystem_CreatesTheDestination()
     {
-        var sourceFileSystem = FileSystem.CreateMemory();
-        var destinationFileSystem = FileSystem.CreateMemory();
+        var sourceFileSystem = MemoryFileSystem.CreateMemory();
+        var destinationFileSystem = MemoryFileSystem.CreateMemory();
         var source = sourceFileSystem.GetDirectory("/reports");
         source.Create();
 
@@ -1680,7 +1680,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemConflictResolveMode))]
     public async Task CopyAsync_DirectoryOntoFilePath_ThrowsIOExceptionAsync(FileSystemConflictResolveMode mode)
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var source = fileSystem.GetDirectory("/reports");
         source.GetFile("summary.txt").WriteAllText("content");
         fileSystem.GetFile("/archive").WriteAllText("occupied");
@@ -1692,7 +1692,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.SyncWithAsync))]
     public async Task SyncWithAsync_DestinationPathHoldsFile_ReplacesItWithTheDirectoryAsync()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var source = fileSystem.GetDirectory("/reports");
         source.GetFile("summary.txt").WriteAllText("content");
         fileSystem.GetFile("/archive").WriteAllText("occupied");
@@ -1721,8 +1721,8 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.MoveAsync))]
     public async Task MoveAsync_DirectoryToAnotherFileSystem_MovesContentAsync()
     {
-        var sourceFileSystem = FileSystem.CreateMemory();
-        var destinationFileSystem = FileSystem.CreateMemory();
+        var sourceFileSystem = MemoryFileSystem.CreateMemory();
+        var destinationFileSystem = MemoryFileSystem.CreateMemory();
         var source = sourceFileSystem.GetDirectory("/reports");
         source.GetFile("summary.txt").WriteAllText("content");
 
@@ -1736,8 +1736,8 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.MoveAsync))]
     public async Task MoveAsync_EmptyDirectoryToAnotherFileSystem_CreatesTheDestinationAsync()
     {
-        var sourceFileSystem = FileSystem.CreateMemory();
-        var destinationFileSystem = FileSystem.CreateMemory();
+        var sourceFileSystem = MemoryFileSystem.CreateMemory();
+        var destinationFileSystem = MemoryFileSystem.CreateMemory();
         var source = sourceFileSystem.GetDirectory("/reports");
         source.Create();
 
@@ -1784,7 +1784,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemConflictResolveMode))]
     public async Task CopyAsync_FileOntoDirectoryPathConflictOverwrite_ThrowsIOExceptionAsync()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var source = fileSystem.GetFile("/report.txt");
         source.WriteAllText("content");
         fileSystem.GetDirectory("/archive").Create();
@@ -1796,7 +1796,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.SyncWith))]
     public void SyncWith_EmptyDirectoryDestinationPathHoldsFile_ReplacesIt()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var source = fileSystem.GetDirectory("/reports");
         source.Create();
         fileSystem.GetFile("/archive").WriteAllText("occupied");
@@ -1812,7 +1812,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.SyncWithAsync))]
     public async Task SyncWithAsync_EmptyDirectoryDestinationPathHoldsFile_ReplacesItAsync()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var source = fileSystem.GetDirectory("/reports");
         source.Create();
         fileSystem.GetFile("/archive").WriteAllText("occupied");
@@ -1828,7 +1828,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.SyncWith))]
     public void SyncWith_FileDestinationPathHoldsDirectory_ReplacesIt()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var source = fileSystem.GetFile("/report.txt");
         source.WriteAllText("content");
         fileSystem.GetDirectory("/archive").Create();
@@ -1842,7 +1842,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.SyncWithAsync))]
     public async Task SyncWithAsync_FileDestinationPathHoldsDirectory_ReplacesItAsync()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var source = fileSystem.GetFile("/report.txt");
         source.WriteAllText("content");
         fileSystem.GetDirectory("/archive").Create();
@@ -1869,8 +1869,8 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemExtensions.MoveAsync))]
     public async Task MoveAsync_FileToAnotherFileSystem_MovesContentAsync()
     {
-        var sourceFileSystem = FileSystem.CreateMemory();
-        var destinationFileSystem = FileSystem.CreateMemory();
+        var sourceFileSystem = MemoryFileSystem.CreateMemory();
+        var destinationFileSystem = MemoryFileSystem.CreateMemory();
         var source = sourceFileSystem.GetFile("/report.txt");
         source.WriteAllText("content");
 
@@ -1904,7 +1904,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemConflictResolveMode))]
     public void Copy_RootLevelFileConflictResolveModeChangeSourceName_CreatesSiblingInTheRoot()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var source = fileSystem.GetFile("source.txt");
         source.WriteAllText("new");
         var destination = fileSystem.GetFile("report.txt");
@@ -1921,7 +1921,7 @@ public class FileSystemExtensionsTests : UnitTestBase
     [Trait("Category", nameof(FileSystemConflictResolveMode))]
     public void Copy_RootLevelDirectoryConflictResolveModeChangeSourceName_CreatesSiblingInTheRoot()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var source = fileSystem.GetDirectory("source");
         source.GetFile("report.txt").WriteAllText("new");
         var destination = fileSystem.GetDirectory("archive");

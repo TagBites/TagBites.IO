@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using TagBites.IO.Operations;
-using Path = TagBites.Utils.Path;
 
 namespace TagBites.IO.Systems;
 
@@ -201,7 +200,7 @@ internal class LocalFileSystemOperations :
     private static FileInfo? ToLocalInfo(FileLink link) => (link.Info as LocalFileInfo)?.Info;
     private static DirectoryInfo? ToLocalInfo(DirectoryLink link) => (link.Info as LocalDirectoryInfo)?.Info;
 
-    public string CorrectPath(string path) => Path.CorrectSeparators(path, DirectorySeparator, true);
+    public string CorrectPath(string path) => PathUtils.CorrectSeparators(path, DirectorySeparator, true);
 
     private class LocalFileInfo : IFileLinkInfo
     {

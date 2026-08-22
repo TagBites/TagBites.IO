@@ -1,5 +1,4 @@
 using System.Text;
-using Path = TagBites.Utils.Path;
 
 namespace TagBites.IO;
 
@@ -258,7 +257,7 @@ public static class FileSystemExtensions
     /// <returns>A <see cref="FileSystemStructureLink"/> object representing the link to the renamed file/directory.</returns>
     private static FileSystemStructureLink GetRenamedLink(this FileSystemStructureLink source, string newName)
     {
-        Path.ArgumentIsValidFileName(newName, nameof(newName));
+        PathUtils.ArgumentIsValidFileName(newName, nameof(newName));
 
         var parent = source.Parent;
         if (parent != null)

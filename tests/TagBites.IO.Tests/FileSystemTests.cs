@@ -30,7 +30,7 @@ public class FileSystemTests
     [Fact]
     public void GetExisting_ExistingFile_ReturnsFileLink()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         fileSystem.GetFile("test.txt").WriteAllText("content");
 
         var result = fileSystem.GetExisting("test.txt");
@@ -42,7 +42,7 @@ public class FileSystemTests
     [Fact]
     public void GetExisting_ExistingDirectory_ReturnsDirectoryLink()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         fileSystem.GetDirectory("test").Create();
 
         var result = fileSystem.GetExisting("test");
@@ -104,25 +104,17 @@ public class FileSystemTests
     [Fact]
     public void CreateMemory_Default_HasMemoryKindAndNullName()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
 
         Assert.Equal(KnowFileSystemKind.Memory, fileSystem.Kind);
         Assert.Null(fileSystem.Name);
     }
 
     [Fact]
-    public void CreateMemory_WithName_ExposesName()
-    {
-        var fileSystem = FileSystem.CreateMemory("my-fs");
-
-        Assert.Equal("my-fs", fileSystem.Name);
-    }
-
-    [Fact]
     public void CreateMemory_TwoInstances_AreIsolatedFromEachOther()
     {
-        var first = FileSystem.CreateMemory();
-        var second = FileSystem.CreateMemory();
+        var first = MemoryFileSystem.CreateMemory();
+        var second = MemoryFileSystem.CreateMemory();
 
         first.GetFile("a.txt").WriteAllText("content");
 
@@ -137,7 +129,7 @@ public class FileSystemTests
     [Fact]
     public void Memory_ReportsItsCapabilities()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
 
         Assert.True(fileSystem.SupportsWriteOperations);
         Assert.True(fileSystem.SupportsSynchronousCalls);
@@ -156,7 +148,7 @@ public class FileSystemTests
     [Fact]
     public void Memory_ReportsMetadataSupport()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
 
         Assert.True(fileSystem.SupportsHiddenAttribute);
         Assert.True(fileSystem.SupportsReadOnlyAttribute);
@@ -166,7 +158,7 @@ public class FileSystemTests
     [Fact]
     public void Memory_ReportsConcurrentWriteSupport()
     {
-        Assert.True(FileSystem.CreateMemory().SupportsConcurrentWriteOperations);
+        Assert.True(MemoryFileSystem.CreateMemory().SupportsConcurrentWriteOperations);
     }
 
     [Fact]
@@ -181,7 +173,7 @@ public class FileSystemTests
     [Fact]
     public void Features_Memory_ReportsEverythingItCanDo()
     {
-        var features = FileSystem.CreateMemory().Features;
+        var features = MemoryFileSystem.CreateMemory().Features;
 
         Assert.Equal(
             FileSystemFeatures.HiddenAttribute
@@ -275,14 +267,14 @@ public class FileSystemTests
     [Fact]
     public void Kind_Memory_IsTheWellKnownValue()
     {
-        Assert.Equal(KnowFileSystemKind.Memory, FileSystem.CreateMemory().Kind);
+        Assert.Equal(KnowFileSystemKind.Memory, MemoryFileSystem.CreateMemory().Kind);
         Assert.Equal(KnowFileSystemKind.Local, FileSystem.Local.Kind);
     }
 
     [Fact]
     public void Name_CreateMemory_IsNull()
     {
-        Assert.Null(FileSystem.CreateMemory().Name);
+        Assert.Null(MemoryFileSystem.CreateMemory().Name);
     }
 
     #endregion
@@ -292,7 +284,7 @@ public class FileSystemTests
     [Fact]
     public void GetFile_PathHoldsDirectory_ExistsAsDifferentResource()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         fileSystem.GetDirectory("reports").Create();
 
         var file = fileSystem.GetFile("reports");
@@ -304,7 +296,7 @@ public class FileSystemTests
     [Fact]
     public void GetDirectory_PathHoldsFile_ExistsAsDifferentResource()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         fileSystem.GetFile("reports").WriteAllText("summary");
 
         var directory = fileSystem.GetDirectory("reports");
@@ -316,7 +308,7 @@ public class FileSystemTests
     [Fact]
     public void GetFile_PathHoldsDirectory_ContentPropertiesAreEmpty()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         fileSystem.GetDirectory("reports").Create();
 
         var file = fileSystem.GetFile("reports");
@@ -333,7 +325,7 @@ public class FileSystemTests
     [Fact]
     public async Task GetFile_PathHoldsDirectoryRefreshedAsync_ExistsAsDifferentResourceAsync()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         fileSystem.GetDirectory("reports").Create();
 
         var file = fileSystem.GetFile("reports");
@@ -345,7 +337,7 @@ public class FileSystemTests
     [Fact]
     public async Task GetDirectory_PathHoldsFileRefreshedAsync_ExistsAsDifferentResourceAsync()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         fileSystem.GetFile("reports").WriteAllText("summary");
 
         var directory = fileSystem.GetDirectory("reports");
@@ -357,7 +349,7 @@ public class FileSystemTests
     [Fact]
     public void GetExisting_PathHoldsDirectory_ReturnsTheDirectory()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         fileSystem.GetDirectory("reports").Create();
 
         var link = fileSystem.GetExisting("reports");
@@ -369,7 +361,7 @@ public class FileSystemTests
     [Fact]
     public void WriteFile_PathHoldsDirectory_ThrowsIOException()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         fileSystem.GetDirectory("reports").Create();
 
         Assert.Throws<IOException>(() => fileSystem.GetFile("reports").WriteAllText("content"));
@@ -378,7 +370,7 @@ public class FileSystemTests
     [Fact]
     public void OpenWrite_PathHoldsDirectory_ThrowsIOException()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         fileSystem.GetDirectory("reports").Create();
 
         Assert.Throws<IOException>(() => fileSystem.GetFile("reports").OpenWrite());
@@ -387,7 +379,7 @@ public class FileSystemTests
     [Fact]
     public void WriteFile_ExistingFileWithoutOverwrite_ThrowsIOException()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var file = fileSystem.GetFile("report.txt");
         file.WriteAllText("first");
 
@@ -533,7 +525,7 @@ public class FileSystemTests
     [Fact]
     public async Task WriteFileAsync_ExistingFileWithoutOverwrite_ThrowsIOExceptionAsync()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var file = fileSystem.GetFile("report.txt");
         file.WriteAllText("first");
 
@@ -706,7 +698,7 @@ public class FileSystemTests
     [Fact]
     public void CanWrite_PathHoldsDirectory_IsFalse()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         fileSystem.GetDirectory("reports").Create();
 
         Assert.False(fileSystem.GetFile("reports").CanWrite);
@@ -715,7 +707,7 @@ public class FileSystemTests
     [Fact]
     public void DemandWriteAccess_DirectoryPathHoldsFile_ThrowsIOException()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         fileSystem.GetFile("reports").WriteAllText("summary");
 
         var exception = Assert.Throws<IOException>(() => fileSystem.GetDirectory("reports").DemandWriteAccess());
@@ -726,7 +718,7 @@ public class FileSystemTests
     [Fact]
     public void DemandWriteAccess_FilePathHoldsDirectory_ThrowsIOException()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         fileSystem.GetDirectory("reports").Create();
 
         var exception = Assert.Throws<IOException>(() => fileSystem.GetFile("reports").DemandWriteAccess());
@@ -852,7 +844,7 @@ public class FileSystemTests
     [Fact]
     public async Task OpenAsync_ExistingFileWithoutOverwrite_ThrowsIOExceptionAsync()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var file = fileSystem.GetFile("report.txt");
         file.WriteAllText("content");
 
@@ -941,7 +933,7 @@ public class FileSystemTests
 
     private static DirectoryLink CreateListedDirectory()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var directory = fileSystem.GetDirectory("/reports");
         directory.Create();
 
@@ -955,7 +947,7 @@ public class FileSystemTests
     [Fact]
     public void MissingFile_ReportsEmptyInfo()
     {
-        var file = FileSystem.CreateMemory().GetFile("missing.txt");
+        var file = MemoryFileSystem.CreateMemory().GetFile("missing.txt");
 
         Assert.False(file.Exists);
         Assert.False(file.ExistsAsDifferentResource);
@@ -971,7 +963,7 @@ public class FileSystemTests
     [Fact]
     public void MissingDirectory_ReportsEmptyInfo()
     {
-        var directory = FileSystem.CreateMemory().GetDirectory("missing");
+        var directory = MemoryFileSystem.CreateMemory().GetDirectory("missing");
 
         Assert.False(directory.Exists);
         Assert.Null(directory.CreationTime);
@@ -1018,7 +1010,7 @@ public class FileSystemTests
     public void TransferOptions_WithoutResolvers_ReportsError()
     {
         var options = new FileSystem.TransferOptions(FileSystemLinkTransferMode.Copy);
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var source = fileSystem.GetFile("source.txt");
         var destination = fileSystem.GetFile("destination.txt");
 
@@ -1030,7 +1022,7 @@ public class FileSystemTests
     public void TransferOptions_ContentComparerWithDifferentLengths_ReportsNotEqual()
     {
         var options = new FileSystem.TransferOptions(FileSystemLinkTransferMode.Copy);
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var first = fileSystem.GetFile("first.txt");
         first.WriteAllText("short");
         var second = fileSystem.GetFile("second.txt");
@@ -1043,7 +1035,7 @@ public class FileSystemTests
     public void TransferOptions_ContentComparerWithoutHashes_ReportsUnknown()
     {
         var options = new FileSystem.TransferOptions(FileSystemLinkTransferMode.Copy);
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var first = fileSystem.GetFile("first.txt");
         var second = fileSystem.GetFile("second.txt");
 
@@ -1058,7 +1050,7 @@ public class FileSystemTests
     [Fact]
     public void HasEqualContent_DifferentLength_ReturnsFalse()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var first = fileSystem.GetFile("first.txt");
         first.WriteAllText("short");
         var second = fileSystem.GetFile("second.txt");
@@ -1070,7 +1062,7 @@ public class FileSystemTests
     [Fact]
     public async Task HasEqualContentAsync_DifferentLength_ReturnsFalseAsync()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var first = fileSystem.GetFile("first.txt");
         first.WriteAllText("short");
         var second = fileSystem.GetFile("second.txt");

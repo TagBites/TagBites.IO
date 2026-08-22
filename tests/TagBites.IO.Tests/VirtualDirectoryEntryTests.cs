@@ -1,4 +1,3 @@
-using TagBites.IO.Virtual;
 using Xunit;
 
 namespace TagBites.IO.Tests;
@@ -74,7 +73,7 @@ public class VirtualDirectoryEntryTests
     [Fact]
     public void Link_HasNoEntriesOfItsOwn()
     {
-        var backing = FileSystem.CreateMemory();
+        var backing = MemoryFileSystem.CreateMemory();
 
         var entry = new VirtualDirectoryEntry(backing.GetDirectory("/"), "a");
 
@@ -85,7 +84,7 @@ public class VirtualDirectoryEntryTests
     [Fact]
     public void LinkWithAliasArray_KeepsEveryAlias()
     {
-        var backing = FileSystem.CreateMemory();
+        var backing = MemoryFileSystem.CreateMemory();
 
         var entry = new VirtualDirectoryEntry(backing.GetDirectory("/"), "a", "a1", "a2");
 
@@ -95,7 +94,7 @@ public class VirtualDirectoryEntryTests
     [Fact]
     public void LinkWithAliasList_KeepsEveryAlias()
     {
-        var backing = FileSystem.CreateMemory();
+        var backing = MemoryFileSystem.CreateMemory();
 
         var entry = new VirtualDirectoryEntry(backing.GetDirectory("/"), "a", new List<string> { "a1" });
 
@@ -126,7 +125,7 @@ public class VirtualDirectoryEntryTests
     [Fact]
     public void AliasArrayMutatedAfterInsert_StillReleasesTheOriginalAlias()
     {
-        var backing = FileSystem.CreateMemory();
+        var backing = MemoryFileSystem.CreateMemory();
         backing.GetFile("file.txt").WriteAllText("hello");
 
         var aliases = new[] { "a1" };

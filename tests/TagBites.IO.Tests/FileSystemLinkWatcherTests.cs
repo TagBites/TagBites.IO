@@ -5,7 +5,7 @@ namespace TagBites.IO.Tests;
 
 // Memory has no native watch operations, so these tests cover the fallback watcher.
 [Trait("Category", nameof(FileSystemLinkWatcher))]
-public class FileSystemLinkWatcherTests() : UnitTestBase(FileSystem.CreateMemory())
+public class FileSystemLinkWatcherTests() : UnitTestBase(MemoryFileSystem.CreateMemory())
 {
     [Fact]
     public void FileWatcher_WriteNewFile_RaisesCreated()
@@ -151,8 +151,8 @@ public class FileSystemLinkWatcherTests() : UnitTestBase(FileSystem.CreateMemory
     [Fact]
     public void FileWatcher_MoveIntoWatchedFileSystem_RaisesCreatedWithDestination()
     {
-        var source = FileSystem.CreateMemory();
-        var destination = FileSystem.CreateMemory();
+        var source = MemoryFileSystem.CreateMemory();
+        var destination = MemoryFileSystem.CreateMemory();
         var sourceFile = source.GetFile("/source.txt");
         sourceFile.WriteAllText("content");
         var destinationFile = destination.GetFile("/destination.txt");
@@ -173,8 +173,8 @@ public class FileSystemLinkWatcherTests() : UnitTestBase(FileSystem.CreateMemory
     [Fact]
     public void FileWatcher_MoveOutOfWatchedFileSystem_RaisesDeletedWithSource()
     {
-        var source = FileSystem.CreateMemory();
-        var destination = FileSystem.CreateMemory();
+        var source = MemoryFileSystem.CreateMemory();
+        var destination = MemoryFileSystem.CreateMemory();
         var sourceFile = source.GetFile("/source.txt");
         sourceFile.WriteAllText("content");
         var destinationFile = destination.GetFile("/destination.txt");
@@ -194,8 +194,8 @@ public class FileSystemLinkWatcherTests() : UnitTestBase(FileSystem.CreateMemory
     [Fact]
     public void FileWatcher_MoveAcrossFileSystems_RaisesNoMovedEvent()
     {
-        var source = FileSystem.CreateMemory();
-        var destination = FileSystem.CreateMemory();
+        var source = MemoryFileSystem.CreateMemory();
+        var destination = MemoryFileSystem.CreateMemory();
         var sourceFile = source.GetFile("/source.txt");
         sourceFile.WriteAllText("content");
         var destinationFile = destination.GetFile("/destination.txt");
@@ -213,7 +213,7 @@ public class FileSystemLinkWatcherTests() : UnitTestBase(FileSystem.CreateMemory
     [Fact]
     public void RaiseAfterDispose_DoesNotReachHandlers()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var file = fileSystem.GetFile("/a.txt");
         file.WriteAllText("content");
 
@@ -237,7 +237,7 @@ public class FileSystemLinkWatcherTests() : UnitTestBase(FileSystem.CreateMemory
     [Fact]
     public void Dispose_CalledTwice_ReleasesOnlyOnce()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var watcher = new RelayWatcher(fileSystem.GetDirectory("/"));
 
         watcher.Dispose();
@@ -252,7 +252,7 @@ public class FileSystemLinkWatcherTests() : UnitTestBase(FileSystem.CreateMemory
     [Fact]
     public void RaiseByPath_PathEqualToWatchedLink_ReportsTheLinkItself()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var directory = fileSystem.GetDirectory("/watched");
         var watcher = new RelayWatcher(directory);
 
@@ -268,7 +268,7 @@ public class FileSystemLinkWatcherTests() : UnitTestBase(FileSystem.CreateMemory
     [Fact]
     public void RaiseByPath_WatchedLinkIsFile_IgnoresEveryOtherPath()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var watcher = new RelayWatcher(fileSystem.GetFile("/watched.txt"));
 
         var raised = 0;
@@ -282,7 +282,7 @@ public class FileSystemLinkWatcherTests() : UnitTestBase(FileSystem.CreateMemory
     [Fact]
     public void RaiseByPath_PathOutsideWatchedDirectory_RaisesNothing()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var watcher = new RelayWatcher(fileSystem.GetDirectory("/watched"));
 
         var raised = 0;
@@ -296,7 +296,7 @@ public class FileSystemLinkWatcherTests() : UnitTestBase(FileSystem.CreateMemory
     [Fact]
     public void RaiseByPath_NonRecursive_IgnoresNestedPath()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var watcher = new RelayWatcher(fileSystem.GetDirectory("/watched"));
 
         var raised = 0;
@@ -310,7 +310,7 @@ public class FileSystemLinkWatcherTests() : UnitTestBase(FileSystem.CreateMemory
     [Fact]
     public void RaiseByPath_NonRecursive_AcceptsDirectChild()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var watcher = new RelayWatcher(fileSystem.GetDirectory("/watched"));
 
         FileSystemLinkChangeEventArgs? args = null;
@@ -325,7 +325,7 @@ public class FileSystemLinkWatcherTests() : UnitTestBase(FileSystem.CreateMemory
     [Fact]
     public void RaiseByPath_Recursive_AcceptsNestedPath()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var watcher = new RelayWatcher(fileSystem.GetDirectory("/watched"), true);
 
         FileSystemLinkChangeEventArgs? args = null;
@@ -344,7 +344,7 @@ public class FileSystemLinkWatcherTests() : UnitTestBase(FileSystem.CreateMemory
     public void RaiseByPath_UnknownPath_TypeFollowsTheTrailingSeparatorAndExtension(string path, FileSystemLinkType expected)
     {
         // Nothing exists under that path, so the type is guessed: a trailing separator or a missing extension means a directory.
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var watcher = new RelayWatcher(fileSystem.GetDirectory("/watched"), true);
 
         FileSystemLinkChangeEventArgs? args = null;
@@ -360,7 +360,7 @@ public class FileSystemLinkWatcherTests() : UnitTestBase(FileSystem.CreateMemory
     public void RaiseMovedByPath_PathOutsideWatchedDirectory_StillReported()
     {
         // A move is not filtered to the watched subtree, because either side may lie outside it.
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var watcher = new RelayWatcher(fileSystem.GetDirectory("/watched"));
 
         FileSystemLinkMoveEventArgs? args = null;
@@ -376,7 +376,7 @@ public class FileSystemLinkWatcherTests() : UnitTestBase(FileSystem.CreateMemory
     [Fact]
     public void RaiseByPath_NoHandler_DoesNotResolveTheLink()
     {
-        var fileSystem = FileSystem.CreateMemory();
+        var fileSystem = MemoryFileSystem.CreateMemory();
         var watcher = new RelayWatcher(fileSystem.GetDirectory("/watched"));
 
         watcher.RaiseCreated("/watched/file.txt");

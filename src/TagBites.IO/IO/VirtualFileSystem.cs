@@ -1,6 +1,6 @@
 using static TagBites.IO.Systems.VirtualFileSystemOperations;
 
-namespace TagBites.IO.Virtual;
+namespace TagBites.IO;
 
 /// <summary>
 /// Provides helpers for inspecting links obtained from a virtual file system (see <see cref="VirtualDirectory"/>),

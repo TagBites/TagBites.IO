@@ -10,7 +10,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public void Read_ForwardsToInnerFileSystem()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         inner.GetFile("/file.txt").WriteAllText("content");
         var fileSystem = CreateProxy(inner, out _);
 
@@ -20,7 +20,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public void Write_ReachesInnerFileSystem()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         var fileSystem = CreateProxy(inner, out _);
 
         fileSystem.GetFile("/file.txt").WriteAllText("content");
@@ -31,7 +31,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public void GetLinks_ForwardsToInnerFileSystem()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         inner.GetFile("/a.txt").WriteAllText("a");
         inner.GetFile("/b.txt").WriteAllText("b");
         var fileSystem = CreateProxy(inner, out _);
@@ -54,7 +54,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public void MetadataSupport_ComesFromInnerFileSystem()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         var fileSystem = CreateProxy(inner, out _);
 
         Assert.Equal(inner.SupportsHiddenAttribute, fileSystem.SupportsHiddenAttribute);
@@ -66,7 +66,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public void OverriddenMember_InterceptsTheOperation()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         var fileSystem = CreateProxy(inner, out var operations);
 
         fileSystem.GetFile("/file.txt").WriteAllText("content");
@@ -78,7 +78,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public void System_PointsAtTheInnerFileSystem()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         CreateProxy(inner, out var operations);
 
         Assert.Same(inner, operations.Inner);
@@ -98,7 +98,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public void FileHistory_InnerFileSystemWithoutHistory_StaysUnsupported()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         var fileSystem = CreateProxy(inner, out _);
         var file = fileSystem.GetFile("/file.txt");
         file.WriteAllText("content");
@@ -110,7 +110,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public void Watcher_InnerFileSystemWithoutWatcher_FallsBackToTheGenericWatcher()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         var fileSystem = CreateProxy(inner, out _);
         var file = fileSystem.GetFile("/file.txt");
 
@@ -123,7 +123,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public void MoveFile_ReachesInnerFileSystem()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         inner.GetFile("/a.txt").WriteAllText("content");
         var fileSystem = CreateProxy(inner, out _);
 
@@ -136,7 +136,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public void MoveDirectory_ReachesInnerFileSystem()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         inner.GetFile("/a/file.txt").WriteAllText("content");
         var fileSystem = CreateProxy(inner, out _);
 
@@ -149,7 +149,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public void DeleteFile_ReachesInnerFileSystem()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         inner.GetFile("/a.txt").WriteAllText("content");
         var fileSystem = CreateProxy(inner, out _);
 
@@ -161,7 +161,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public void DeleteDirectory_ReachesInnerFileSystem()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         inner.GetFile("/a/file.txt").WriteAllText("content");
         var fileSystem = CreateProxy(inner, out _);
 
@@ -173,7 +173,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public void UpdateMetadata_ReachesInnerFileSystem()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         inner.GetFile("/a.txt").WriteAllText("content");
         var fileSystem = CreateProxy(inner, out _);
 
@@ -185,7 +185,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public void OpenStream_ForwardsDirectAccessToInnerFileSystem()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         inner.GetFile("/a.txt").WriteAllText("content");
         var fileSystem = CreateProxy(inner, out _);
 
@@ -198,7 +198,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public async Task WriteAndReadAsync_ReachInnerFileSystem()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         var fileSystem = CreateProxy(inner, out _);
 
         await fileSystem.GetFile("/a.txt").WriteAllTextAsync("content");
@@ -210,7 +210,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public async Task CreateAndListDirectoryAsync_ReachInnerFileSystem()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         var fileSystem = CreateProxy(inner, out _);
 
         await fileSystem.GetDirectory("/a").CreateAsync();
@@ -225,7 +225,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public async Task DeleteAsync_ReachesInnerFileSystem()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         inner.GetFile("/a/file.txt").WriteAllText("content");
         var fileSystem = CreateProxy(inner, out _);
 
@@ -238,7 +238,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public async Task UpdateMetadataAsync_ReachesInnerFileSystem()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         inner.GetFile("/a.txt").WriteAllText("content");
         var fileSystem = CreateProxy(inner, out _);
 
@@ -250,7 +250,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public void ToInnerLink_CalledTwice_ReturnsTheCachedLink()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         inner.GetFile("/a.txt").WriteAllText("content");
         var fileSystem = CreateProxy(inner, out var operations);
         var file = fileSystem.GetFile("/a.txt");
@@ -266,7 +266,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public void ToInnerLink_Directory_ReturnsLinkInInnerFileSystem()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         inner.GetFile("/a/file.txt").WriteAllText("content");
         var fileSystem = CreateProxy(inner, out var operations);
         var directory = fileSystem.GetDirectory("/a");
@@ -283,7 +283,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public async Task ReadAsync_ForwardsToInnerFileSystemAsync()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         inner.GetFile("/file.txt").WriteAllText("content");
         var fileSystem = CreateProxy(inner, out _);
 
@@ -293,7 +293,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public async Task MoveFileAsync_ReachesInnerFileSystemAsync()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         inner.GetFile("/draft.txt").WriteAllText("content");
         var fileSystem = CreateProxy(inner, out _);
 
@@ -306,7 +306,7 @@ public class ProxyFileSystemOperationsTests
     [Fact]
     public async Task MoveDirectoryAsync_ReachesInnerFileSystemAsync()
     {
-        var inner = FileSystem.CreateMemory();
+        var inner = MemoryFileSystem.CreateMemory();
         inner.GetFile("/drafts/report.txt").WriteAllText("content");
         var fileSystem = CreateProxy(inner, out _);
 

@@ -4,7 +4,7 @@ namespace TagBites.IO.Tests.FileSystems;
 
 internal sealed class ReadOnlyFileSystemOperations : IFileSystemReadOperations
 {
-    private readonly FileSystem _inner = FileSystem.CreateMemory();
+    private readonly FileSystem _inner = MemoryFileSystem.CreateMemory();
 
     public string Kind => _inner.Kind;
     public string? Name => _inner.Name;

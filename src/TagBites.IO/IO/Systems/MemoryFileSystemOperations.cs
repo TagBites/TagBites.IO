@@ -4,7 +4,7 @@ using TagBites.IO.Streams;
 
 namespace TagBites.IO.Systems;
 
-internal class MemoryFileSystemOperations(string? name) :
+internal class MemoryFileSystemOperations :
     IFileSystemWriteOperations,
     IFileSystemDirectReadWriteOperations,
     IFileSystemPermissionsOperations,
@@ -14,7 +14,7 @@ internal class MemoryFileSystemOperations(string? name) :
     private readonly MemoryDirectoryNode _root = new("");
 
     public string Kind => KnowFileSystemKind.Memory;
-    public string? Name => name;
+    public string? Name => null;
 
     public FileSystemOperationsFeatures Features =>
         FileSystemOperationsFeatures.HiddenAttribute
