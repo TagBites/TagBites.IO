@@ -16,6 +16,7 @@
     <Description>Lightweight, unified file system API for .NET. Read, write, copy, move, sync and version files the same way whether they live on the local disk, an in-memory virtual tree, or any other TagBites.IO-supported storage (FTP, HTTP, ZIP, Dropbox, Google Cloud Storage, S3, ...).</Description>
     <PackageTags>file;files;filesystem;storage;sync;abstraction;virtual-filesystem</PackageTags>
     <PackageProjectUrl>https://www.tagbites.com/io</PackageProjectUrl>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
   </PropertyGroup>
 
   <!-- Usings -->
