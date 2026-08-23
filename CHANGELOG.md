@@ -4,37 +4,47 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.0.0] - 2026-08-23
 
 ### Added
-- Built-in in-memory file system (`FileSystem.CreateMemory()`, optionally named): a full read/write tree held in memory, with permissions and metadata support. Intended for tests and for composing virtual trees without touching a disk.
-- Single character wildcard (`?`) in search patterns, next to `*`.
-- `FileSystemLinkSynchronizer.SyncFailed`, raised for every failed synchronization attempt. A failure was previously swallowed without a trace, the pair was retried up to ten times and then abandoned silently. The handler receives the source and destination links, the exception, the attempt number and whether another attempt follows. Handlers run on the background synchronization thread, and an exception thrown by a handler is ignored so that it cannot stop the synchronizer.
-- A `net5.0` target next to `netstandard2.0` and `netstandard2.1`. The package carries `lib/net5.0`, which every consumer on .NET 5 or newer resolves instead of `lib/netstandard2.1`.
-
-### Fixed
-- Listing a directory that does not exist on the local file system threw `InvalidCastException` instead of returning an empty result. `GetFiles`, `GetDirectories` and `GetLinks` now return an empty list, matching every other provider.
-- `Move` of a directory onto an existing destination failed instead of merging the two trees.
-- `Move` of a directory finalized the parent before its children were transferred, and left the source and destination links stale afterwards.
-- A recursive search for a single link type (`GetFiles`, `GetDirectories`) did not descend into subdirectories when the provider did not handle recursion itself.
-- `HasEqualContent` treated two files with equal hashes as different, so transfers copied content that was already identical.
-- A file version compared against its source file by path instead of by content.
-- The exception resolver passed to `Copy`/`Move` was not applied to the write half of a transfer.
-- `UpdateMetadata` returned the stale link info instead of the refreshed one.
-- The local watcher reported moves incorrectly and could fail during finalization.
-- Delete operations scheduled a nested task, and file history operations bypassed the task factory configured in `GlobalFileSystemConfig`.
-- A removed `VirtualDirectoryEntry` kept its aliases registered, so re-adding the same alias collided with the removed entry.
-- `Name` nullability did not match the operations interface.
+- `MemoryFileSystem.CreateMemory()`, an in-memory file system that holds a full read/write tree for as long as the instance lives.
+- `FileSystem.Root`, the top directory of the storage, or `null` where the storage has no single top directory, such as the local file system on Windows.
+- `FileSystem.Features`, which reports what the storage supports as `FileSystemFeatures` flags.
+- `FileSystemLinkSynchronizer.SyncFailed`, raised for every failed synchronization attempt with the pair, the exception, the attempt number and whether another attempt follows. Previously a failing pair was retried up to ten times and then dropped without a trace.
+- The `?` wildcard in search patterns, which matches a single character next to `*`.
+- `FileSystemLinkWatcher.IsDisposed`.
+- A `net5.0` target next to `netstandard2.0` and `netstandard2.1`.
 
 ### Changed
-- `BinaryDataStorageException` can no longer be constructed from outside the library.
-- `UpdateMetadata` and `UpdateMetadataAsync` raise `Changing` before the write and `Changed` after it, the same way every other write operation does. Neither event was raised before, so a handler observing a file system missed metadata edits entirely.
-- Internal invariant violations throw `InvalidOperationException` instead of a bare `Exception`, and `FileSystemLinkSynchronizer.Add` throws `ArgumentException` naming the `source` parameter when the pair is already registered.
+- The license is Apache-2.0, previously MIT.
+- `FileSystem.Features` replaces `SupportsIsHiddenMetadata`, `SupportsIsReadOnlyMetadata`, `SupportsLastWriteTimeMetadata`, `SupportsWriteOperations`, `SupportsSyncOperations`, `SupportsPermissions` and `SupportsWatcher`.
+- A custom provider declares its features through `IFileSystemFeatureSupport` and `FileSystemOperationsFeatures`, which replace `IFileSystemMetadataSupport`. Operations without the interface support no optional feature, previously every metadata attribute was reported as supported.
+- Directories are treated as key prefixes unless the provider declares `FileSystemOperationsFeatures.HierarchicalDirectories`, which replaces the `FileSystemFlags.IsDirectoryAsPrefix` constructor argument.
+- `VirtualDirectory`, `VirtualDirectoryEntry` and `VirtualFileSystem` live in the `TagBites.IO` namespace, previously `TagBites.IO.Virtual`.
+- The operation wrappers are named `AsyncToSync*` and `SyncToAsync*`, previously `AsyncToSynch*` and `SynchToAsync*`.
+- `UpdateMetadata` and `UpdateMetadataAsync` raise `Changing` before the write and `Changed` after it, previously neither event was raised.
+- Internal invariant violations throw `InvalidOperationException` instead of `Exception`, and `FileSystemLinkSynchronizer.Add` throws `ArgumentException` for a pair that is already registered.
+- `VirtualDirectory` entries and `BinaryDataStorageManager` prefixes are matched ignoring case and culture.
+- `AsyncLock` and `ProxyStream` are no longer public.
+- `BinaryDataStorageException` and `BinaryDataStorageNotFoundException` can no longer be constructed from outside the library.
 
-### Removed
-- Dead licensing and evaluation code, and the license verify key previously embedded as assembly metadata in every built assembly.
-- The unused `HasContent` overload.
-- The `TagBites.IO.UI` project, which is no longer part of this repository.
+### Fixed
+- Listing a directory that does not exist on the local file system threw `InvalidCastException` instead of returning an empty result.
+- `Move` of a directory onto an existing destination failed instead of merging the two trees.
+- `Move` of a directory left the source and destination links stale.
+- `Copy` and `Move` left the destination link stale after replacing an existing resource.
+- A recursive `GetFiles` or `GetDirectories` did not descend into subdirectories when the provider did not handle recursion itself.
+- `GetFileAsync` and `GetDirectoryAsync` returned a link with a relative full name when the target did not exist, unlike the synchronous lookups.
+- `HasEqualContent` treated two files with equal hashes as different, so transfers copied content that was already identical.
+- A file version compared against its source file by path instead of by content.
+- The exception resolver passed to `Copy` and `Move` was not applied to the write half of a transfer.
+- `UpdateMetadata` returned the stale link info instead of the refreshed one.
+- The local watcher reported moves incorrectly and could fail during finalization.
+- File history operations bypassed the task factory configured in `GlobalFileSystemConfig`.
+- A removed `VirtualDirectoryEntry` kept its aliases registered, so re-adding the same alias collided with the removed entry.
+- `VirtualDirectoryEntry` kept the caller's alias array instead of copying it, so a later change to that array affected the entry.
+- A watcher kept raising events for up to 50 ms after `Dispose`.
+- `FileSystem.Local` reported support for the hidden attribute on Linux, where setting it does nothing.
 
 ## [1.3.13] - 2026-03-13
 
@@ -70,7 +80,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [1.3.7] - 2024-02-24
 
 ### Added
-- `FileSystemFlags.IsDirectoryAsPrefix`, describing providers where a directory exists only as a prefix of an object key, such as object storage.
+- `FileSystemFlags.DirectoryAsPrefix`, describing providers where a directory exists only as a prefix of an object key, such as object storage.
 
 ## [1.3.6] - 2024-02-02
 
@@ -154,7 +164,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - First tagged release. Unified `FileSystem` API over the local disk with copy, move, synchronization and file history, metadata support flags, asynchronous operation wrappers, a link bag with preferred storage, ignored paths for synchronization, Win32 wildcards and a disposable `FileSystem`.
 
-[Unreleased]: https://github.com/TagBites/TagBites.IO/compare/1.3.13...HEAD
+[2.0.0]: https://github.com/TagBites/TagBites.IO/compare/1.3.13...2.0.0
 [1.3.13]: https://github.com/TagBites/TagBites.IO/compare/1.3.12...1.3.13
 [1.3.12]: https://github.com/TagBites/TagBites.IO/compare/1.3.11...1.3.12
 [1.3.11]: https://github.com/TagBites/TagBites.IO/compare/1.3.10...1.3.11
