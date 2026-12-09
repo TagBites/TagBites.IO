@@ -210,6 +210,7 @@ public sealed class FileSystem : IDisposable
 
     internal bool IsBrowserEnvironment { get; }
     internal bool HasHierarchicalDirectories => (OperationsFeatures & FileSystemOperationsFeatures.HierarchicalDirectories) != 0;
+    internal bool HasRootedPaths { get; }
 
     /// <summary>
     /// Gets a kind of the filesystem.
@@ -293,6 +294,7 @@ public sealed class FileSystem : IDisposable
         // Cache
         DirectorySeparator = CustomPathOperation?.DirectorySeparator ?? PathUtils.DefaultSeparator;
         DirectorySeparatorString = DirectorySeparator.ToString();
+        HasRootedPaths = (OperationsFeatures & FileSystemOperationsFeatures.RootedPaths) != 0;
 
 #if NET5_0_OR_GREATER
         IsBrowserEnvironment = OperatingSystem.IsBrowser();
@@ -398,10 +400,13 @@ public sealed class FileSystem : IDisposable
 
     internal string CorrectPathInternal(string path)
     {
-        if (CustomPathOperation != null)
-            return CustomPathOperation.CorrectPath(path);
+        var correctPath = CustomPathOperation != null
+            ? CustomPathOperation.CorrectPath(path)
+            : PathUtils.CorrectSeparators(path, DirectorySeparator);
 
-        return PathUtils.CorrectSeparators(path, DirectorySeparator);
+        return HasRootedPaths && correctPath.Length > 0 && correctPath[0] != DirectorySeparator
+            ? DirectorySeparatorString + correctPath
+            : correctPath;
     }
     internal string? GetDirectoryName(string path)
     {

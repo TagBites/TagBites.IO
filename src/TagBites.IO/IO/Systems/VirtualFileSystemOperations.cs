@@ -23,7 +23,8 @@ internal sealed class VirtualFileSystemOperations :
         | FileSystemOperationsFeatures.ReadOnlyAttribute
         | FileSystemOperationsFeatures.LastWriteTimeAttributes
         | FileSystemOperationsFeatures.ConcurrentWriteOperations
-        | FileSystemOperationsFeatures.HierarchicalDirectories;
+        | FileSystemOperationsFeatures.HierarchicalDirectories
+        | FileSystemOperationsFeatures.RootedPaths;
 
     private VirtualFileSystemOperations(VirtualDirectory root) => Root = root;
 
@@ -461,7 +462,11 @@ internal sealed class VirtualFileSystemOperations :
         public string Current => _fullName.Substring(_start, _end - _start);
         public string? Rest => _end < _fullName.Length ? _fullName.Substring(_end + 1) : null;
 
-        public PathEnumerator(string fullName) => _fullName = fullName;
+        public PathEnumerator(string fullName)
+        {
+            _fullName = fullName;
+            _end = fullName.Length == 0 || fullName[0] == PathUtils.DefaultSeparator ? 0 : -1;
+        }
 
 
         public bool MoveNext()

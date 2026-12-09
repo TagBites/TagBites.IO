@@ -21,7 +21,8 @@ internal class MemoryFileSystemOperations :
         | FileSystemOperationsFeatures.ReadOnlyAttribute
         | FileSystemOperationsFeatures.LastWriteTimeAttributes
         | FileSystemOperationsFeatures.ConcurrentWriteOperations
-        | FileSystemOperationsFeatures.HierarchicalDirectories;
+        | FileSystemOperationsFeatures.HierarchicalDirectories
+        | FileSystemOperationsFeatures.RootedPaths;
 
 
     public IFileSystemStructureLinkInfo? GetLinkInfo(string fullName)

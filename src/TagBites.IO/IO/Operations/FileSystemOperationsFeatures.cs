@@ -33,5 +33,13 @@ public enum FileSystemOperationsFeatures
     /// <remarks>
     /// When absent, a directory exists only as a prefix of a key, so an empty directory cannot be represented.
     /// </remarks>
-    HierarchicalDirectories = 1 << 4
+    HierarchicalDirectories = 1 << 4,
+    /// <summary>
+    /// Every path resolves against the root, so <c>x</c> and <c>/x</c> name the same file or directory.
+    /// </summary>
+    /// <remarks>
+    /// When present, every full name starts with the directory separator.
+    /// When absent, a path without a leading separator may resolve against a working directory.
+    /// </remarks>
+    RootedPaths = 1 << 10
 }

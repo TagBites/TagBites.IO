@@ -26,11 +26,7 @@ public class UnitTestBase : IDisposable
                 Directory.CreateDirectory(TestDirectory);
             }
             else
-            {
-                // Ftp and Sftp resolve relative paths against the working directory, and a leading separator breaks Zip.
-                var needsRoot = DefaultFileSystem.Kind is "ftp" or "sftp";
-                TestDirectory = (needsRoot ? DefaultFileSystem.DirectorySeparatorString : string.Empty) + "test_" + GetType().Name;
-            }
+                TestDirectory = DefaultFileSystem.DirectorySeparatorString + "test_" + GetType().Name;
         }
         catch (Exception ex)
         {

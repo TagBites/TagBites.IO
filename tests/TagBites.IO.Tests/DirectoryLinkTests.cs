@@ -7,6 +7,7 @@ namespace TagBites.IO.Tests;
 public abstract class DirectoryLinkTests : UnitTestBase
 {
     protected virtual bool HasRoot => true;
+    private bool HasRootedPaths => DefaultFileSystem.Features.HasFlag(FileSystemFeatures.RootedPaths);
 
     protected DirectoryLinkTests() { }
     protected DirectoryLinkTests(FileSystem fileSystem) : base(fileSystem) { }
@@ -247,7 +248,10 @@ public abstract class DirectoryLinkTests : UnitTestBase
 
         GetExistedDirectory();
 
-        foreach (var link in root.GetLinks())
+        var links = root.GetLinks();
+
+        Assert.NotEmpty(links);
+        foreach (var link in links)
             Assert.Equal(root.FullName, link.Parent?.FullName);
     }
 
@@ -259,8 +263,63 @@ public abstract class DirectoryLinkTests : UnitTestBase
 
         GetExistedDirectory();
 
-        foreach (var link in root.GetLinks())
+        var links = root.GetLinks();
+
+        Assert.NotEmpty(links);
+        foreach (var link in links)
             Assert.True(link.Exists);
+    }
+
+    [Fact]
+    public void GetDirectory_ThroughTheRootLink_HasTheSameFullNameAsFromTheFileSystem()
+    {
+        if (GetRoot() is not { } root)
+            return;
+
+        var directory = GetDirectory();
+        var name = directory.FullName.TrimStart(DefaultFileSystem.DirectorySeparator);
+
+        Assert.Equal(directory.FullName, root.GetDirectory(name).FullName);
+    }
+
+    [Fact]
+    public void Create_ThroughTheRootLink_CreatesTheDirectory()
+    {
+        if (GetRoot() is not { } root)
+            return;
+
+        var directory = GetDirectory();
+        var name = directory.FullName.TrimStart(DefaultFileSystem.DirectorySeparator);
+
+        root.GetDirectory(name).Create();
+
+        Assert.True(DefaultFileSystem.GetDirectory(directory.FullName).Exists);
+    }
+
+    [Fact]
+    public void WriteAllText_ThroughTheRootLinkWithMissingParents_CreatesThem()
+    {
+        if (GetRoot() is not { } root)
+            return;
+
+        var directory = GetDirectory();
+        var name = directory.FullName.TrimStart(DefaultFileSystem.DirectorySeparator);
+        var path = name + DefaultFileSystem.DirectorySeparator + "reports" + DefaultFileSystem.DirectorySeparator + "summary.md";
+
+        root.GetFile(path).WriteAllText("content");
+
+        Assert.Equal("content", DefaultFileSystem.GetFile(directory.FullName + DefaultFileSystem.DirectorySeparator + "reports" + DefaultFileSystem.DirectorySeparator + "summary.md").ReadAllText());
+    }
+
+    [Fact]
+    public void Root_GetFilesRecursive_ContainsWrittenFile()
+    {
+        if (!HasRootedPaths)
+            return;
+
+        var file = GetExistedFile();
+
+        Assert.Contains(GetRoot()!.GetFiles("*", true), x => x.FullName == file.FullName);
     }
 
     private DirectoryLink? GetRoot()
@@ -269,6 +328,44 @@ public abstract class DirectoryLinkTests : UnitTestBase
         Assert.Equal(HasRoot, root != null);
 
         return root;
+    }
+
+    #endregion
+
+    #region RootedPaths
+
+    [Fact]
+    public void GetDirectory_RelativeName_MatchesTheProviderContract()
+    {
+        var name = GetDirectory().FullName.TrimStart(DefaultFileSystem.DirectorySeparator);
+
+        var expected = HasRootedPaths ? DefaultFileSystem.DirectorySeparator + name : name;
+
+        Assert.Equal(expected, DefaultFileSystem.GetDirectory(name).FullName);
+    }
+
+    [Fact]
+    public void GetDirectory_RelativeAndRootedName_AreTheSameLink()
+    {
+        if (!HasRootedPaths)
+            return;
+
+        var name = GetDirectory().FullName.TrimStart(DefaultFileSystem.DirectorySeparator);
+
+        var relative = DefaultFileSystem.GetDirectory(name);
+        var rooted = DefaultFileSystem.GetDirectory(DefaultFileSystem.DirectorySeparator + name);
+
+        Assert.Equal(rooted, relative);
+        Assert.Equal(rooted.Parent, relative.Parent);
+    }
+
+    [Fact]
+    public void Parent_RootedTopLevelDirectory_IsTheRoot()
+    {
+        if (!HasRootedPaths)
+            return;
+
+        Assert.Equal(GetRoot(), DefaultFileSystem.GetDirectory("reports").Parent);
     }
 
     #endregion

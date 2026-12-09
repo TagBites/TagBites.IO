@@ -6,9 +6,8 @@ namespace TagBites.IO;
 /// Specifies the optional features a <see cref="FileSystem"/> supports.
 /// </summary>
 /// <remarks>
-/// The first five values match <see cref="FileSystemOperationsFeatures"/> and are declared by the
-/// underlying operations. The rest are derived by <see cref="FileSystem"/> from the interfaces
-/// the operations implement, so no provider declares them.
+/// The values shared with <see cref="FileSystemOperationsFeatures"/> are declared by the underlying operations.
+/// The rest are derived by <see cref="FileSystem"/> from the interfaces the operations implement, so no provider declares them.
 /// </remarks>
 [Flags]
 [PublicAPI]
@@ -34,6 +33,10 @@ public enum FileSystemFeatures
     /// <inheritdoc cref="FileSystemOperationsFeatures.HierarchicalDirectories" />
     /// </summary>
     HierarchicalDirectories = 1 << 4,
+    /// <summary>
+    /// <inheritdoc cref="FileSystemOperationsFeatures.RootedPaths" />
+    /// </summary>
+    RootedPaths = 1 << 10,
 
     /// <summary>
     /// Files and directories can be created, changed and removed.

@@ -1277,11 +1277,11 @@ public class FileSystemExtensionsTests : UnitTestBase
         var fileSystem = MemoryFileSystem.CreateMemory();
         var source = fileSystem.GetFile("draft.txt");
         source.WriteAllText("content");
-        Assert.Null(source.Parent);
+        Assert.Equal(fileSystem.Root, source.Parent);
 
         var result = source.Rename("final.txt");
 
-        Assert.Equal("final.txt", result.FullName);
+        Assert.Equal("/final.txt", result.FullName);
         Assert.Equal("content", ((FileLink)result).ReadAllText());
     }
 
@@ -1292,11 +1292,11 @@ public class FileSystemExtensionsTests : UnitTestBase
         var fileSystem = MemoryFileSystem.CreateMemory();
         var source = fileSystem.GetDirectory("drafts");
         source.Create();
-        Assert.Null(source.Parent);
+        Assert.Equal(fileSystem.Root, source.Parent);
 
         var result = source.Rename("final");
 
-        Assert.Equal("final", result.FullName);
+        Assert.Equal("/final", result.FullName);
         Assert.True(result.Exists);
     }
 
@@ -1909,7 +1909,7 @@ public class FileSystemExtensionsTests : UnitTestBase
         source.WriteAllText("new");
         var destination = fileSystem.GetFile("report.txt");
         destination.WriteAllText("old");
-        Assert.Null(destination.Parent);
+        Assert.Equal(fileSystem.Root, destination.Parent);
 
         source.Copy(destination, FileSystemConflictResolveMode.ChangeSourceName);
 
@@ -1926,7 +1926,7 @@ public class FileSystemExtensionsTests : UnitTestBase
         source.GetFile("report.txt").WriteAllText("new");
         var destination = fileSystem.GetDirectory("archive");
         destination.Create();
-        Assert.Null(destination.Parent);
+        Assert.Equal(fileSystem.Root, destination.Parent);
 
         source.Copy(destination, FileSystemConflictResolveMode.ChangeSourceName);
 

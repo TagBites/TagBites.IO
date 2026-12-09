@@ -22,6 +22,22 @@ public class VirtualFileSystemTests
     }
 
     [Fact]
+    public void GetLinkInfo_NameWithoutLeadingSeparator_ResolvesAgainstTheRoot()
+    {
+        var backing = MemoryFileSystem.CreateMemory();
+        backing.GetFile("file.txt").WriteAllText("hello");
+
+        var virtualDirectory = new VirtualDirectory
+        {
+            Entries = { new VirtualDirectoryEntry(backing.GetDirectory("/"), "mounted") }
+        };
+        var operations = virtualDirectory.ToDirectory().FileSystem.ReadOperations;
+
+        Assert.NotNull(operations.GetLinkInfo("mounted/file.txt"));
+        Assert.Null(operations.GetLinkInfo("xmounted/file.txt"));
+    }
+
+    [Fact]
     public void ToDirectory_Aliases_AllNamesResolveToSameContent()
     {
         var backing = MemoryFileSystem.CreateMemory();

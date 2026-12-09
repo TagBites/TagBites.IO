@@ -184,7 +184,8 @@ public class FileSystemTests
             | FileSystemFeatures.Permissions
             | FileSystemFeatures.HierarchicalDirectories
             | FileSystemFeatures.SynchronousCalls
-            | FileSystemFeatures.AsynchronousCalls,
+            | FileSystemFeatures.AsynchronousCalls
+            | FileSystemFeatures.RootedPaths,
             features);
     }
 
