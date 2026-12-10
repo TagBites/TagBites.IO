@@ -590,6 +590,36 @@ public abstract class FileLinkTests : UnitTestBase
         Assert.Equal("test", destination.ReadAllText());
     }
 
+    [Theory]
+    [MemberData(nameof(CopyAndMoveWithFlag))]
+    [Trait("Category", nameof(FileSystemExtensions))]
+    public async Task Transfer_FileOntoItself_KeepsTheContentAsync(string operation, bool async, bool mounted)
+    {
+        var directory = mounted ? Mount(GetExistedDirectory()) : GetExistedDirectory();
+        var file = directory.GetFile("Notes.txt");
+        file.WriteAllText("content");
+
+        await TransferAsync(operation, async, file, directory.GetFile("Notes.txt"));
+
+        Assert.Equal("content", directory.GetFile("Notes.txt").ReadAllText());
+    }
+
+    [Theory]
+    [MemberData(nameof(CopyAndMoveWithFlag))]
+    [Trait("Category", nameof(FileSystemExtensions))]
+    public async Task Transfer_FileNameCaseChange_KeepsTheContentAsync(string operation, bool async, bool mounted)
+    {
+        var directory = mounted ? Mount(GetExistedDirectory()) : GetExistedDirectory();
+        var file = directory.GetFile("Notes.txt");
+        file.WriteAllText("content");
+
+        await TransferAsync(operation, async, file, directory.GetFile("notes.txt"));
+
+        Assert.Equal("content", directory.GetFile("notes.txt").ReadAllText());
+        if (operation == nameof(FileSystemExtensions.Move))
+            Assert.Equal("notes.txt", Assert.Single(directory.GetLinks()).Name);
+    }
+
     #endregion
 
     #region SpecialCharacters

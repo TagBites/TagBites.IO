@@ -114,18 +114,86 @@ internal class LocalFileSystemOperations :
         DemandStorableName(destination);
 
 #if NET5_0_OR_GREATER
-        File.Move(source.FullName, destination.FullName, overwrite);
+        if (overwrite && CanBeHardLinks(source.FullName, destination.FullName))
+            ReplaceFile(source.FullName, destination.FullName);
+        else
+            MoveFile(source.FullName, destination.FullName, overwrite);
 #else
-
         if (overwrite && File.Exists(destination.FullName))
-            File.Delete(destination.FullName);
-
-        File.Move(source.FullName, destination.FullName);
+            ReplaceFile(source.FullName, destination.FullName);
+        else
+            File.Move(source.FullName, destination.FullName);
 #endif
 
         return new LocalFileInfo(new FileInfo(destination.FullName), destination.FullName);
     }
     public Task<IFileLinkInfo> MoveFileAsync(FileLink source, FileLink destination, bool overwrite) => Task.FromResult(MoveFile(source, destination, overwrite));
+#if NET5_0_OR_GREATER
+    private void MoveFile(string fileName, string newFileName, bool overwrite)
+    {
+        try
+        {
+            File.Move(fileName, newFileName, overwrite);
+        }
+        catch (UnauthorizedAccessException) when (overwrite && File.Exists(fileName) && File.Exists(newFileName))
+        {
+            ReplaceFile(fileName, newFileName);
+        }
+    }
+    private bool CanBeHardLinks(string fileName, string otherFileName)
+    {
+        // Outside Windows a rename between two hard links of one file succeeds and leaves both names
+        if (IsWindows)
+            return false;
+
+        var file = new FileInfo(fileName);
+        var otherFile = new FileInfo(otherFileName);
+        return file.Exists && otherFile.Exists && file.Length == otherFile.Length && file.LastWriteTimeUtc == otherFile.LastWriteTimeUtc;
+    }
+#endif
+    private void ReplaceFile(string fileName, string replacedFileName)
+    {
+        var temporaryFileName = Path.Combine(Path.GetDirectoryName(replacedFileName)!, Path.GetRandomFileName());
+        File.Move(replacedFileName, temporaryFileName);
+
+        try
+        {
+            File.Move(fileName, replacedFileName);
+        }
+        catch (Exception exception)
+        {
+            // Outside Windows the new name can exist although the old one could not be removed
+            if (File.Exists(fileName))
+                File.Delete(replacedFileName);
+
+            File.Move(temporaryFileName, replacedFileName);
+
+            // Two paths of one file, e.g. through a linked directory
+            if (exception is FileNotFoundException && File.Exists(fileName))
+                return;
+
+            throw;
+        }
+
+        var attributes = File.GetAttributes(temporaryFileName);
+        var isReadOnly = IsWindows && (attributes & FileAttributes.ReadOnly) != 0;
+        try
+        {
+            if (isReadOnly)
+                File.SetAttributes(temporaryFileName, FileAttributes.Normal);
+
+            File.Delete(temporaryFileName);
+        }
+        catch
+        {
+            File.Move(replacedFileName, fileName);
+            File.Move(temporaryFileName, replacedFileName);
+            if (isReadOnly)
+                File.SetAttributes(replacedFileName, attributes);
+
+            throw;
+        }
+    }
 
     public void DeleteFile(FileLink file)
     {
@@ -235,7 +303,7 @@ internal class LocalFileSystemOperations :
         if (IsWindows)
             DemandStorableName(link.FullName);
     }
-    private static void DemandStorableName(string fullName)
+    public static void DemandStorableName(string fullName)
     {
         if (HasTrimmedName(fullName) || IsInMissingTrimmedDirectory(fullName))
             throw new IOException($"A name in '{fullName}' ends with a dot or a space, which Windows removes.");
@@ -280,6 +348,7 @@ internal class LocalFileSystemOperations :
     }
     private static bool IsUncPath(string fullName) => fullName.StartsWith(@"\\", StringComparison.Ordinal) && !fullName.StartsWith(DevicePrefix, StringComparison.Ordinal);
     public static bool SkipsNormalization(string fullName) => fullName.StartsWith(VerbatimPrefix, StringComparison.Ordinal);
+    public static bool IsLocalInfo(IFileSystemStructureLinkInfo info) => info is LocalFileInfo or LocalDirectoryInfo;
     private static IFileSystemStructureLinkInfo ToLinkInfo(FileSystemInfo info, string fullName)
     {
         return info is FileInfo file

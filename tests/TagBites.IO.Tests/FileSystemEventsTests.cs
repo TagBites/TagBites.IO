@@ -158,4 +158,92 @@ public class FileSystemEventsTests() : UnitTestBase(MemoryFileSystem.CreateMemor
         string[] expected = ["Moving", "Moved"];
         Assert.Equal(expected, events);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Move_ExistingFile_RaisesDeletedBeforeMovedAsync(bool async)
+    {
+        var source = DefaultFileSystem.GetFile("/reports/notes.txt");
+        source.WriteAllText("notes");
+        var destination = DefaultFileSystem.GetFile("/archive/notes.txt");
+        destination.WriteAllText("old notes");
+        var events = RecordEvents(DefaultFileSystem, "source");
+
+        await TransferAsync(nameof(FileSystemExtensions.Move), async, source, destination);
+
+        Assert.Equal(["source Moving /archive/notes.txt", "source Deleting /archive/notes.txt", "source Deleted /archive/notes.txt", "source Moved /archive/notes.txt"], events);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Move_ExistingDirectory_RaisesDeletedBeforeMovingAsync(bool async)
+    {
+        DefaultFileSystem.GetFile("/reports/notes.txt").WriteAllText("notes");
+        DefaultFileSystem.GetFile("/archive/notes.txt").WriteAllText("old notes");
+        var events = RecordEvents(DefaultFileSystem, "source");
+
+        await TransferAsync(nameof(FileSystemExtensions.Move), async, DefaultFileSystem.GetDirectory("/reports"), DefaultFileSystem.GetDirectory("/archive"));
+
+        Assert.Equal(["source Deleting /archive", "source Deleted /archive", "source Moving /archive", "source Moved /archive"], events);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Move_FileToOtherFileSystem_RaisesEventsInBothAsync(bool async)
+    {
+        var source = DefaultFileSystem.GetFile("/notes.txt");
+        source.WriteAllText("notes");
+        var destination = MemoryFileSystem.CreateMemory().GetFile("/notes.txt");
+        var events = RecordEvents(DefaultFileSystem, "source");
+        RecordEvents(destination.FileSystem, "destination", events);
+
+        await TransferAsync(nameof(FileSystemExtensions.Move), async, source, destination);
+
+        Assert.Equal(
+            [
+                "source Moving /notes.txt", "destination Moving /notes.txt",
+                "destination Creating /notes.txt", "destination Created /notes.txt",
+                "source Deleting /notes.txt", "source Deleted /notes.txt",
+                "source Moved /notes.txt", "destination Moved /notes.txt"
+            ],
+            events);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Move_DirectoryToOtherFileSystem_RaisesMovedInBothAsync(bool async)
+    {
+        DefaultFileSystem.GetFile("/reports/notes.txt").WriteAllText("notes");
+        var destination = MemoryFileSystem.CreateMemory().GetDirectory("/archive");
+        var events = RecordEvents(DefaultFileSystem, "source");
+        RecordEvents(destination.FileSystem, "destination", events);
+
+        await TransferAsync(nameof(FileSystemExtensions.Move), async, DefaultFileSystem.GetDirectory("/reports"), destination);
+
+        Assert.Equal(
+            [
+                "source Moving /archive", "destination Moving /archive",
+                "source Moving /archive/notes.txt", "destination Moving /archive/notes.txt",
+                "source Moved /archive/notes.txt", "destination Moved /archive/notes.txt",
+                "source Moved /archive", "destination Moved /archive"
+            ],
+            events.Where(x => x.Contains(" Mov")));
+    }
+
+    private static List<string> RecordEvents(FileSystem fileSystem, string name, List<string>? events = null)
+    {
+        events ??= [];
+        fileSystem.Creating += (_, e) => events.Add($"{name} Creating {e.Link.FullName}");
+        fileSystem.Created += (_, e) => events.Add($"{name} Created {e.Link.FullName}");
+        fileSystem.Deleting += (_, e) => events.Add($"{name} Deleting {e.Link.FullName}");
+        fileSystem.Deleted += (_, e) => events.Add($"{name} Deleted {e.Link.FullName}");
+        fileSystem.Moving += (_, e) => events.Add($"{name} Moving {e.Destination.FullName}");
+        fileSystem.Moved += (_, e) => events.Add($"{name} Moved {e.Destination.FullName}");
+
+        return events;
+    }
 }

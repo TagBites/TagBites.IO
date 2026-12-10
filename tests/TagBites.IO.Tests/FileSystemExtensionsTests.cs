@@ -1259,6 +1259,22 @@ public class FileSystemExtensionsTests : UnitTestBase
 
     [Fact]
     [Trait("Category", nameof(FileSystemExtensions.Rename))]
+    public void Rename_WithoutParent_MovesContent()
+    {
+        var fileSystem = new FileSystem(new PrefixFileSystemOperations());
+        fileSystem.GetFile("notes.txt").WriteAllText("notes");
+        fileSystem.GetFile("reports/january.txt").WriteAllText("january");
+        Assert.Null(fileSystem.GetFile("notes.txt").Parent);
+
+        Assert.Equal("summary.txt", fileSystem.GetFile("notes.txt").Rename("summary.txt").FullName);
+        Assert.Equal("archive", fileSystem.GetDirectory("reports").Rename("archive").FullName);
+
+        Assert.Equal("notes", fileSystem.GetFile("summary.txt").ReadAllText());
+        Assert.Equal("january", fileSystem.GetFile("archive/january.txt").ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Rename))]
     public void Rename_Directory_MovesContent()
     {
         var source = GetExistedDirectory();

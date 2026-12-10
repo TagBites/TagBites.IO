@@ -1,10 +1,12 @@
 using TagBites.IO.Operations;
+using TagBites.IO.Streams;
 
 namespace TagBites.IO.Tests.FileSystems;
 
 internal sealed class FailingFileSystemOperations : IFileSystemWriteOperations, IFileSystemFeatureSupport, IFileSystemDirectReadWriteOperations
 {
     private readonly FileSystem _inner = MemoryFileSystem.CreateMemory();
+    private int _readCount;
 
     public string Kind => _inner.Kind;
     public string? Name => _inner.Name;
@@ -16,10 +18,12 @@ internal sealed class FailingFileSystemOperations : IFileSystemWriteOperations, 
 
     private IFileSystemWriteOperations Operations => _inner.WriteOperations!;
 
-    private FailingFileSystemOperations(bool supportsMetadata)
+    private FailingFileSystemOperations(bool supportsMetadata, bool supportsConcurrentWrite)
     {
-        Features = FileSystemOperationsFeatures.ConcurrentWriteOperations | FileSystemOperationsFeatures.HierarchicalDirectories;
+        Features = FileSystemOperationsFeatures.HierarchicalDirectories;
 
+        if (supportsConcurrentWrite)
+            Features |= FileSystemOperationsFeatures.ConcurrentWriteOperations;
         if (supportsMetadata)
         {
             Features |= FileSystemOperationsFeatures.HiddenAttribute
@@ -44,6 +48,7 @@ internal sealed class FailingFileSystemOperations : IFileSystemWriteOperations, 
     public IFileLinkInfo WriteFile(FileLink file, Stream stream, bool overwrite)
     {
         ThrowIfFailing(FailingOperation.WriteFile);
+        ThrowIfRead();
         return Operations.WriteFile(file, stream, overwrite);
     }
     public IFileLinkInfo MoveFile(FileLink source, FileLink destination, bool overwrite)
@@ -83,7 +88,16 @@ internal sealed class FailingFileSystemOperations : IFileSystemWriteOperations, 
     public Stream OpenFileStream(FileLink file, FileAccess access, bool overwrite)
     {
         ThrowIfFailing(FailingOperation.OpenFileStream);
-        return _inner.DirectReadWriteOperations!.OpenFileStream(file, access, overwrite);
+
+        if (access != FileAccess.Read)
+        {
+            ThrowIfRead();
+            return _inner.DirectReadWriteOperations!.OpenFileStream(file, access, overwrite);
+        }
+
+        var stream = _inner.DirectReadWriteOperations!.OpenFileStream(file, access, overwrite);
+        _readCount++;
+        return new NotifyOnCloseStream(stream, () => _readCount--);
     }
 
     private void ThrowIfFailing(FailingOperation operation)
@@ -91,10 +105,15 @@ internal sealed class FailingFileSystemOperations : IFileSystemWriteOperations, 
         if (Failing == operation)
             throw new IOException($"{operation} is not available.");
     }
-
-    public static FileSystem CreateFileSystem(out FailingFileSystemOperations operations, bool supportsMetadata = true)
+    private void ThrowIfRead()
     {
-        operations = new FailingFileSystemOperations(supportsMetadata);
+        if (_readCount > 0 && (Features & FileSystemOperationsFeatures.ConcurrentWriteOperations) == 0)
+            throw new IOException("The storage allows a single open stream.");
+    }
+
+    public static FileSystem CreateFileSystem(out FailingFileSystemOperations operations, bool supportsMetadata = true, bool supportsConcurrentWrite = true)
+    {
+        operations = new FailingFileSystemOperations(supportsMetadata, supportsConcurrentWrite);
         return new FileSystem(operations);
     }
 

@@ -1,10 +1,12 @@
+using System.Security.Cryptography;
 using TagBites.IO.Operations;
+using TagBites.Utils;
 
 namespace TagBites.IO.Tests.FileSystems;
 
-internal sealed class PrefixFileSystemOperations : IFileSystemWriteOperations, IFileSystemFeatureSupport
+internal sealed class PrefixFileSystemOperations(StringComparison comparison = StringComparison.Ordinal) : IFileSystemWriteOperations, IFileSystemFeatureSupport
 {
-    private readonly Dictionary<string, byte[]> _objects = new();
+    private readonly Dictionary<string, byte[]> _objects = new(StringComparer.FromComparison(comparison));
 
     public List<string> Items { get; } = [];
     public List<string> ListedDirectories { get; } = [];
@@ -18,57 +20,66 @@ internal sealed class PrefixFileSystemOperations : IFileSystemWriteOperations, I
         | FileSystemOperationsFeatures.LastWriteTimeAttributes
         | FileSystemOperationsFeatures.ConcurrentWriteOperations;
 
+    public string? WorkingDirectory { get; init; }
+    public bool ReportsHash { get; set; }
     public bool HandleSearchPattern { get; set; }
     public bool HandleRecursion { get; set; }
+    public bool DeniesListing { get; set; }
     public FileSystem.ListingOptions? LastOptions { get; private set; }
 
 
     public IFileSystemStructureLinkInfo? GetLinkInfo(string fullName)
     {
-        if (_objects.TryGetValue(fullName, out var content))
-            return new LinkInfo(fullName, false, content.Length);
+        var key = ToKey(fullName);
+        var serverName = PathUtils.HasRelativeSegment(fullName) ? key : fullName;
+        if (_objects.ContainsKey(key))
+            return ToFileInfo(serverName);
 
-        return fullName == "/" || _objects.Keys.Any(x => x.StartsWith(DirectoryPrefix(fullName)))
-            ? new LinkInfo(fullName, true, 0)
+        return key == "/" || !DeniesListing && _objects.Keys.Any(x => x.StartsWith(DirectoryPrefix(key), comparison))
+            ? new LinkInfo(serverName, true, 0)
             : null;
     }
     public void ReadFile(FileLink file, Stream stream)
     {
-        var content = _objects[file.FullName];
+        var content = _objects[ToKey(file.FullName)];
         stream.Write(content, 0, content.Length);
     }
     public IList<IFileSystemStructureLinkInfo> GetLinks(DirectoryLink directory, FileSystem.ListingOptions options)
     {
+        if (DeniesListing)
+            throw new UnauthorizedAccessException($"Listing of '{directory.FullName}' is denied.");
+
         ListedDirectories.Add(directory.FullName);
         LastOptions = options;
 
+        var keyPrefix = DirectoryPrefix(ToKey(directory.FullName));
         var prefix = DirectoryPrefix(directory.FullName);
         var result = new Dictionary<string, IFileSystemStructureLinkInfo>();
 
         foreach (var pair in _objects)
         {
-            if (!pair.Key.StartsWith(prefix))
+            if (!pair.Key.StartsWith(keyPrefix, comparison))
                 continue;
 
-            var rest = pair.Key[prefix.Length..];
+            var rest = pair.Key[keyPrefix.Length..];
             var separator = rest.IndexOf('/');
 
             if (separator < 0)
-                result[pair.Key] = new LinkInfo(pair.Key, false, pair.Value.Length);
+                result[prefix + rest] = ToFileInfo(prefix + rest);
             else if (HandleRecursion && options.Recursive)
             {
-                result[pair.Key] = new LinkInfo(pair.Key, false, pair.Value.Length);
+                result[prefix + rest] = ToFileInfo(prefix + rest);
 
                 for (var i = separator; i >= 0; i = rest.IndexOf('/', i + 1))
                 {
                     var child = prefix + rest[..i];
-                    result[child] = new LinkInfo(child, true, 0);
+                    result[child + "/"] = new LinkInfo(child, true, 0);
                 }
             }
             else
             {
                 var child = prefix + rest[..separator];
-                result[child] = new LinkInfo(child, true, 0);
+                result[child + "/"] = new LinkInfo(child, true, 0);
             }
         }
 
@@ -87,23 +98,25 @@ internal sealed class PrefixFileSystemOperations : IFileSystemWriteOperations, I
 
         using var buffer = new MemoryStream();
         stream.CopyTo(buffer);
-        _objects[file.FullName] = buffer.ToArray();
+        _objects[ToKey(file.FullName)] = buffer.ToArray();
 
-        return new LinkInfo(file.FullName, false, _objects[file.FullName].Length);
+        return ToFileInfo(file.FullName);
     }
     public IFileLinkInfo MoveFile(FileLink source, FileLink destination, bool overwrite)
     {
         Items.Add(nameof(MoveFile));
 
-        _objects[destination.FullName] = _objects[source.FullName];
-        _objects.Remove(source.FullName);
+        if (overwrite)
+            _objects.Remove(ToKey(destination.FullName));
 
-        return new LinkInfo(destination.FullName, false, _objects[destination.FullName].Length);
+        MoveObject(ToKey(source.FullName), ToKey(destination.FullName));
+
+        return ToFileInfo(destination.FullName);
     }
     public void DeleteFile(FileLink file)
     {
         Items.Add(nameof(DeleteFile));
-        _objects.Remove(file.FullName);
+        _objects.Remove(ToKey(file.FullName));
     }
 
     public IFileSystemStructureLinkInfo CreateDirectory(DirectoryLink directory)
@@ -115,12 +128,9 @@ internal sealed class PrefixFileSystemOperations : IFileSystemWriteOperations, I
     {
         Items.Add(nameof(MoveDirectory));
 
-        var prefix = DirectoryPrefix(source.FullName);
-        foreach (var key in _objects.Keys.Where(x => x.StartsWith(prefix)).ToList())
-        {
-            _objects[DirectoryPrefix(destination.FullName) + key[prefix.Length..]] = _objects[key];
-            _objects.Remove(key);
-        }
+        var prefix = DirectoryPrefix(ToKey(source.FullName));
+        foreach (var key in _objects.Keys.Where(x => x.StartsWith(prefix, comparison)).ToList())
+            MoveObject(key, DirectoryPrefix(ToKey(destination.FullName)) + key[prefix.Length..]);
 
         return new LinkInfo(destination.FullName, true, 0);
     }
@@ -128,17 +138,34 @@ internal sealed class PrefixFileSystemOperations : IFileSystemWriteOperations, I
     {
         Items.Add(nameof(DeleteDirectory));
 
-        var prefix = DirectoryPrefix(directory.FullName);
-        foreach (var key in _objects.Keys.Where(x => x.StartsWith(prefix)).ToList())
+        var prefix = DirectoryPrefix(ToKey(directory.FullName));
+        foreach (var key in _objects.Keys.Where(x => x.StartsWith(prefix, comparison)).ToList())
             _objects.Remove(key);
     }
 
     public IFileSystemStructureLinkInfo UpdateMetadata(FileSystemStructureLink link, IFileSystemLinkMetadata metadata)
     {
         Items.Add(nameof(UpdateMetadata));
-        return GetLinkInfo(link.FullName) ?? new LinkInfo(link.FullName, link.Type == FileSystemLinkType.Directory, 0);
+        return _objects.ContainsKey(ToKey(link.FullName))
+            ? ToFileInfo(link.FullName)
+            : new LinkInfo(link.FullName, link.Type == FileSystemLinkType.Directory, 0);
     }
 
+    private void MoveObject(string source, string destination)
+    {
+        var content = _objects[source];
+        _objects.Remove(source);
+        _objects.Add(destination, content);
+    }
+    private LinkInfo ToFileInfo(string fullName)
+    {
+        var content = _objects[ToKey(fullName)];
+        return new LinkInfo(fullName, false, content.Length)
+        {
+            Hash = ReportsHash ? new FileHash(FileHashAlgorithm.Md5, BitConverter.ToString(MD5.HashData(content))) : FileHash.Empty
+        };
+    }
+    private string ToKey(string fullName) => WorkingDirectory != null ? PathUtils.ResolveRelativeSegments(fullName.StartsWith('/') ? fullName : WorkingDirectory + "/" + fullName, '/') : fullName;
     private static string DirectoryPrefix(string fullName) => fullName.EndsWith("/") ? fullName : fullName + "/";
 
     public static FileSystem CreateFileSystem(FileSystemOperationsFeatures features, out PrefixFileSystemOperations operations)
@@ -157,7 +184,7 @@ internal sealed class PrefixFileSystemOperations : IFileSystemWriteOperations, I
         public bool IsHidden => false;
         public bool IsReadOnly => false;
         public string? ContentPath => null;
-        public FileHash Hash => FileHash.Empty;
+        public FileHash Hash { get; init; } = FileHash.Empty;
         public long Length { get; } = length;
     }
 }

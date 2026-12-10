@@ -1003,6 +1003,25 @@ public class VirtualFileSystemTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task Move_OverwriteFailsUnderMount_KeepsBothFilesAsync(bool async)
+    {
+        var backing = FailingFileSystemOperations.CreateFileSystem(out var operations);
+        backing.GetFile("/draft.txt").WriteAllText("draft");
+        backing.GetFile("/notes.txt").WriteAllText("notes");
+        var root = Mount(backing);
+        var source = root.GetFile("mounted/draft.txt");
+        var destination = root.GetFile("mounted/notes.txt");
+        operations.Failing = FailingFileSystemOperations.FailingOperation.MoveFile;
+
+        await Assert.ThrowsAsync<IOException>(() => async ? source.MoveAsync(destination, true) : Task.Run(() => source.Move(destination, true)));
+
+        Assert.Equal("notes", backing.GetFile("/notes.txt").ReadAllText());
+        Assert.Equal("draft", backing.GetFile("/draft.txt").ReadAllText());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task Move_OntoDirectoryCreatedAfterTheLookup_ThrowsIOExceptionAsync(bool async)
     {
         var (backing, root) = CreateMountedRoot();

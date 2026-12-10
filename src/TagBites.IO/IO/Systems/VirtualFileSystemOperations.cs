@@ -108,14 +108,14 @@ internal sealed class VirtualFileSystemOperations :
     {
         var realSource = ToRealFile(source);
         var realDestination = ToRealFile(destination);
-        realSource.Move(realDestination, overwrite);
+        realSource.Move(realDestination, true);
         return new RealLinkInfo(destination.FullName, realDestination);
     }
     public async Task<IFileLinkInfo> MoveFileAsync(FileLink source, FileLink destination, bool overwrite)
     {
         var realSource = ToRealFile(source);
         var realDestination = ToRealFile(destination);
-        await realSource.MoveAsync(realDestination, overwrite).ConfigureAwait(false);
+        await realSource.MoveAsync(realDestination, true).ConfigureAwait(false);
         return new RealLinkInfo(destination.FullName, realDestination);
     }
 
@@ -211,14 +211,15 @@ internal sealed class VirtualFileSystemOperations :
     {
         var realSource = ToRealDirectory(source);
         var realDestination = ToRealDirectory(destination);
-        realSource.Move(realDestination);
+        realSource.Move(realDestination, FileSystem.IsSameResource(realSource, realDestination));
         return new RealLinkInfo(destination.FullName, realDestination);
     }
     public async Task<IFileSystemStructureLinkInfo> MoveDirectoryAsync(DirectoryLink source, DirectoryLink destination)
     {
         var realSource = ToRealDirectory(source);
         var realDestination = ToRealDirectory(destination);
-        await realSource.MoveAsync(realDestination).ConfigureAwait(false);
+        var isSameResource = await FileSystem.IsSameResourceAsync(realSource, realDestination).ConfigureAwait(false);
+        await realSource.MoveAsync(realDestination, isSameResource).ConfigureAwait(false);
         return new RealLinkInfo(destination.FullName, realDestination);
     }
 

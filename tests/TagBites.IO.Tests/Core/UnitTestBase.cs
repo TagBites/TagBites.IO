@@ -159,6 +159,48 @@ public class UnitTestBase : IDisposable
 
     #endregion
 
+    public static TheoryData<string, bool, bool> CopyAndMoveWithFlag() => new()
+    {
+        { nameof(FileSystemExtensions.Copy), false, false },
+        { nameof(FileSystemExtensions.Copy), false, true },
+        { nameof(FileSystemExtensions.Copy), true, false },
+        { nameof(FileSystemExtensions.Copy), true, true },
+        { nameof(FileSystemExtensions.Move), false, false },
+        { nameof(FileSystemExtensions.Move), false, true },
+        { nameof(FileSystemExtensions.Move), true, false },
+        { nameof(FileSystemExtensions.Move), true, true }
+    };
+
+    protected static Task TransferAsync(string operation, bool async, FileLink source, FileLink destination)
+    {
+        return (operation, async) switch
+        {
+            (nameof(FileSystemExtensions.Copy), true) => source.CopyAsync(destination, true),
+            (nameof(FileSystemExtensions.Copy), false) => Task.Run(() => source.Copy(destination, true)),
+            (nameof(FileSystemExtensions.Move), true) => source.MoveAsync(destination, true),
+            (nameof(FileSystemExtensions.Move), false) => Task.Run(() => source.Move(destination, true)),
+            (_, true) => source.SyncWithAsync(destination, FileSystemSynchronizeMode.OneWayWithRemoveNotExisting),
+            _ => Task.Run(() => source.SyncWith(destination, FileSystemSynchronizeMode.OneWayWithRemoveNotExisting))
+        };
+    }
+    protected static Task TransferAsync(string operation, bool async, DirectoryLink source, DirectoryLink destination)
+    {
+        return (operation, async) switch
+        {
+            (nameof(FileSystemExtensions.Copy), true) => source.CopyAsync(destination, true),
+            (nameof(FileSystemExtensions.Copy), false) => Task.Run(() => source.Copy(destination, true)),
+            (nameof(FileSystemExtensions.Move), true) => source.MoveAsync(destination, true),
+            (nameof(FileSystemExtensions.Move), false) => Task.Run(() => source.Move(destination, true)),
+            _ => SyncAsync(async, source, destination, FileSystemSynchronizeMode.OneWayWithRemoveNotExisting, [])
+        };
+    }
+    protected static Task SyncAsync(bool async, DirectoryLink source, DirectoryLink destination, FileSystemSynchronizeMode mode, string[] ignoredPaths, FileSystemExceptionResolveDelegate? exceptionResolver = null, FileLinkContentEqualityComparer? comparer = null)
+    {
+        return async
+            ? source.SyncWithAsync(destination, mode, ignoredPaths, comparer, exceptionResolver)
+            : Task.Run(() => source.SyncWith(destination, mode, ignoredPaths, comparer, exceptionResolver));
+    }
+
     protected static DirectoryLink Mount(DirectoryLink directory) => Mount(("mounted", directory)).GetDirectory("mounted");
     protected static DirectoryLink Mount(params (string Name, FileSystemStructureLink Link)[] entries)
     {

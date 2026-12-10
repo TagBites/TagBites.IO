@@ -492,6 +492,19 @@ public class FileSystemTests
         Assert.Throws<IOException>(() => directory.GetLinks());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Delete_DirectoryThatCannotBeListed_ThrowsTheExceptionOfTheProviderAsync(bool async)
+    {
+        var directory = new FileSystem(new PrefixFileSystemOperations { DeniesListing = true }).GetDirectory("/reports");
+        directory.GetFile("summary.txt").WriteAllText("summary");
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => async ? directory.DeleteAsync(true) : Task.Run(() => directory.Delete(true)));
+
+        Assert.Equal("summary", directory.GetFile("summary.txt").ReadAllText());
+    }
+
     #endregion
 
     #region Failing operations, asynchronously
@@ -1002,6 +1015,7 @@ public class FileSystemTests
     [InlineData("/reports/2026/summary", "/archive", null)]
     [InlineData("/reports-2026", "/reports", null)]
     [InlineData("/reports", "/reports/2026", null)]
+    [InlineData("/reports/./../notes.txt", "/reports", null)]
     public void GetRelativeNameTo_VariousLinks_CorrectResult(string fullName, string parentFullName, string? expected)
     {
         var fileSystem = MemoryFileSystem.CreateMemory();

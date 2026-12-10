@@ -11,6 +11,12 @@ internal enum FileSystemLinkTransferMode
     Sync,
     FullSync
 }
+internal enum ResourceIdentity
+{
+    Different,
+    Same,
+    SameWithOtherCase
+}
 
 /// <summary>
 /// Specifies the file system conflict resolve mode.
@@ -89,6 +95,8 @@ public delegate bool? FileLinkContentEqualityComparer(IFileResourceLink item1, I
 [PublicAPI]
 public sealed class FileSystem : IDisposable
 {
+    private const string CurrentDirectory = ".";
+
     /// <summary>
     /// Gets the local file system.
     /// </summary>
@@ -958,7 +966,12 @@ public sealed class FileSystem : IDisposable
     internal void DeleteDirectoryInternal(DirectoryLink directoryLink, bool recursive)
     {
         if (!directoryLink.Exists)
+        {
+            if (!HasHierarchicalDirectories && !directoryLink.ExistsAsDifferentResource)
+                directoryLink.GetLinks();
+
             return;
+        }
 
         CheckWriteSupport();
 
@@ -985,7 +998,12 @@ public sealed class FileSystem : IDisposable
     {
         await directoryLink.LoadInfoAsync().ConfigureAwait(false);
         if (!directoryLink.Exists)
+        {
+            if (!HasHierarchicalDirectories && !directoryLink.ExistsAsDifferentResource)
+                await directoryLink.GetLinksAsync().ConfigureAwait(false);
+
             return;
+        }
 
         CheckWriteSupport();
 
@@ -1557,38 +1575,43 @@ public sealed class FileSystem : IDisposable
 
     internal static FileSystemStructureLink TransferTo(IFileSystemLink source, DirectoryLink destination, TransferOptions options)
     {
+        var name = GetTargetName(source);
+
         if (source is IFileResourceLink sf)
         {
-            var newItem = destination.GetFile(source.Name);
-            Transfer(sf, newItem, options);
-            return newItem;
+            var newItem = destination.GetFile(name);
+            return Transfer(sf, newItem, options) ?? newItem;
         }
-        else
-        {
 
-            var newItem = destination.GetDirectory(source.Name);
-            Transfer((DirectoryLink)source, newItem, options);
-            return newItem;
-        }
+        options.KeepsDestination = name == source.FileSystem.DirectorySeparatorString;
+        return Transfer((DirectoryLink)source, destination.GetDirectory(name), options);
     }
     internal static async Task<FileSystemStructureLink> TransferToAsync(IFileSystemLink source, DirectoryLink destination, TransferOptions options)
     {
+        var name = GetTargetName(source);
+
         if (source is IFileResourceLink sf)
         {
-            var newItem = await destination.GetFileAsync(source.Name).ConfigureAwait(false);
-            await TransferAsync(sf, newItem, options).ConfigureAwait(false);
-            return newItem;
+            var newItem = destination.GetFile(name);
+            return await TransferAsync(sf, newItem, options).ConfigureAwait(false) ?? newItem;
         }
-        else
-        {
 
-            var newItem = await destination.GetDirectoryAsync(source.Name).ConfigureAwait(false);
-            await TransferAsync((DirectoryLink)source, newItem, options).ConfigureAwait(false);
-            return newItem;
-        }
+        options.KeepsDestination = name == source.FileSystem.DirectorySeparatorString;
+        return await TransferAsync((DirectoryLink)source, destination.GetDirectory(name), options).ConfigureAwait(false);
+    }
+    private static string GetTargetName(IFileSystemLink source)
+    {
+        var name = source.Name is "." or ".." && source is DirectoryLink directory
+            ? ToStorageLink(directory).Name
+            : source.Name;
+
+        if (name is "." or "..")
+            throw new IOException($"The last segment of '{source.FullName}' is not a name.");
+
+        return name;
     }
 
-    internal static void Transfer(DirectoryLink source, DirectoryLink destination, TransferOptions options)
+    internal static DirectoryLink Transfer(DirectoryLink source, DirectoryLink destination, TransferOptions options)
     {
         var mode = options.Mode;
 
@@ -1596,42 +1619,93 @@ public sealed class FileSystem : IDisposable
             source.FileSystem.CheckWriteSupport();
         destination.FileSystem.CheckWriteSupport();
 
+        if (source.FileSystem.HasHierarchicalDirectories)
+            source.RefreshInfo();
+
+        var storageLink = ToStorageLink(source);
+        if ((!source.Exists || storageLink.ExistsAsDifferentResource) && source.GetLinks().Count == 0)
+            ThrowIfMissing(source, storageLink);
+        if (IsIgnored(source, options.IgnoredPaths))
+            return destination;
+
+        options.SourceLinks.AddRange(GetMountedLinks(source, options.IgnoredPaths));
+        ThrowIfNested(source, destination, GetMountedLinks(destination, options.IgnoredDestinationPaths), options);
+
+        if (IsVirtualDirectory(destination) || IsNested(destination, source))
+            options.SourceLinks.Add(source);
+
+        var hasSkipped = false;
+        FileSystemStructureLink? currentLink = null;
+        var remainingCount = 0;
         var toMove = new Stack<Tuple<FileSystemStructureLink, FileSystemStructureLink, bool>>();
         toMove.Push(Tuple.Create((FileSystemStructureLink)source, (FileSystemStructureLink)destination, false));
 
         while (toMove.Count > 0)
         {
-            var (item1, item2, item3) = toMove.Pop();
-            if (options.IgnoredPaths?.Contains(item1.FullName) == true)
+            if (currentLink != null && toMove.Count == remainingCount)
+            {
+                options.SourceLinks.Remove(currentLink);
+                currentLink = null;
+            }
+
+            var (item1, item2, moved) = toMove.Pop();
+            if (!moved && options.SourceLinks.Contains(item1))
+                (currentLink, remainingCount) = (item1, toMove.Count);
+
+            if (IsIgnored(item1, options.IgnoredPaths) || item2 != destination && IsIgnored(item2, options.IgnoredDestinationPaths))
+            {
+                currentLink = null;
                 continue;
+            }
+
+            if (mode is FileSystemLinkTransferMode.Sync or FileSystemLinkTransferMode.FullSync && item2.ExistsAsDifferentResource)
+            {
+                if (item1 != source)
+                    ThrowIfAmbiguous(item1, item1.Parent?.GetLinks());
+
+                ThrowIfOverlapsSource(ToOtherType(item2), options);
+            }
 
             // Files
             if (item1 is FileLink sf)
             {
-                Transfer(sf, (FileLink)item2, options);
+                if (Transfer(sf, (FileLink)item2, options) == null)
+                {
+                    hasSkipped = true;
+                    currentLink = null;
+                }
                 continue;
             }
 
             // Directories
             var sd = (DirectoryLink)item1;
             var dd = (DirectoryLink)item2;
-            var moved = item3;
             var overwrite = false;
+
+            if (moved)
+            {
+                CompleteMove(sd, dd, hasSkipped, new FileSystemLinkMoveEventArgs(source, destination));
+                continue;
+            }
 
             if (mode != FileSystemLinkTransferMode.Sync && mode != FileSystemLinkTransferMode.FullSync && dd.FullNameExists)
             {
-                var resolveMode = options.ConflictResolver(sd, dd);
+                var resolveMode = options.ResolveConflict(sd, dd);
                 switch (resolveMode)
                 {
                     case FileSystemConflictResolveMode.Skip:
+                        hasSkipped = true;
+                        currentLink = null;
                         continue;
                     case FileSystemConflictResolveMode.ChangeSourceName:
                         dd = GetDirectoryWithNextUniqueName(dd);
+                        if (sd == source)
+                            destination = dd;
                         break;
                     case FileSystemConflictResolveMode.Overwrite:
                         if (dd.ExistsAsDifferentResource)
                             throw new IOException("File with the same name already exists.");
-                        overwrite = true;
+                        overwrite = sd != source || !options.KeepsDestination;
                         break;
                     case FileSystemConflictResolveMode.MergeDirectories:
                         if (dd.ExistsAsDifferentResource)
@@ -1646,14 +1720,37 @@ public sealed class FileSystem : IDisposable
             }
             else if (mode is FileSystemLinkTransferMode.Sync or FileSystemLinkTransferMode.FullSync && dd.ExistsAsDifferentResource)
             {
+                DemandStorableName(dd);
                 dd.FileSystem.GetFile(dd.FullName).Delete();
                 dd.NeedRefresh();
             }
 
-            if (overwrite)
-                dd.Delete(true);
+            var identity = GetIdentity(sd, dd);
+            if (!NeedsTransfer(sd, dd, identity, mode))
+                continue;
 
-            if (mode == FileSystemLinkTransferMode.Move && sd.FileSystem == dd.FileSystem && !dd.Exists)
+            DemandStorableName(dd);
+
+            if (overwrite && identity == ResourceIdentity.Different)
+            {
+                if (IsNested(dd, sd) || IsTargetInside(dd, sd, true))
+                    throw new IOException($"The source directory '{sd.FullName}' is inside the destination directory '{dd.FullName}'.");
+
+                ThrowIfOverlapsSource(dd, options);
+                ThrowIfMountMissing(sd, options.IgnoredPaths);
+
+                if (mode == FileSystemLinkTransferMode.Move && sd.FileSystem == dd.FileSystem)
+                {
+                    if (!sd.Exists)
+                        sd.RefreshInfo();
+
+                    sd.DemandReadAccess();
+                }
+
+                dd.Delete(true);
+            }
+
+            if (mode == FileSystemLinkTransferMode.Move && sd.FileSystem == dd.FileSystem && (!dd.Exists || identity != ResourceIdentity.Different))
             {
                 sd.DemandReadAccess();
                 dd.DemandWriteAccess();
@@ -1675,75 +1772,49 @@ public sealed class FileSystem : IDisposable
                     throw;
                 }
                 sd.FileSystem.Moved?.Invoke(source.FileSystem, e);
+                continue;
             }
-            else if (mode == FileSystemLinkTransferMode.Move)
+
+            var children = sd.GetLinks();
+            CheckLetterCase(children, dd, options);
+            if (mode == FileSystemLinkTransferMode.FullSync && children.Count == 0)
+                ThrowIfMountMissing(sd, options.IgnoredPaths);
+
+            if (mode == FileSystemLinkTransferMode.Move)
             {
                 var e = new FileSystemLinkMoveEventArgs(source, destination);
-                if (!moved)
+                source.FileSystem.Moving?.Invoke(source.FileSystem, e);
+                if (source.FileSystem != destination.FileSystem)
+                    destination.FileSystem.Moving?.Invoke(source.FileSystem, e);
+
+                if (children.Count == 0)
                 {
-                    source.FileSystem.Moving?.Invoke(source.FileSystem, e);
-                    if (source.FileSystem != destination.FileSystem)
-                        destination.FileSystem.Moving?.Invoke(source.FileSystem, e);
-
-                    var children = sd.GetLinks();
-                    if (children.Count > 0)
-                        toMove.Push(Tuple.Create((FileSystemStructureLink)sd, (FileSystemStructureLink)dd, true));
-                    else
-                        moved = true;
-
-                    // Pushed after the finalize tuple so the LIFO stack moves all children before finalizing the parent directory.
-                    foreach (var child in children)
-                    {
-                        var childLink = child is FileLink
-                            ? (FileSystemStructureLink)dd.GetFile(child.Name)
-                            : dd.GetDirectory(child.Name);
-                        toMove.Push(Tuple.Create(child, childLink, false));
-                    }
+                    CompleteMove(sd, dd, false, e);
+                    continue;
                 }
 
-                if (moved)
-                {
-                    dd.Create();
-                    sd.Delete();
-
-                    source.FileSystem.Moved?.Invoke(source.FileSystem, e);
-                    if (source.FileSystem != destination.FileSystem)
-                        destination.FileSystem.Moved?.Invoke(source.FileSystem, e);
-                }
+                toMove.Push(Tuple.Create((FileSystemStructureLink)sd, (FileSystemStructureLink)dd, true));
             }
             else
-            {
                 dd.Create();
 
-                var existing = mode == FileSystemLinkTransferMode.FullSync
-                    ? new HashSet<string>()
-                    : null;
+            foreach (var child in children)
+                toMove.Push(Tuple.Create(child, GetChild(dd, child), false));
 
-                foreach (var child in sd.GetLinks())
+            if (mode == FileSystemLinkTransferMode.FullSync)
+            {
+                var existing = new HashSet<string>(children.Select(x => x.Name));
+                foreach (var child in dd.GetLinks().Where(x => !existing.Contains(x.Name)))
                 {
-                    existing?.Add(child.Name);
-
-                    var childLink = child is FileLink
-                        ? (FileSystemStructureLink)dd.GetFile(child.Name)
-                        : dd.GetDirectory(child.Name);
-                    toMove.Push(Tuple.Create(child, childLink, false));
-                }
-
-                if (existing != null)
-                {
-                    foreach (var child in dd.GetLinks())
-                        if (!existing.Contains(child.Name) && options.IgnoredPaths?.Contains(child.FullName) != true)
-                        {
-                            if (child is DirectoryLink d)
-                                d.Delete(true);
-                            else
-                                child.Delete();
-                        }
+                    ThrowIfOverlapsSource(child, options);
+                    DeleteNotIgnored(child, options.IgnoredDestinationPaths);
                 }
             }
         }
+
+        return destination;
     }
-    internal static async Task TransferAsync(DirectoryLink source, DirectoryLink destination, TransferOptions options)
+    internal static async Task<DirectoryLink> TransferAsync(DirectoryLink source, DirectoryLink destination, TransferOptions options)
     {
         var mode = options.Mode;
 
@@ -1751,46 +1822,100 @@ public sealed class FileSystem : IDisposable
             source.FileSystem.CheckWriteSupport();
         destination.FileSystem.CheckWriteSupport();
 
+        if (source.FileSystem.HasHierarchicalDirectories)
+            await source.RefreshInfoAsync().ConfigureAwait(false);
+        else
+            await source.LoadInfoAsync().ConfigureAwait(false);
+        await destination.LoadInfoAsync().ConfigureAwait(false);
+
+        var storageLink = ToStorageLink(source);
+        await storageLink.LoadInfoAsync().ConfigureAwait(false);
+        if ((!source.Exists || storageLink.ExistsAsDifferentResource) && (await source.GetLinksAsync().ConfigureAwait(false)).Count == 0)
+            ThrowIfMissing(source, storageLink);
+        if (IsIgnored(source, options.IgnoredPaths))
+            return destination;
+
+        options.SourceLinks.AddRange(await GetMountedLinksAsync(source, options.IgnoredPaths).ConfigureAwait(false));
+        await ThrowIfNestedAsync(source, destination, await GetMountedLinksAsync(destination, options.IgnoredDestinationPaths).ConfigureAwait(false), options).ConfigureAwait(false);
+
+        if (IsVirtualDirectory(destination) || await IsNestedAsync(destination, source).ConfigureAwait(false))
+            options.SourceLinks.Add(source);
+
+        var hasSkipped = false;
+        FileSystemStructureLink? currentLink = null;
+        var remainingCount = 0;
         var toMove = new Stack<Tuple<FileSystemStructureLink, FileSystemStructureLink, bool>>();
         toMove.Push(Tuple.Create((FileSystemStructureLink)source, (FileSystemStructureLink)destination, false));
 
         while (toMove.Count > 0)
         {
-            var (item1, item2, item3) = toMove.Pop();
-            if (options.IgnoredPaths?.Contains(item1.FullName) == true)
+            if (currentLink != null && toMove.Count == remainingCount)
+            {
+                options.SourceLinks.Remove(currentLink);
+                currentLink = null;
+            }
+
+            var (item1, item2, moved) = toMove.Pop();
+            if (!moved && options.SourceLinks.Contains(item1))
+                (currentLink, remainingCount) = (item1, toMove.Count);
+
+            if (IsIgnored(item1, options.IgnoredPaths) || item2 != destination && IsIgnored(item2, options.IgnoredDestinationPaths))
+            {
+                currentLink = null;
                 continue;
+            }
+
+            await item1.LoadInfoAsync().ConfigureAwait(false);
+            await item2.LoadInfoAsync().ConfigureAwait(false);
+
+            if (mode is FileSystemLinkTransferMode.Sync or FileSystemLinkTransferMode.FullSync && item2.ExistsAsDifferentResource)
+            {
+                if (item1 != source)
+                    ThrowIfAmbiguous(item1, item1.Parent is { } itemParent ? await itemParent.GetLinksAsync().ConfigureAwait(false) : null);
+
+                await ThrowIfOverlapsSourceAsync(ToOtherType(item2), options).ConfigureAwait(false);
+            }
 
             // Files
             if (item1 is FileLink sf)
             {
-                Transfer(sf, (FileLink)item2, options);
+                if (await TransferAsync(sf, (FileLink)item2, options).ConfigureAwait(false) == null)
+                {
+                    hasSkipped = true;
+                    currentLink = null;
+                }
                 continue;
             }
 
             // Directories
             var sd = (DirectoryLink)item1;
             var dd = (DirectoryLink)item2;
-
-            await sd.LoadInfoAsync().ConfigureAwait(false);
-            await dd.LoadInfoAsync().ConfigureAwait(false);
-
-            var moved = item3;
             var overwrite = false;
+
+            if (moved)
+            {
+                await CompleteMoveAsync(sd, dd, hasSkipped, new FileSystemLinkMoveEventArgs(source, destination)).ConfigureAwait(false);
+                continue;
+            }
 
             if (mode != FileSystemLinkTransferMode.Sync && mode != FileSystemLinkTransferMode.FullSync && dd.FullNameExists)
             {
-                var resolveMode = options.ConflictResolver(sd, dd);
+                var resolveMode = options.ResolveConflict(sd, dd);
                 switch (resolveMode)
                 {
                     case FileSystemConflictResolveMode.Skip:
+                        hasSkipped = true;
+                        currentLink = null;
                         continue;
                     case FileSystemConflictResolveMode.ChangeSourceName:
                         dd = GetDirectoryWithNextUniqueName(dd);
+                        if (sd == source)
+                            destination = dd;
                         break;
                     case FileSystemConflictResolveMode.Overwrite:
                         if (dd.ExistsAsDifferentResource)
                             throw new IOException("File with the same name already exists.");
-                        overwrite = true;
+                        overwrite = sd != source || !options.KeepsDestination;
                         break;
                     case FileSystemConflictResolveMode.MergeDirectories:
                         if (dd.ExistsAsDifferentResource)
@@ -1805,15 +1930,38 @@ public sealed class FileSystem : IDisposable
             }
             else if (mode is FileSystemLinkTransferMode.Sync or FileSystemLinkTransferMode.FullSync && dd.ExistsAsDifferentResource)
             {
+                DemandStorableName(dd);
                 var file = await dd.FileSystem.GetFileAsync(dd.FullName).ConfigureAwait(false);
                 await file.DeleteAsync().ConfigureAwait(false);
-                dd.NeedRefresh();
+                await dd.RefreshInfoAsync().ConfigureAwait(false);
             }
 
-            if (overwrite)
-                await dd.DeleteAsync(true).ConfigureAwait(false);
+            var identity = await GetIdentityAsync(sd, dd).ConfigureAwait(false);
+            if (!NeedsTransfer(sd, dd, identity, mode))
+                continue;
 
-            if (mode == FileSystemLinkTransferMode.Move && sd.FileSystem == dd.FileSystem && !dd.Exists)
+            DemandStorableName(dd);
+
+            if (overwrite && identity == ResourceIdentity.Different)
+            {
+                if (await IsNestedAsync(dd, sd).ConfigureAwait(false) || await IsTargetInsideAsync(dd, sd, true).ConfigureAwait(false))
+                    throw new IOException($"The source directory '{sd.FullName}' is inside the destination directory '{dd.FullName}'.");
+
+                await ThrowIfOverlapsSourceAsync(dd, options).ConfigureAwait(false);
+                await ThrowIfMountMissingAsync(sd, options.IgnoredPaths).ConfigureAwait(false);
+
+                if (mode == FileSystemLinkTransferMode.Move && sd.FileSystem == dd.FileSystem)
+                {
+                    if (!sd.Exists)
+                        await sd.RefreshInfoAsync().ConfigureAwait(false);
+
+                    sd.DemandReadAccess();
+                }
+
+                await dd.DeleteAsync(true).ConfigureAwait(false);
+            }
+
+            if (mode == FileSystemLinkTransferMode.Move && sd.FileSystem == dd.FileSystem && (!dd.Exists || identity != ResourceIdentity.Different))
             {
                 sd.DemandReadAccess();
                 dd.DemandWriteAccess();
@@ -1840,75 +1988,199 @@ public sealed class FileSystem : IDisposable
                     throw;
                 }
                 sd.FileSystem.Moved?.Invoke(source.FileSystem, e);
+                continue;
             }
-            else if (mode == FileSystemLinkTransferMode.Move)
+
+            var children = await sd.GetLinksAsync().ConfigureAwait(false);
+            CheckLetterCase(children, dd, options);
+            if (mode == FileSystemLinkTransferMode.FullSync && children.Count == 0)
+                await ThrowIfMountMissingAsync(sd, options.IgnoredPaths).ConfigureAwait(false);
+
+            if (mode == FileSystemLinkTransferMode.Move)
             {
                 var e = new FileSystemLinkMoveEventArgs(source, destination);
-                if (!moved)
+                source.FileSystem.Moving?.Invoke(source.FileSystem, e);
+                if (source.FileSystem != destination.FileSystem)
+                    destination.FileSystem.Moving?.Invoke(source.FileSystem, e);
+
+                if (children.Count == 0)
                 {
-                    source.FileSystem.Moving?.Invoke(source.FileSystem, e);
-                    if (source.FileSystem != destination.FileSystem)
-                        destination.FileSystem.Moving?.Invoke(source.FileSystem, e);
-
-                    var children = await sd.GetLinksAsync().ConfigureAwait(false);
-                    if (children.Count > 0)
-                        toMove.Push(Tuple.Create((FileSystemStructureLink)sd, (FileSystemStructureLink)dd, true));
-                    else
-                        moved = true;
-
-                    // Pushed after the finalize tuple so the LIFO stack moves all children before finalizing the parent directory.
-                    foreach (var child in children)
-                    {
-                        var childLink = child is FileLink
-                            ? (FileSystemStructureLink)await dd.GetFileAsync(child.Name).ConfigureAwait(false)
-                            : await dd.GetDirectoryAsync(child.Name).ConfigureAwait(false);
-                        toMove.Push(Tuple.Create(child, childLink, false));
-                    }
+                    await CompleteMoveAsync(sd, dd, false, e).ConfigureAwait(false);
+                    continue;
                 }
 
-                if (moved)
-                {
-                    await dd.CreateAsync().ConfigureAwait(false);
-                    await sd.DeleteAsync().ConfigureAwait(false);
-
-                    source.FileSystem.Moved?.Invoke(source.FileSystem, e);
-                    if (source.FileSystem != destination.FileSystem)
-                        destination.FileSystem.Moved?.Invoke(source.FileSystem, e);
-                }
+                toMove.Push(Tuple.Create((FileSystemStructureLink)sd, (FileSystemStructureLink)dd, true));
             }
             else
-            {
                 await dd.CreateAsync().ConfigureAwait(false);
 
-                var existing = mode == FileSystemLinkTransferMode.FullSync
-                    ? new HashSet<string>()
-                    : null;
+            foreach (var child in children)
+                toMove.Push(Tuple.Create(child, GetChild(dd, child), false));
 
-                foreach (var child in await sd.GetLinksAsync().ConfigureAwait(false))
+            if (mode == FileSystemLinkTransferMode.FullSync)
+            {
+                var existing = new HashSet<string>(children.Select(x => x.Name));
+                foreach (var child in (await dd.GetLinksAsync().ConfigureAwait(false)).Where(x => !existing.Contains(x.Name)))
                 {
-                    existing?.Add(child.Name);
-
-                    var childLink = child is FileLink
-                        ? (FileSystemStructureLink)await dd.GetFileAsync(child.Name).ConfigureAwait(false)
-                        : await dd.GetDirectoryAsync(child.Name).ConfigureAwait(false);
-                    toMove.Push(Tuple.Create(child, childLink, false));
-                }
-
-                if (existing != null)
-                {
-                    foreach (var child in await dd.GetLinksAsync().ConfigureAwait(false))
-                        if (!existing.Contains(child.Name) && options.IgnoredPaths?.Contains(child.FullName) != true)
-                        {
-                            if (child is DirectoryLink d)
-                                await d.DeleteAsync(true).ConfigureAwait(false);
-                            else
-                                await child.DeleteAsync().ConfigureAwait(false);
-                        }
+                    await ThrowIfOverlapsSourceAsync(child, options).ConfigureAwait(false);
+                    await DeleteNotIgnoredAsync(child, options.IgnoredDestinationPaths).ConfigureAwait(false);
                 }
             }
         }
+
+        return destination;
+    }
+    private static void ThrowIfMissing(DirectoryLink source, FileSystemStructureLink storageLink)
+    {
+        if (storageLink.FileSystem.HasHierarchicalDirectories || storageLink.ExistsAsDifferentResource || source.ExistsAsDifferentResource)
+            throw new DirectoryNotFoundException($"Directory not found ('{source.FullName}').");
+    }
+    private static void ThrowIfMountMissing(DirectoryLink source, ICollection<string>? ignoredPaths)
+    {
+        foreach (var link in GetMountedLinks(source, ignoredPaths).OfType<DirectoryLink>().Append(source))
+            if (GetMountedDirectory(link) is { } directory && (!directory.Exists || directory.ExistsAsDifferentResource))
+                ThrowIfMissing(directory, directory);
+    }
+    private static async Task ThrowIfMountMissingAsync(DirectoryLink source, ICollection<string>? ignoredPaths)
+    {
+        foreach (var link in (await GetMountedLinksAsync(source, ignoredPaths).ConfigureAwait(false)).OfType<DirectoryLink>().Append(source))
+        {
+            if (GetMountedDirectory(link) is not { } directory)
+                continue;
+
+            await directory.LoadInfoAsync().ConfigureAwait(false);
+            if (!directory.Exists || directory.ExistsAsDifferentResource)
+                ThrowIfMissing(directory, directory);
+        }
+    }
+    private static DirectoryLink? GetMountedDirectory(DirectoryLink directory)
+    {
+        return ToStorageLink(directory) is var link && link.FileSystem != directory.FileSystem && !IsVirtual(link.FileSystem)
+            ? new DirectoryLink(link.FileSystem, link.FullName)
+            : null;
+    }
+    private static FileSystemStructureLink GetChild(DirectoryLink directory, FileSystemStructureLink child)
+    {
+        return child is FileLink
+            ? directory.GetFile(child.Name)
+            : directory.GetDirectory(child.Name);
+    }
+    private static void CompleteMove(DirectoryLink source, DirectoryLink destination, bool hasSkipped, FileSystemLinkMoveEventArgs e)
+    {
+        destination.Create();
+
+        if (hasSkipped && source.GetLinks().Count > 0)
+            return;
+
+        if (!IsRoot(source))
+            source.Delete();
+
+        source.FileSystem.Moved?.Invoke(source.FileSystem, e);
+        if (source.FileSystem != destination.FileSystem)
+            destination.FileSystem.Moved?.Invoke(source.FileSystem, e);
+    }
+    private static async Task CompleteMoveAsync(DirectoryLink source, DirectoryLink destination, bool hasSkipped, FileSystemLinkMoveEventArgs e)
+    {
+        await destination.CreateAsync().ConfigureAwait(false);
+
+        if (hasSkipped && (await source.GetLinksAsync().ConfigureAwait(false)).Count > 0)
+            return;
+
+        if (!IsRoot(source))
+            await source.DeleteAsync().ConfigureAwait(false);
+
+        source.FileSystem.Moved?.Invoke(source.FileSystem, e);
+        if (source.FileSystem != destination.FileSystem)
+            destination.FileSystem.Moved?.Invoke(source.FileSystem, e);
     }
 
+    private static bool DeleteNotIgnored(FileSystemStructureLink link, ICollection<string>? ignoredPaths)
+    {
+        if (IsIgnored(link, ignoredPaths))
+            return false;
+
+        if (link is not DirectoryLink directory)
+        {
+            link.Delete();
+            return true;
+        }
+
+        if (ContainsIgnoredPath(directory, ignoredPaths))
+        {
+            var isEmpty = true;
+            foreach (var child in directory.GetLinks())
+                isEmpty &= DeleteNotIgnored(child, ignoredPaths);
+
+            if (!isEmpty)
+                return false;
+        }
+
+        directory.Delete(true);
+        return true;
+    }
+    private static async Task<bool> DeleteNotIgnoredAsync(FileSystemStructureLink link, ICollection<string>? ignoredPaths)
+    {
+        if (IsIgnored(link, ignoredPaths))
+            return false;
+
+        if (link is not DirectoryLink directory)
+        {
+            await link.DeleteAsync().ConfigureAwait(false);
+            return true;
+        }
+
+        if (ContainsIgnoredPath(directory, ignoredPaths))
+        {
+            var isEmpty = true;
+            foreach (var child in await directory.GetLinksAsync().ConfigureAwait(false))
+                isEmpty &= await DeleteNotIgnoredAsync(child, ignoredPaths).ConfigureAwait(false);
+
+            if (!isEmpty)
+                return false;
+        }
+
+        await directory.DeleteAsync(true).ConfigureAwait(false);
+        return true;
+    }
+    private static bool HoldsIgnoredPath(FileSystemStructureLink link, ICollection<string>? ignoredPaths)
+    {
+        return IsIgnored(link, ignoredPaths)
+            || link is DirectoryLink directory && ContainsIgnoredPath(directory, ignoredPaths) && directory.GetLinks().Any(x => HoldsIgnoredPath(x, ignoredPaths));
+    }
+    private static async Task<bool> HoldsIgnoredPathAsync(FileSystemStructureLink link, ICollection<string>? ignoredPaths)
+    {
+        if (IsIgnored(link, ignoredPaths))
+            return true;
+
+        if (link is not DirectoryLink directory || !ContainsIgnoredPath(directory, ignoredPaths))
+            return false;
+
+        foreach (var child in await directory.GetLinksAsync().ConfigureAwait(false))
+            if (await HoldsIgnoredPathAsync(child, ignoredPaths).ConfigureAwait(false))
+                return true;
+
+        return false;
+    }
+    private static bool IsIgnored(FileSystemStructureLink link, ICollection<string>? ignoredPaths)
+    {
+        if (ignoredPaths == null || ignoredPaths.Count == 0)
+            return false;
+
+        var name = link.FileSystem.GetComparableName(link.FullName);
+        return ignoredPaths.Contains(name)
+            || !link.FileSystem.UsesDriveLetters && ToStorageLink(link).FileSystem.UsesDriveLetters && ignoredPaths.Contains(name, StringComparer.OrdinalIgnoreCase);
+    }
+    private static bool ContainsIgnoredPath(DirectoryLink directory, ICollection<string>? ignoredPaths)
+    {
+        if (ignoredPaths == null || ignoredPaths.Count == 0)
+            return false;
+
+        var fileSystem = directory.FileSystem;
+        var prefix = fileSystem.GetPathPrefix(fileSystem.GetComparableName(directory.FullName));
+        var comparison = ToStorageLink(directory).FileSystem.UsesDriveLetters ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+        return ignoredPaths.Any(x => x.StartsWith(prefix, comparison));
+    }
     private string GetComparableName(string fullName)
     {
         if (CustomPathOperation is not LocalFileSystemOperations || fullName.Length == 0)
@@ -1921,8 +2193,55 @@ public sealed class FileSystem : IDisposable
 
         return System.IO.Path.GetFullPath(fullName);
     }
+    internal static HashSet<string>? GetIgnoredNames(DirectoryLink directory, FileSystem otherFileSystem, List<string>? paths)
+    {
+        if (paths == null)
+            return null;
 
-    internal static void Transfer(IFileResourceLink source, FileLink destination, TransferOptions options)
+        var names = new HashSet<string>(paths.Select(directory.FileSystem.CorrectPathInternal));
+        var workingDirectory = names.Any(x => NeedsWorkingDirectory(directory, x))
+            ? directory.FileSystem.ReadOperations.GetLinkInfo(CurrentDirectory)
+            : null;
+
+        return GetIgnoredNames(directory, otherFileSystem, names, workingDirectory);
+    }
+    internal static async Task<HashSet<string>?> GetIgnoredNamesAsync(DirectoryLink directory, FileSystem otherFileSystem, List<string>? paths)
+    {
+        if (paths == null)
+            return null;
+
+        var names = new HashSet<string>(paths.Select(directory.FileSystem.CorrectPathInternal));
+        var workingDirectory = names.Any(x => NeedsWorkingDirectory(directory, x))
+            ? await directory.FileSystem.ReadOperationsAsync.GetLinkInfoAsync(CurrentDirectory).ConfigureAwait(false)
+            : null;
+
+        return GetIgnoredNames(directory, otherFileSystem, names, workingDirectory);
+    }
+    private static HashSet<string> GetIgnoredNames(DirectoryLink directory, FileSystem otherFileSystem, HashSet<string> names, IFileSystemStructureLinkInfo? workingDirectory)
+    {
+        var fileSystem = directory.FileSystem;
+        var separator = fileSystem.DirectorySeparator;
+
+        foreach (var name in names.Where(x => x.Length > 0).ToList())
+        {
+            if (otherFileSystem.HasRootedPaths)
+            {
+                var relativeName = name.TrimStart(separator);
+                names.Add(relativeName);
+                names.Add(separator + relativeName);
+            }
+
+            if (NeedsWorkingDirectory(directory, name)
+                && ToAbsoluteLink(new DirectoryLink(fileSystem, name), workingDirectory).GetRelativeNameTo((DirectoryLink)ToAbsoluteLink(directory, workingDirectory)) is { Length: > 0 } nameInDirectory)
+            {
+                names.Add(fileSystem.GetPathPrefix(directory.FullName) + nameInDirectory);
+            }
+        }
+
+        return new HashSet<string>(names.Select(fileSystem.GetComparableName), fileSystem.UsesDriveLetters ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+    }
+
+    internal static FileLink? Transfer(IFileResourceLink source, FileLink destination, TransferOptions options)
     {
         var mode = options.Mode;
         if (mode == FileSystemLinkTransferMode.FullSync)
@@ -1934,11 +2253,11 @@ public sealed class FileSystem : IDisposable
 
         if (mode != FileSystemLinkTransferMode.Sync && destination.FullNameExists)
         {
-            var resolveMode = options.ConflictResolver(source, destination);
+            var resolveMode = options.ResolveConflict(source, destination);
             switch (resolveMode)
             {
                 case FileSystemConflictResolveMode.Skip:
-                    return;
+                    return null;
                 case FileSystemConflictResolveMode.ChangeSourceName:
                     destination = GetFileWithNextUniqueName(destination);
                     break;
@@ -1953,10 +2272,31 @@ public sealed class FileSystem : IDisposable
         }
         else if (mode == FileSystemLinkTransferMode.Sync && destination.ExistsAsDifferentResource)
         {
+            source.DemandReadAccess();
+            if (source is FileLink { ExistsAsDifferentResource: true })
+                throw new FileNotFoundException("File not found.", source.FullName);
+            DemandStorableName(destination);
+
             var directory = destination.FileSystem.GetDirectory(destination.FullName);
+            if (source is FileLink link && IsNested(directory, link))
+                throw new IOException($"The source file '{source.FullName}' is inside the directory '{directory.FullName}' that it would replace.");
+
+            if (HoldsIgnoredPath(directory, options.IgnoredDestinationPaths))
+                throw new IOException($"The directory '{directory.FullName}' holds an ignored path, so a file cannot replace it.");
+
             directory.Delete(true);
             destination.NeedRefresh();
         }
+
+        var identity = source is FileLink file ? GetIdentity(file, destination) : ResourceIdentity.Different;
+        if (!NeedsTransfer(source, destination, identity, mode))
+        {
+            source.DemandReadAccess();
+            return destination;
+        }
+
+        if (identity == ResourceIdentity.Different && destination.Exists)
+            ThrowIfOverlapsSource(destination, options);
 
         if (mode == FileSystemLinkTransferMode.Move)
         {
@@ -1969,12 +2309,15 @@ public sealed class FileSystem : IDisposable
                 var e = new FileSystemLinkMoveEventArgs(sf, destination);
                 source.FileSystem.Moving?.Invoke(source.FileSystem, e);
 
-                if (destination.Exists)
-                    destination.Delete();
+                var replaced = destination.Exists && identity == ResourceIdentity.Different
+                    ? new FileSystemLinkChangeEventArgs(destination, FileSystemLinkEventType.Delete)
+                    : null;
+                if (replaced != null)
+                    source.FileSystem.Deleting?.Invoke(source.FileSystem, replaced);
 
                 try
                 {
-                    var info = source.FileSystem.WriteOperations!.MoveFile(sf, destination, true);
+                    var info = source.FileSystem.WriteOperations!.MoveFile(sf, destination, identity == ResourceIdentity.Different);
                     sf.Update(new NotFoundFileLinkInfo(source.FullName));
                     destination.Update(info);
                 }
@@ -1984,6 +2327,9 @@ public sealed class FileSystem : IDisposable
                     destination.NeedRefresh();
                     throw;
                 }
+
+                if (replaced != null)
+                    source.FileSystem.Deleted?.Invoke(source.FileSystem, replaced);
                 source.FileSystem.Moved?.Invoke(source.FileSystem, e);
             }
             else
@@ -1993,11 +2339,8 @@ public sealed class FileSystem : IDisposable
                 if (source.FileSystem != destination.FileSystem)
                     destination.FileSystem.Moving?.Invoke(source.FileSystem, e);
 
-                TransferWrite(source, destination, options, () =>
-                {
-                    using var dc = source.Read();
-                    destination.Write(dc);
-                });
+                if (!TransferWrite(source, destination, options))
+                    return null;
 
                 source.Delete();
 
@@ -2010,68 +2353,22 @@ public sealed class FileSystem : IDisposable
         {
             var overwrite = mode == FileSystemLinkTransferMode.Copy
                             || source.Length != destination.Length
+                            || !destination.Exists
                             || options.FileContentComparer(source, destination) != true;
 
             if (overwrite)
             {
-                TransferWrite(source, destination, options, () =>
-                {
-                    using var dc = source.Read();
-                    destination.Write(dc);
-                });
+                if (!TransferWrite(source, destination, options))
+                    return null;
 
-                if (mode == FileSystemLinkTransferMode.Sync /*|| mode == FileSystemLinkTransferMode.FullSync*/)
+                if (mode == FileSystemLinkTransferMode.Sync && ToStorageLink(destination).FileSystem.SupportsLastWriteTimeAttributes)
                     destination.UpdateMetadata(new FileSystemLinkMetadata { LastWriteTime = source.ModifyTime });
             }
         }
+
+        return destination;
     }
-    private static void TransferWrite(IFileSystemLink source, IFileSystemLink destination, TransferOptions options, Action write)
-    {
-        for (var attempt = 1; ; attempt++)
-        {
-            try
-            {
-                write();
-                return;
-            }
-            catch (Exception ex)
-            {
-                switch (options.ExceptionResolver(source, destination, ex, attempt))
-                {
-                    case FileSystemExceptionResolveMode.Skip:
-                        return;
-                    case FileSystemExceptionResolveMode.Retry:
-                        continue;
-                    default:
-                        throw;
-                }
-            }
-        }
-    }
-    private static async Task TransferWriteAsync(IFileSystemLink source, IFileSystemLink destination, TransferOptions options, Func<Task> write)
-    {
-        for (var attempt = 1; ; attempt++)
-        {
-            try
-            {
-                await write().ConfigureAwait(false);
-                return;
-            }
-            catch (Exception ex)
-            {
-                switch (options.ExceptionResolver(source, destination, ex, attempt))
-                {
-                    case FileSystemExceptionResolveMode.Skip:
-                        return;
-                    case FileSystemExceptionResolveMode.Retry:
-                        continue;
-                    default:
-                        throw;
-                }
-            }
-        }
-    }
-    internal static async Task TransferAsync(IFileResourceLink source, FileLink destination, TransferOptions options)
+    internal static async Task<FileLink?> TransferAsync(IFileResourceLink source, FileLink destination, TransferOptions options)
     {
         await source.LoadInfoAsync().ConfigureAwait(false);
         await destination.LoadInfoAsync().ConfigureAwait(false);
@@ -2086,11 +2383,11 @@ public sealed class FileSystem : IDisposable
 
         if (mode != FileSystemLinkTransferMode.Sync && destination.FullNameExists)
         {
-            var resolveMode = options.ConflictResolver(source, destination);
+            var resolveMode = options.ResolveConflict(source, destination);
             switch (resolveMode)
             {
                 case FileSystemConflictResolveMode.Skip:
-                    return;
+                    return null;
                 case FileSystemConflictResolveMode.ChangeSourceName:
                     destination = GetFileWithNextUniqueName(destination);
                     break;
@@ -2105,10 +2402,31 @@ public sealed class FileSystem : IDisposable
         }
         else if (mode == FileSystemLinkTransferMode.Sync && destination.ExistsAsDifferentResource)
         {
+            source.DemandReadAccess();
+            if (source is FileLink { ExistsAsDifferentResource: true })
+                throw new FileNotFoundException("File not found.", source.FullName);
+            DemandStorableName(destination);
+
             var directory = await destination.FileSystem.GetDirectoryAsync(destination.FullName).ConfigureAwait(false);
+            if (source is FileLink link && await IsNestedAsync(directory, link).ConfigureAwait(false))
+                throw new IOException($"The source file '{source.FullName}' is inside the directory '{directory.FullName}' that it would replace.");
+
+            if (await HoldsIgnoredPathAsync(directory, options.IgnoredDestinationPaths).ConfigureAwait(false))
+                throw new IOException($"The directory '{directory.FullName}' holds an ignored path, so a file cannot replace it.");
+
             await directory.DeleteAsync(true).ConfigureAwait(false);
-            destination.NeedRefresh();
+            await destination.RefreshInfoAsync().ConfigureAwait(false);
         }
+
+        var identity = source is FileLink file ? await GetIdentityAsync(file, destination).ConfigureAwait(false) : ResourceIdentity.Different;
+        if (!NeedsTransfer(source, destination, identity, mode))
+        {
+            source.DemandReadAccess();
+            return destination;
+        }
+
+        if (identity == ResourceIdentity.Different && destination.Exists)
+            await ThrowIfOverlapsSourceAsync(destination, options).ConfigureAwait(false);
 
         if (mode == FileSystemLinkTransferMode.Move)
         {
@@ -2126,12 +2444,15 @@ public sealed class FileSystem : IDisposable
                 var e = new FileSystemLinkMoveEventArgs(sf, destination);
                 source.FileSystem.Moving?.Invoke(source.FileSystem, e);
 
-                if (destination.Exists)
-                    await destination.DeleteAsync().ConfigureAwait(false);
+                var replaced = destination.Exists && identity == ResourceIdentity.Different
+                    ? new FileSystemLinkChangeEventArgs(destination, FileSystemLinkEventType.Delete)
+                    : null;
+                if (replaced != null)
+                    source.FileSystem.Deleting?.Invoke(source.FileSystem, replaced);
 
                 try
                 {
-                    var info = await source.FileSystem.WriteOperationsAsync!.MoveFileAsync(sf, destination, true).ConfigureAwait(false);
+                    var info = await source.FileSystem.WriteOperationsAsync!.MoveFileAsync(sf, destination, identity == ResourceIdentity.Different).ConfigureAwait(false);
                     sf.Update(new NotFoundFileLinkInfo(source.FullName));
                     destination.Update(info);
                 }
@@ -2141,6 +2462,9 @@ public sealed class FileSystem : IDisposable
                     destination.NeedRefresh();
                     throw;
                 }
+
+                if (replaced != null)
+                    source.FileSystem.Deleted?.Invoke(source.FileSystem, replaced);
                 source.FileSystem.Moved?.Invoke(source.FileSystem, e);
             }
             else
@@ -2150,11 +2474,8 @@ public sealed class FileSystem : IDisposable
                 if (source.FileSystem != destination.FileSystem)
                     destination.FileSystem.Moving?.Invoke(source.FileSystem, e);
 
-                await TransferWriteAsync(source, destination, options, async () =>
-                {
-                    using var dc = await source.ReadAsync().ConfigureAwait(false);
-                    await destination.WriteAsync(dc).ConfigureAwait(false);
-                }).ConfigureAwait(false);
+                if (!await TransferWriteAsync(source, destination, options).ConfigureAwait(false))
+                    return null;
 
                 await source.DeleteAsync().ConfigureAwait(false);
 
@@ -2167,22 +2488,492 @@ public sealed class FileSystem : IDisposable
         {
             var overwrite = mode == FileSystemLinkTransferMode.Copy
                             || source.Length != destination.Length
+                            || !destination.Exists
                             || options.FileContentComparer(source, destination) != true;
 
             if (overwrite)
             {
-                await TransferWriteAsync(source, destination, options, async () =>
-                {
-                    using var dc = await source.ReadAsync().ConfigureAwait(false);
-                    await destination.WriteAsync(dc).ConfigureAwait(false);
-                }).ConfigureAwait(false);
+                if (!await TransferWriteAsync(source, destination, options).ConfigureAwait(false))
+                    return null;
 
-                if (mode == FileSystemLinkTransferMode.Sync /*|| mode == FileSystemLinkTransferMode.FullSync*/)
-                    await destination.UpdateMetadataAsync(new FileSystemLinkMetadata { LastWriteTime = source.ModifyTime });
+                if (mode == FileSystemLinkTransferMode.Sync && ToStorageLink(destination).FileSystem.SupportsLastWriteTimeAttributes)
+                    await destination.UpdateMetadataAsync(new FileSystemLinkMetadata { LastWriteTime = source.ModifyTime }).ConfigureAwait(false);
+            }
+        }
+
+        return destination;
+    }
+    private static bool TransferWrite(IFileResourceLink source, FileLink destination, TransferOptions options)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                using var stream = OpenTransferStream(source, destination);
+                destination.Write(stream);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                switch (options.ExceptionResolver(source, destination, ex, attempt))
+                {
+                    case FileSystemExceptionResolveMode.Skip:
+                        return false;
+                    case FileSystemExceptionResolveMode.Retry:
+                        continue;
+                    default:
+                        throw;
+                }
             }
         }
     }
+    private static async Task<bool> TransferWriteAsync(IFileResourceLink source, FileLink destination, TransferOptions options)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                using var stream = await OpenTransferStreamAsync(source, destination).ConfigureAwait(false);
+                await destination.WriteAsync(stream).ConfigureAwait(false);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                switch (options.ExceptionResolver(source, destination, ex, attempt))
+                {
+                    case FileSystemExceptionResolveMode.Skip:
+                        return false;
+                    case FileSystemExceptionResolveMode.Retry:
+                        continue;
+                    default:
+                        throw;
+                }
+            }
+        }
+    }
+    private static Stream OpenTransferStream(IFileResourceLink source, FileLink destination)
+    {
+        return IsWriteBlockedByRead(source, destination)
+            ? DelayWriteStream.CreateUsingTempFile(x =>
+            {
+                using var stream = source.Read();
+                stream.CopyTo(x);
+            })
+            : source.Read();
+    }
+    private static async Task<Stream> OpenTransferStreamAsync(IFileResourceLink source, FileLink destination)
+    {
+        return IsWriteBlockedByRead(source, destination)
+            ? await DelayWriteStream.CreateUsingTempFileAsync(async x =>
+            {
+                using var stream = await source.ReadAsync().ConfigureAwait(false);
+                await stream.CopyToAsync(x).ConfigureAwait(false);
+            }).ConfigureAwait(false)
+            : await source.ReadAsync().ConfigureAwait(false);
+    }
+    private static bool IsWriteBlockedByRead(IFileResourceLink source, FileLink destination)
+    {
+        var storage = GetStorage(destination);
+        return !storage.SupportsConcurrentWriteOperations && storage == GetStorage(source);
+    }
+    private static FileSystem GetStorage(IFileResourceLink link)
+    {
+        var fileSystem = link is FileLink file ? ToStorageLink(file).FileSystem : link.FileSystem;
+        while (fileSystem.SourceOperations is ProxyFileSystemOperations proxy)
+            fileSystem = proxy.System;
 
+        return fileSystem;
+    }
+
+    private static void DemandStorableName(FileSystemStructureLink destination)
+    {
+        if (destination.FileSystem.UsesDriveLetters)
+            LocalFileSystemOperations.DemandStorableName(destination.FullName);
+    }
+    private static void ThrowIfAmbiguous(FileSystemStructureLink source, IList<FileSystemStructureLink>? siblings)
+    {
+        if (siblings?.Any(x => x.Type != source.Type && x.Name == source.Name) == true)
+            throw new IOException($"The source holds both a file and a directory named '{source.FullName}'.");
+    }
+    private static void CheckLetterCase(IList<FileSystemStructureLink> children, DirectoryLink destination, TransferOptions options)
+    {
+        if (!ToStorageLink(destination).FileSystem.UsesDriveLetters)
+            return;
+
+        var isMerged = options.IsBelowSharedName(destination);
+        var names = isMerged ? options.MergedNames : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var child in children)
+        {
+            if (IsIgnored(child, options.IgnoredPaths) || options.IgnoredDestinationPaths?.Count > 0 && IsIgnored(GetChild(destination, child), options.IgnoredDestinationPaths))
+                continue;
+
+            if (names.Add(isMerged ? GetChild(destination, child).FullName : child.Name))
+                continue;
+
+            if (options.Mode is FileSystemLinkTransferMode.Sync or FileSystemLinkTransferMode.FullSync)
+                throw new IOException($"The source holds another entry named '{child.FullName}' in a different letter case.");
+
+            options.SharedNames.Add(GetChild(destination, child).FullName);
+        }
+    }
+    private static void ThrowIfNested(DirectoryLink source, DirectoryLink destination, List<FileSystemStructureLink> destinationLinks, TransferOptions options)
+    {
+        foreach (var (sourcePart, destinationPart) in GetMountedPairs(source, destination, destinationLinks, options))
+        {
+            if (IsNested(sourcePart, destinationPart, options.IgnoredPaths))
+                throw new IOException($"The destination directory '{destinationPart.FullName}' is inside the source directory '{sourcePart.FullName}'.");
+            if (options.Mode == FileSystemLinkTransferMode.FullSync && IsNested(destinationPart, sourcePart, options.IgnoredDestinationPaths))
+                throw new IOException($"The source directory '{sourcePart.FullName}' is inside the destination directory '{destinationPart.FullName}'.");
+        }
+
+        if (options.Mode == FileSystemLinkTransferMode.FullSync && IsTargetInside(destination, source, false, options.IgnoredDestinationPaths))
+            throw new IOException($"The source directory '{source.FullName}' is inside the destination directory '{destination.FullName}'.");
+    }
+    private static async Task ThrowIfNestedAsync(DirectoryLink source, DirectoryLink destination, List<FileSystemStructureLink> destinationLinks, TransferOptions options)
+    {
+        foreach (var (sourcePart, destinationPart) in GetMountedPairs(source, destination, destinationLinks, options))
+        {
+            if (await IsNestedAsync(sourcePart, destinationPart, options.IgnoredPaths).ConfigureAwait(false))
+                throw new IOException($"The destination directory '{destinationPart.FullName}' is inside the source directory '{sourcePart.FullName}'.");
+            if (options.Mode == FileSystemLinkTransferMode.FullSync && await IsNestedAsync(destinationPart, sourcePart, options.IgnoredDestinationPaths).ConfigureAwait(false))
+                throw new IOException($"The source directory '{sourcePart.FullName}' is inside the destination directory '{destinationPart.FullName}'.");
+        }
+
+        if (options.Mode == FileSystemLinkTransferMode.FullSync && await IsTargetInsideAsync(destination, source, false, options.IgnoredDestinationPaths).ConfigureAwait(false))
+            throw new IOException($"The source directory '{source.FullName}' is inside the destination directory '{destination.FullName}'.");
+    }
+    private static IEnumerable<(DirectoryLink Source, DirectoryLink Destination)> GetMountedPairs(DirectoryLink source, DirectoryLink destination, List<FileSystemStructureLink> destinationLinks, TransferOptions options)
+    {
+        yield return (source, destination);
+
+        foreach (var directory in options.SourceLinks.OfType<DirectoryLink>())
+            yield return (directory, destination.GetDirectory(directory.GetRelativeNameTo(source)!));
+        foreach (var directory in destinationLinks.OfType<DirectoryLink>())
+            yield return (source.GetDirectory(directory.GetRelativeNameTo(destination)!), directory);
+    }
+    private static bool IsNested(DirectoryLink directory, FileSystemStructureLink link, ICollection<string>? ignoredPaths = null)
+    {
+        if (GetNestedName(directory, link) is { } name)
+            return !IsInsideIgnored(directory, name, ignoredPaths);
+
+        var (outer, inner) = (ToStorageLink(directory), ToStorageLink(link));
+        if (NeedsWorkingDirectory(outer, inner.FullName) && outer.FileSystem == inner.FileSystem)
+        {
+            var workingDirectory = outer.FileSystem.ReadOperations.GetLinkInfo(CurrentDirectory);
+            (outer, inner) = (ToAbsoluteLink(outer, workingDirectory), ToAbsoluteLink(inner, workingDirectory));
+        }
+
+        foreach (var (parent, relativeName) in GetParentsWithName(inner, outer))
+            if (GetIdentity(parent, outer) != ResourceIdentity.Different && GetIdentity(outer, parent) != ResourceIdentity.Different)
+                return !IsInsideIgnored(directory, relativeName, ignoredPaths);
+
+        return false;
+    }
+    private static async Task<bool> IsNestedAsync(DirectoryLink directory, FileSystemStructureLink link, ICollection<string>? ignoredPaths = null)
+    {
+        if (GetNestedName(directory, link) is { } name)
+            return !IsInsideIgnored(directory, name, ignoredPaths);
+
+        var (outer, inner) = (ToStorageLink(directory), ToStorageLink(link));
+        if (NeedsWorkingDirectory(outer, inner.FullName) && outer.FileSystem == inner.FileSystem)
+        {
+            var workingDirectory = await outer.FileSystem.ReadOperationsAsync.GetLinkInfoAsync(CurrentDirectory).ConfigureAwait(false);
+            (outer, inner) = (ToAbsoluteLink(outer, workingDirectory), ToAbsoluteLink(inner, workingDirectory));
+        }
+
+        foreach (var (parent, relativeName) in GetParentsWithName(inner, outer))
+            if (await GetIdentityAsync(parent, outer).ConfigureAwait(false) != ResourceIdentity.Different && await GetIdentityAsync(outer, parent).ConfigureAwait(false) != ResourceIdentity.Different)
+                return !IsInsideIgnored(directory, relativeName, ignoredPaths);
+
+        return false;
+    }
+    private static string? GetNestedName(DirectoryLink directory, FileSystemStructureLink link)
+    {
+        return directory.FileSystem == link.FileSystem && link.FileSystem.HasRootedPaths && link.GetRelativeNameTo(directory) is { Length: > 0 } name
+            ? name
+            : null;
+    }
+    private static IEnumerable<(DirectoryLink Parent, string RelativeName)> GetParentsWithName(FileSystemStructureLink link, FileSystemStructureLink directory)
+    {
+        var relativeName = link.Name;
+
+        for (var parent = link.Parent; parent != null; parent = parent.Parent)
+        {
+            if (CompareNames(parent, directory) != ResourceIdentity.Different)
+                yield return (parent, relativeName);
+
+            relativeName = parent.Name + link.FileSystem.DirectorySeparator + relativeName;
+        }
+    }
+    private static bool IsInsideIgnored(DirectoryLink directory, string relativeName, ICollection<string>? ignoredPaths)
+    {
+        for (var current = directory.GetDirectory(relativeName); current != null && current.FullName.Length > directory.FullName.Length; current = current.Parent)
+            if (IsIgnored(current, ignoredPaths))
+                return true;
+
+        return false;
+    }
+
+    private static List<FileSystemStructureLink> GetMountedLinks(DirectoryLink source, ICollection<string>? ignoredPaths)
+    {
+        var links = new List<FileSystemStructureLink>();
+        if (!IsVirtualDirectory(source))
+            return links;
+
+        foreach (var link in source.GetLinks().Where(x => !IsIgnored(x, ignoredPaths)))
+        {
+            if (link is DirectoryLink directory && IsVirtualDirectory(directory))
+                links.AddRange(GetMountedLinks(directory, ignoredPaths));
+            else
+                links.Add(link);
+        }
+
+        return links;
+    }
+    private static async Task<List<FileSystemStructureLink>> GetMountedLinksAsync(DirectoryLink source, ICollection<string>? ignoredPaths)
+    {
+        var links = new List<FileSystemStructureLink>();
+        if (!IsVirtualDirectory(source))
+            return links;
+
+        foreach (var link in (await source.GetLinksAsync().ConfigureAwait(false)).Where(x => !IsIgnored(x, ignoredPaths)))
+        {
+            if (link is DirectoryLink directory && IsVirtualDirectory(directory))
+                links.AddRange(await GetMountedLinksAsync(directory, ignoredPaths).ConfigureAwait(false));
+            else
+                links.Add(link);
+        }
+
+        return links;
+    }
+    private static void ThrowIfOverlapsSource(FileSystemStructureLink link, TransferOptions options)
+    {
+        if (options.SourceLinks.Count == 0 || IsIgnored(link, options.IgnoredDestinationPaths))
+            return;
+
+        if (link is DirectoryLink virtualDirectory && IsVirtualDirectory(virtualDirectory))
+        {
+            foreach (var child in virtualDirectory.GetLinks())
+                ThrowIfOverlapsSource(child, options);
+
+            return;
+        }
+
+        foreach (var sourceLink in options.SourceLinks)
+            if (IsSameResource(sourceLink, link)
+                || link is DirectoryLink directory && IsNested(directory, sourceLink, options.IgnoredDestinationPaths)
+                || sourceLink is DirectoryLink sourceDirectory && IsNested(sourceDirectory, link, options.IgnoredPaths))
+                throw new IOException($"'{link.FullName}' overlaps the source '{sourceLink.FullName}', so it cannot be replaced or removed.");
+    }
+    private static async Task ThrowIfOverlapsSourceAsync(FileSystemStructureLink link, TransferOptions options)
+    {
+        if (options.SourceLinks.Count == 0 || IsIgnored(link, options.IgnoredDestinationPaths))
+            return;
+
+        if (link is DirectoryLink virtualDirectory && IsVirtualDirectory(virtualDirectory))
+        {
+            foreach (var child in await virtualDirectory.GetLinksAsync().ConfigureAwait(false))
+                await ThrowIfOverlapsSourceAsync(child, options).ConfigureAwait(false);
+
+            return;
+        }
+
+        foreach (var sourceLink in options.SourceLinks)
+            if (await IsSameResourceAsync(sourceLink, link).ConfigureAwait(false)
+                || link is DirectoryLink directory && await IsNestedAsync(directory, sourceLink, options.IgnoredDestinationPaths).ConfigureAwait(false)
+                || sourceLink is DirectoryLink sourceDirectory && await IsNestedAsync(sourceDirectory, link, options.IgnoredPaths).ConfigureAwait(false))
+                throw new IOException($"'{link.FullName}' overlaps the source '{sourceLink.FullName}', so it cannot be replaced or removed.");
+    }
+    private static FileSystemStructureLink ToOtherType(FileSystemStructureLink link)
+    {
+        return link is FileLink
+            ? new DirectoryLink(link.FileSystem, link.FullName)
+            : new FileLink(link.FileSystem, link.FullName);
+    }
+    private static bool IsVirtualDirectory(DirectoryLink directory)
+    {
+        return IsVirtual(directory.FileSystem) && ToStorageLink(directory) is var link && IsVirtual(link.FileSystem) && link.Exists;
+    }
+
+    private static bool IsTargetInside(DirectoryLink directory, DirectoryLink link, bool orSame, ICollection<string>? ignoredPaths = null)
+    {
+        var (outer, inner) = (ToStorageLink(directory), ToStorageLink(link));
+        return HasServerNames(outer, inner)
+            && GetTargetName(outer.FileSystem.ReadOperations.GetLinkInfo(GetServerNameQuery(outer)), inner.FileSystem.ReadOperations.GetLinkInfo(GetServerNameQuery(inner)), outer.FileSystem.DirectorySeparator) is { } name
+            && (name.Length == 0 ? orSame : !IsInsideIgnored(directory, name, ignoredPaths));
+    }
+    private static async Task<bool> IsTargetInsideAsync(DirectoryLink directory, DirectoryLink link, bool orSame, ICollection<string>? ignoredPaths = null)
+    {
+        var (outer, inner) = (ToStorageLink(directory), ToStorageLink(link));
+        return HasServerNames(outer, inner)
+            && GetTargetName(await outer.FileSystem.ReadOperationsAsync.GetLinkInfoAsync(GetServerNameQuery(outer)).ConfigureAwait(false), await inner.FileSystem.ReadOperationsAsync.GetLinkInfoAsync(GetServerNameQuery(inner)).ConfigureAwait(false), outer.FileSystem.DirectorySeparator) is { } name
+            && (name.Length == 0 ? orSame : !IsInsideIgnored(directory, name, ignoredPaths));
+    }
+    private static string? GetTargetName(IFileSystemStructureLinkInfo? directory, IFileSystemStructureLinkInfo? link, char separator)
+    {
+        return IsServerName(directory) && IsServerName(link) && PathUtils.IsParentDirectory(directory!.FullName, link!.FullName, separator)
+            ? link.FullName.Substring(directory.FullName.Length).TrimStart(separator)
+            : null;
+    }
+    private static bool HasOtherTarget(IFileSystemStructureLinkInfo? source, IFileSystemStructureLinkInfo? destination)
+    {
+        return (source == null || IsServerName(source)) && (destination == null || IsServerName(destination))
+            && !string.Equals(source?.FullName, destination?.FullName, StringComparison.OrdinalIgnoreCase);
+    }
+    private static bool HasServerNames(FileSystemStructureLink source, FileSystemStructureLink destination)
+    {
+        return source.FileSystem == destination.FileSystem && !source.FileSystem.HasRootedPaths && source.FileSystem.CustomPathOperation is not LocalFileSystemOperations;
+    }
+    private static bool IsServerName(IFileSystemStructureLinkInfo? info) => info != null && !PathUtils.HasRelativeSegment(info.FullName);
+    private static string GetServerNameQuery(FileSystemStructureLink link)
+    {
+        var index = link.FullName.LastIndexOf(link.FileSystem.DirectorySeparator) + 1;
+        return link.FullName.Insert(index, CurrentDirectory + link.FileSystem.DirectorySeparator);
+    }
+
+    private static bool NeedsTransfer(IFileSystemLink source, IFileSystemLink destination, ResourceIdentity identity, FileSystemLinkTransferMode mode)
+    {
+        return identity == ResourceIdentity.Different
+            || identity == ResourceIdentity.SameWithOtherCase && mode == FileSystemLinkTransferMode.Move && source.FileSystem == destination.FileSystem;
+    }
+    internal static bool IsSameResource(FileSystemStructureLink source, FileSystemStructureLink destination) => GetIdentity(source, destination) != ResourceIdentity.Different;
+    internal static async Task<bool> IsSameResourceAsync(FileSystemStructureLink source, FileSystemStructureLink destination) => await GetIdentityAsync(source, destination).ConfigureAwait(false) != ResourceIdentity.Different;
+    private static ResourceIdentity GetIdentity(FileSystemStructureLink source, FileSystemStructureLink destination)
+    {
+        if (source.Equals(destination))
+            return ResourceIdentity.Same;
+
+        source = ToStorageLink(source);
+        destination = ToStorageLink(destination);
+
+        if (source.FileSystem == destination.FileSystem && NeedsWorkingDirectory(source, destination.FullName))
+        {
+            var workingDirectory = source.FileSystem.ReadOperations.GetLinkInfo(CurrentDirectory);
+            var (absoluteSource, absoluteDestination) = (ToAbsoluteLink(source, workingDirectory), ToAbsoluteLink(destination, workingDirectory));
+
+            if (CompareNames(absoluteSource, absoluteDestination) != ResourceIdentity.Different && (HasParentSegment(source) || HasParentSegment(destination))
+                && HasOtherTarget(source.FileSystem.ReadOperations.GetLinkInfo(GetServerNameQuery(source)), source.FileSystem.ReadOperations.GetLinkInfo(GetServerNameQuery(destination))))
+            {
+                return ResourceIdentity.Different;
+            }
+
+            (source, destination) = (absoluteSource, absoluteDestination);
+        }
+
+        if (CompareNames(source, destination) is { } identity)
+            return identity;
+
+        if (!destination.Exists)
+            return ResourceIdentity.Different;
+
+        foreach (var (directory, sourceName, destinationName) in GetNamesChangingCase(source, destination))
+        {
+            var links = directory.FileSystem.ReadOperations.GetLinks(directory, new ListingOptions { SearchForFiles = true, SearchForDirectories = true });
+            if (AreDifferentNames(directory.FileSystem, links, sourceName, destinationName))
+                return ResourceIdentity.Different;
+        }
+
+        return ResourceIdentity.SameWithOtherCase;
+    }
+    private static async Task<ResourceIdentity> GetIdentityAsync(FileSystemStructureLink source, FileSystemStructureLink destination)
+    {
+        if (source.Equals(destination))
+            return ResourceIdentity.Same;
+
+        source = ToStorageLink(source);
+        destination = ToStorageLink(destination);
+
+        if (source.FileSystem == destination.FileSystem && NeedsWorkingDirectory(source, destination.FullName))
+        {
+            var workingDirectory = await source.FileSystem.ReadOperationsAsync.GetLinkInfoAsync(CurrentDirectory).ConfigureAwait(false);
+            var (absoluteSource, absoluteDestination) = (ToAbsoluteLink(source, workingDirectory), ToAbsoluteLink(destination, workingDirectory));
+
+            if (CompareNames(absoluteSource, absoluteDestination) != ResourceIdentity.Different && (HasParentSegment(source) || HasParentSegment(destination))
+                && HasOtherTarget(await source.FileSystem.ReadOperationsAsync.GetLinkInfoAsync(GetServerNameQuery(source)).ConfigureAwait(false), await source.FileSystem.ReadOperationsAsync.GetLinkInfoAsync(GetServerNameQuery(destination)).ConfigureAwait(false)))
+            {
+                return ResourceIdentity.Different;
+            }
+
+            (source, destination) = (absoluteSource, absoluteDestination);
+        }
+
+        if (CompareNames(source, destination) is { } identity)
+            return identity;
+
+        await destination.LoadInfoAsync().ConfigureAwait(false);
+        if (!destination.Exists)
+            return ResourceIdentity.Different;
+
+        foreach (var (directory, sourceName, destinationName) in GetNamesChangingCase(source, destination))
+        {
+            await directory.LoadInfoAsync().ConfigureAwait(false);
+            var links = await directory.FileSystem.ReadOperationsAsync.GetLinksAsync(directory, new ListingOptions { SearchForFiles = true, SearchForDirectories = true }).ConfigureAwait(false);
+            if (AreDifferentNames(directory.FileSystem, links, sourceName, destinationName))
+                return ResourceIdentity.Different;
+        }
+
+        return ResourceIdentity.SameWithOtherCase;
+    }
+    private static ResourceIdentity? CompareNames(FileSystemStructureLink source, FileSystemStructureLink destination)
+    {
+        if (source.FileSystem != destination.FileSystem || !string.Equals(source.FullName, destination.FullName, StringComparison.OrdinalIgnoreCase))
+            return ResourceIdentity.Different;
+
+        if (source.FullName == destination.FullName)
+            return ResourceIdentity.Same;
+
+        return source.FileSystem.UsesDriveLetters ? ResourceIdentity.SameWithOtherCase : null;
+    }
+    private static IEnumerable<(DirectoryLink Directory, string SourceName, string DestinationName)> GetNamesChangingCase(FileSystemStructureLink source, FileSystemStructureLink destination)
+    {
+        while (true)
+        {
+            var parent = destination.Parent;
+
+            if (source.Name != destination.Name)
+                yield return (parent ?? destination.FileSystem.GetDirectory(CurrentDirectory), source.Name, destination.Name);
+
+            if (parent == null || source.Parent is not { } sourceParent)
+                yield break;
+
+            source = sourceParent;
+            destination = parent;
+        }
+    }
+    private static bool AreDifferentNames(FileSystem fileSystem, IList<IFileSystemStructureLinkInfo> links, string sourceName, string destinationName)
+    {
+        var names = links
+            .Select(x => PathUtils.GetFileName(x.FullName.TrimEnd('/', '\\'), fileSystem.UsesDriveLetters))
+            .Where(x => string.Equals(x, sourceName, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        return names.Count == 0 || names.Contains(sourceName) && names.Contains(destinationName);
+    }
+    private static bool NeedsWorkingDirectory(FileSystemStructureLink link, string otherName)
+    {
+        if (link.FileSystem.HasRootedPaths || link.FileSystem.CustomPathOperation is LocalFileSystemOperations || otherName.Length == 0)
+            return false;
+
+        var separator = link.FileSystem.DirectorySeparator;
+        return link.FullName[0] == separator != (otherName[0] == separator)
+            || PathUtils.HasRelativeSegment(link.FullName)
+            || PathUtils.HasRelativeSegment(otherName);
+    }
+    private static bool HasParentSegment(FileSystemStructureLink link) => link.FullName.Split('/', '\\').Contains("..");
+    private static FileSystemStructureLink ToAbsoluteLink(FileSystemStructureLink link, IFileSystemStructureLinkInfo? workingDirectory)
+    {
+        var separator = link.FileSystem.DirectorySeparator;
+        var fullName = link.FullName[0] != separator && workingDirectory?.FullName[0] == separator
+            ? PathUtils.Combine(workingDirectory.FullName, link.FullName, separator)
+            : link.FullName;
+
+        if (fullName[0] == separator)
+            fullName = PathUtils.ResolveRelativeSegments(fullName, separator);
+
+        return link is FileLink
+            ? new FileLink(link.FileSystem, fullName)
+            : new DirectoryLink(link.FileSystem, fullName);
+    }
     private static FileSystemStructureLink ToStorageLink(FileSystemStructureLink link)
     {
         while (IsVirtual(link.FileSystem) && VirtualFileSystemOperations.GetRealLink(link) is { } realLink)
@@ -2191,11 +2982,14 @@ public sealed class FileSystem : IDisposable
         if (link.FileSystem.CustomPathOperation is not LocalFileSystemOperations)
             return link;
 
+        var fileSystem = link.FileSystem.Operations is LocalFileSystemOperations || LocalFileSystemOperations.IsLocalInfo(link.Info)
+            ? Local
+            : link.FileSystem;
         var fullName = link.FileSystem.GetComparableName(link.FullName);
 
         return link is FileLink
-            ? new FileLink(link.FileSystem, fullName)
-            : new DirectoryLink(link.FileSystem, fullName);
+            ? new FileLink(fileSystem, fullName)
+            : new DirectoryLink(fileSystem, fullName);
     }
     internal static bool IsBelowIgnoringCase(FileSystemStructureLink link, DirectoryLink directory)
     {
@@ -2225,6 +3019,8 @@ public sealed class FileSystem : IDisposable
             : new LocalWatcher(directoryLink, recursive);
     }
 
+    private static bool IsRoot(DirectoryLink directory) => directory.FullName == directory.FileSystem.DirectorySeparatorString;
+
     private static DirectoryLink GetDirectoryWithNextUniqueName(DirectoryLink file)
     {
         var newName = GetNextUniqueName(file);
@@ -2245,7 +3041,7 @@ public sealed class FileSystem : IDisposable
     {
         var parent = link.Parent;
         var names = parent != null
-            ? new HashSet<string>(parent.GetLinks().Select(x => x.Name))
+            ? new HashSet<string>(parent.GetLinks().Select(x => x.Name), StringComparer.OrdinalIgnoreCase)
             : null;
 
         var f = link as FileLink;
@@ -2258,7 +3054,7 @@ public sealed class FileSystem : IDisposable
         {
             name = prefix + $" {index++}" + suffix;
         }
-        while (names?.Contains(name) == true);
+        while (names?.Contains(name) ?? link.FileSystem.GetFile(name).FullNameExists);
 
         return name;
     }
@@ -2349,6 +3145,12 @@ public sealed class FileSystem : IDisposable
         /// Gets a list of ignore files/directories.
         /// </summary>
         public ICollection<string>? IgnoredPaths { get; internal set; }
+        internal ICollection<string>? IgnoredDestinationPaths { get; set; }
+        internal HashSet<string> SharedNames { get; } = new(StringComparer.OrdinalIgnoreCase);
+        internal HashSet<string> MergedNames { get; } = new(StringComparer.OrdinalIgnoreCase);
+        internal List<FileSystemStructureLink> SourceLinks { get; } = [];
+        // The root has no name, so CopyTo and MoveTo add its content to the destination
+        internal bool KeepsDestination { get; set; }
 
         internal TransferOptions(FileSystemLinkTransferMode mode)
         {
@@ -2358,6 +3160,24 @@ public sealed class FileSystem : IDisposable
             _fileContentComparer = StandardFileContentComparer;
         }
 
+
+        internal FileSystemConflictResolveMode ResolveConflict(IFileSystemLink source, IFileSystemLink destination)
+        {
+            var mode = ConflictResolver(source, destination);
+
+            if (mode == FileSystemConflictResolveMode.Overwrite && SharedNames.Contains(destination.FullName))
+                throw new IOException($"The source holds another entry named '{source.FullName}' in a different letter case.");
+
+            return mode;
+        }
+        internal bool IsBelowSharedName(DirectoryLink directory)
+        {
+            for (var current = SharedNames.Count > 0 ? directory : null; current != null; current = current.Parent)
+                if (SharedNames.Contains(current.FullName))
+                    return true;
+
+            return false;
+        }
 
         private static FileSystemConflictResolveMode StandardConflictResolver(IFileSystemLink s, IFileSystemLink d)
         {

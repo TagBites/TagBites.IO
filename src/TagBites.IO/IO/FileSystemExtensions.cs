@@ -806,11 +806,13 @@ public static class FileSystemExtensions
     public static void SyncWith(this DirectoryLink source, DirectoryLink destination, FileSystemSynchronizeMode mode, IEnumerable<string>? ignoredPaths, FileLinkContentEqualityComparer? comparer = null, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSync : FileSystemLinkTransferMode.Sync;
+        var ignoredPathList = ignoredPaths?.ToList();
         var options = new FileSystem.TransferOptions(mode2)
         {
             FileContentComparer = comparer!,
             ExceptionResolver = exceptionResolver!,
-            IgnoredPaths = ignoredPaths != null ? new HashSet<string>(ignoredPaths.Select(source.FileSystem.CorrectPathInternal)) : null
+            IgnoredPaths = FileSystem.GetIgnoredNames(source, destination.FileSystem, ignoredPathList),
+            IgnoredDestinationPaths = FileSystem.GetIgnoredNames(destination, source.FileSystem, ignoredPathList)
         };
 
         FileSystem.Transfer(source, destination, options);
@@ -862,16 +864,18 @@ public static class FileSystemExtensions
     /// <param name="comparer">The delegate to compare two links to files/directories.</param>
     /// <param name="exceptionResolver">The delegate to resolve exceptions.</param>
     /// <returns>The task object representing the asynchronous operation.</returns>
-    public static Task SyncWithAsync(this DirectoryLink source, DirectoryLink destination, FileSystemSynchronizeMode mode, IEnumerable<string>? ignoredPaths, FileLinkContentEqualityComparer? comparer = null, FileSystemExceptionResolveDelegate? exceptionResolver = null)
+    public static async Task SyncWithAsync(this DirectoryLink source, DirectoryLink destination, FileSystemSynchronizeMode mode, IEnumerable<string>? ignoredPaths, FileLinkContentEqualityComparer? comparer = null, FileSystemExceptionResolveDelegate? exceptionResolver = null)
     {
         var mode2 = mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting ? FileSystemLinkTransferMode.FullSync : FileSystemLinkTransferMode.Sync;
+        var ignoredPathList = ignoredPaths?.ToList();
         var options = new FileSystem.TransferOptions(mode2)
         {
             FileContentComparer = comparer!,
             ExceptionResolver = exceptionResolver!,
-            IgnoredPaths = ignoredPaths != null ? new HashSet<string>(ignoredPaths.Select(source.FileSystem.CorrectPathInternal)) : null
+            IgnoredPaths = await FileSystem.GetIgnoredNamesAsync(source, destination.FileSystem, ignoredPathList).ConfigureAwait(false),
+            IgnoredDestinationPaths = await FileSystem.GetIgnoredNamesAsync(destination, source.FileSystem, ignoredPathList).ConfigureAwait(false)
         };
-        return FileSystem.TransferAsync(source, destination, options);
+        await FileSystem.TransferAsync(source, destination, options).ConfigureAwait(false);
     }
     /// <summary>
     /// Asynchronously synchronize source file/file version with destination file.

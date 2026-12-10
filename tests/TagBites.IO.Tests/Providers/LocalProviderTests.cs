@@ -1,4 +1,8 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using TagBites.IO.Tests.Core;
 using TagBites.IO.Tests.FileSystems;
 using Xunit;
 using Path = System.IO.Path;
@@ -31,6 +35,222 @@ public class LocalFileLinkTests : FileLinkTests
         Assert.Equal("hidden", file.NameWithoutExtension);
         Assert.Null(file.Extension);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Move_OverwriteOfOpenFile_ReplacesItOnlyWhenItCanBeDeletedAsync(bool async)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var directory = GetExistedDirectory(async ? 1 : 0);
+        directory.GetFile("summary.txt").WriteAllText("summary");
+        directory.GetFile("report.txt").WriteAllText("report");
+
+        using (File.Open(directory.GetFile("report.txt").FullName, FileMode.Open, FileAccess.Read, FileShare.Read))
+            await Assert.ThrowsAsync<IOException>(() => MoveAsync(async, directory.GetFile("summary.txt"), directory.GetFile("report.txt")));
+        Assert.Equal(["report.txt=report", "summary.txt=summary"], Directory.GetFiles(directory.FullName).Select(x => Path.GetFileName(x) + "=" + File.ReadAllText(x)).Order());
+
+        using (File.Open(directory.GetFile("report.txt").FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            await MoveAsync(async, directory.GetFile("summary.txt"), directory.GetFile("report.txt"));
+        Assert.Equal(["report.txt=summary"], Directory.GetFiles(directory.FullName).Select(x => Path.GetFileName(x) + "=" + File.ReadAllText(x)).Order());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Move_OverwriteOfFileMadeReadOnlyLater_ReplacesItAsync(bool async)
+    {
+        var directory = GetExistedDirectory(async ? 1 : 0);
+        var source = directory.GetFile("planner.new");
+        source.WriteAllText("new");
+        var destination = directory.GetFile("planner.dat");
+        destination.WriteAllText("old");
+        Assert.False(destination.IsReadOnly);
+        File.SetAttributes(destination.FullName, FileAttributes.ReadOnly);
+
+        if (async)
+            await source.MoveAsync(destination, true);
+        else
+            source.Move(destination, true);
+
+        Assert.Equal("new", File.ReadAllText(Assert.Single(Directory.GetFiles(directory.FullName))));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Move_OverwriteOfLoadedLibrary_ChangesNothingAsync(bool onlyExecutable, bool async)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var directory = GetExistedDirectory(async ? 1 : 0);
+        var source = directory.GetFile("planner.new");
+        source.WriteAllText("new");
+        var destination = directory.GetFile("planner.dll");
+        File.Copy(typeof(FileSystem).Assembly.Location, destination.FullName);
+        var length = new FileInfo(destination.FullName).Length;
+        if (onlyExecutable)
+        {
+            var security = new FileSecurity();
+            security.SetAccessRuleProtection(true, false);
+            security.AddAccessRule(new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.ReadAndExecute, AccessControlType.Allow));
+            new FileInfo(destination.FullName).SetAccessControl(security);
+        }
+
+        var library = NativeLibrary.Load(destination.FullName);
+        try
+        {
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(async () =>
+            {
+                if (async)
+                    await source.MoveAsync(destination, true);
+                else
+                    source.Move(destination, true);
+            });
+
+            Assert.Equal(["planner.dll", "planner.new"], Directory.GetFiles(directory.FullName).Select(Path.GetFileName).Order());
+            Assert.Equal(length, new FileInfo(destination.FullName).Length);
+        }
+        finally
+        {
+            NativeLibrary.Free(library);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Move_OverwriteOfLoadedReadOnlyLibrary_KeepsItsAttributesAsync(bool async)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var directory = GetExistedDirectory(async ? 1 : 0);
+        var source = directory.GetFile("planner.new");
+        source.WriteAllText("new");
+        var destination = directory.GetFile("planner.dll");
+        File.Copy(typeof(FileSystem).Assembly.Location, destination.FullName);
+        Assert.False(destination.IsReadOnly);
+        var attributes = FileAttributes.ReadOnly | FileAttributes.Hidden;
+        File.SetAttributes(destination.FullName, attributes);
+
+        var library = NativeLibrary.Load(destination.FullName);
+        try
+        {
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => MoveAsync(async, source, destination));
+
+            Assert.Equal(["planner.dll", "planner.new"], Directory.GetFiles(directory.FullName).Select(Path.GetFileName).Order());
+            Assert.Equal(attributes, File.GetAttributes(destination.FullName) & attributes);
+            Assert.Equal("new", File.ReadAllText(source.FullName));
+        }
+        finally
+        {
+            NativeLibrary.Free(library);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Move_OverwriteOfAnotherHardLink_LeavesOnlyTheDestinationAsync(bool async)
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        var directory = GetExistedDirectory(async ? 1 : 0);
+        var source = directory.GetFile("daily.1.txt");
+        source.WriteAllText("notes");
+        var destination = directory.GetFile("daily.0.txt");
+        Assert.Equal(0, CreateHardLink(source.FullName, destination.FullName));
+        Assert.False(source.IsReadOnly || destination.IsReadOnly);
+        File.SetUnixFileMode(source.FullName, UnixFileMode.UserRead);
+
+        await MoveAsync(async, source, destination);
+
+        var fileName = Assert.Single(Directory.GetFiles(directory.FullName));
+        Assert.Equal(destination.FullName, fileName);
+        Assert.Equal("notes", File.ReadAllText(fileName));
+        Assert.Equal(UnixFileMode.UserRead, File.GetUnixFileMode(fileName));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Move_OverwriteOfFileWithTheSameLengthAndTime_ReplacesTheContentAsync(bool async)
+    {
+        var directory = GetExistedDirectory(async ? 1 : 0);
+        var source = directory.GetFile("january.new");
+        var destination = directory.GetFile("january.txt");
+        var time = new DateTime(2026, 1, 31, 12, 0, 0, DateTimeKind.Utc);
+
+        foreach (var (file, content) in new[] { (source, "changed"), (destination, "initial") })
+        {
+            File.WriteAllText(file.FullName, content);
+            File.SetLastWriteTimeUtc(file.FullName, time);
+        }
+
+        await MoveAsync(async, source, destination);
+
+        var fileName = Assert.Single(Directory.GetFiles(directory.FullName));
+        Assert.Equal(destination.FullName, fileName);
+        Assert.Equal("changed", File.ReadAllText(fileName));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Move_OverwriteThroughLinkedDirectory_KeepsTheFileAsync(bool async)
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        var directory = GetExistedDirectory(async ? 1 : 0);
+        var destination = directory.GetFile("reports/notes.txt");
+        destination.WriteAllText("notes");
+        Directory.CreateSymbolicLink(Path.Combine(directory.FullName, "current"), Path.Combine(directory.FullName, "reports"));
+
+        await MoveAsync(async, directory.GetFile("current/notes.txt"), destination);
+
+        Assert.Equal("notes", File.ReadAllText(Assert.Single(Directory.GetFiles(Path.Combine(directory.FullName, "reports")))));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Move_OverwriteBySourceThatCannotBeRemoved_ChangesNothingAsync(bool async)
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
+            return;
+
+        var directory = GetExistedDirectory(async ? 1 : 0);
+        var source = directory.GetFile("incoming/report.txt");
+        source.WriteAllText("new");
+        var destination = directory.GetFile("report.txt");
+        destination.WriteAllText("old");
+        var sourceDirectoryName = Path.Combine(directory.FullName, "incoming");
+        File.SetUnixFileMode(sourceDirectoryName, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+        try
+        {
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => MoveAsync(async, source, destination));
+        }
+        finally
+        {
+            File.SetUnixFileMode(sourceDirectoryName, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        Assert.Equal("old", File.ReadAllText(Assert.Single(Directory.GetFiles(directory.FullName))));
+        Assert.Equal("new", File.ReadAllText(source.FullName));
+    }
+
+    [DllImport("libc", EntryPoint = "link")]
+    private static extern int CreateHardLink(string existingFileName, string fileName);
+    private static Task MoveAsync(bool async, FileLink source, FileLink destination) => async ? source.MoveAsync(destination, true) : Task.Run(() => source.Move(destination, true));
 }
 
 [Trait("Provider", "Local")]
@@ -475,6 +695,314 @@ public class LocalDirectoryLinkTests : DirectoryLinkTests
 
 [Trait("Provider", "Local")]
 public class LocalFileSystemStructureLinkTests : FileSystemStructureLinkTests;
+
+[Trait("Provider", "Local")]
+[Trait("Category", nameof(FileSystemExtensions))]
+public class LocalTransferTests() : TransferTestBase(FileSystem.Local)
+{
+    [Theory]
+    [MemberData(nameof(Operations))]
+    public async Task NestedDirectoryInAnotherSpelling_ThrowsIOExceptionAsync(string operation, bool async)
+    {
+        var directory = GetExistedDirectory();
+        directory.GetFile("reports/2026/summary.txt").WriteAllText("summary");
+        await CheckNestedAsync(operation, async, FileSystem.Local.GetDirectory(System.IO.Path.Combine(directory.FullName, "archive", "..", "reports")), directory.GetDirectory("reports/2026"));
+        Assert.Equal(["reports/2026/summary.txt=summary"], GetContent(directory));
+    }
+
+    [Theory]
+    [MemberData(nameof(Operations))]
+    public async Task SiblingNamedWithParentSegment_IsTransferredAsync(string operation, bool async)
+    {
+        var parent = GetExistedDirectory();
+        parent.GetFile("reports/summary.txt").WriteAllText("summary");
+
+        await TransferAsync(operation, async, parent.GetDirectory("reports"), parent.GetDirectory("reports/../archive"));
+
+        Assert.Equal("summary", parent.GetFile("archive/summary.txt").ReadAllText());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CopyTo_SourceEndsWithParentSegment_UsesTheDirectoryNameAsync(bool async)
+    {
+        var directory = GetExistedDirectory(async ? 1 : 0);
+        directory.GetFile("reports/2026/january.txt").WriteAllText("january");
+        var source = FileSystem.Local.GetDirectory(System.IO.Path.Combine(directory.FullName, "reports", "2026", ".."));
+        var destination = directory.GetDirectory("archive");
+
+        var copy = async ? await source.CopyToAsync(destination) : source.CopyTo(destination);
+
+        Assert.Equal("reports", copy.Name);
+        Assert.Equal(["2026/january.txt=january"], GetContent(destination.GetDirectory("reports")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SyncWith_IgnoredPathOfMountedLocalDirectory_IgnoresLetterCaseAsync(bool async)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var source = CreateDirectory("/incoming", ("Config.json", "new"), ("Data/january.txt", "january"));
+        var directory = GetExistedDirectory(async ? 1 : 0);
+        directory.GetFile("config.json").WriteAllText("old");
+        directory.GetFile("data/notes.txt").WriteAllText("notes");
+
+        await SyncAsync(async, source, Mount(directory), FileSystemSynchronizeMode.OneWayWithRemoveNotExisting, ["/mounted/config.json", "/mounted/data/notes.txt"]);
+
+        Assert.Equal(["config.json=old", "data/january.txt=january", "data/notes.txt=notes"], GetContent(directory));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task SyncWith_IgnoredLocalPathInAnotherSpelling_IsKeptAsync(bool async, bool relativeDestination)
+    {
+        var directory = GetExistedDirectory(async ? 1 : 0);
+        directory.GetFile("keep/notes.txt").WriteAllText("notes");
+        directory.GetFile("stale/notes.txt").WriteAllText("stale");
+        var relativeName = ToRelativePath(directory.FullName);
+        var destination = relativeDestination ? FileSystem.Local.GetDirectory(relativeName) : directory;
+        var ignoredName = System.IO.Path.Combine(relativeDestination ? directory.FullName : relativeName, "keep");
+
+        await SyncAsync(async, CreateDirectory("/reports", ("summary.txt", "summary")), destination, FileSystemSynchronizeMode.OneWayWithRemoveNotExisting, [ignoredName]);
+
+        Assert.Equal(["keep/notes.txt=notes", "summary.txt=summary"], GetContent(directory));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SyncWith_IgnoredLocalPathInAnotherLetterCase_IsKeptAsync(bool async)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var source = CreateDirectory("/incoming", ("summary.txt", "summary"));
+        var directory = GetExistedDirectory(async ? 1 : 0);
+        directory.GetFile("config.json").WriteAllText("settings");
+        directory.GetFile("archive/notes.txt").WriteAllText("notes");
+
+        await SyncAsync(async, source, directory, FileSystemSynchronizeMode.OneWayWithRemoveNotExisting, [directory.GetFile("Config.json").FullName, directory.GetFile("ARCHIVE/Notes.txt").FullName]);
+
+        Assert.Equal(["archive/notes.txt=notes", "config.json=settings", "summary.txt=summary"], GetContent(directory));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SyncWith_EmptyIgnoredPath_IgnoresNothingAsync(bool async)
+    {
+        var directory = GetExistedDirectory(async ? 1 : 0);
+        directory.GetFile("stale.txt").WriteAllText("stale");
+
+        await SyncAsync(async, CreateDirectory("/incoming", ("summary.txt", "summary")), directory, FileSystemSynchronizeMode.OneWayWithRemoveNotExisting, [""]);
+
+        Assert.Equal(["summary.txt=summary"], GetContent(directory));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SyncWith_NamesInAnotherLetterCase_LocalDestinationThrowsIOExceptionAsync(bool async)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var source = CreateDirectory("/incoming", ("notes.txt", "lower"), ("NOTES.txt", "upper"), ("Archive/2025.txt", "2025"));
+        var directory = GetExistedDirectory(async ? 1 : 0);
+
+        foreach (var destination in new[] { directory, Mount(directory) })
+        {
+            await Assert.ThrowsAsync<IOException>(() => SyncAsync(async, source, destination, FileSystemSynchronizeMode.OneWay, []));
+            Assert.Empty(GetContent(directory));
+        }
+
+        await SyncAsync(async, source, directory, FileSystemSynchronizeMode.OneWay, ["/incoming/NOTES.txt"]);
+        Assert.Equal(["Archive/2025.txt=2025", "notes.txt=lower"], GetContent(directory));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NamesInAnotherLetterCase_LocalDestination_ThrowsWithoutOverwriteAsync(bool async)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var source = CreateDirectory("/reports", ("notes.txt", "lower"), ("NOTES.txt", "upper"));
+        var destination = GetExistedDirectory(async ? 1 : 0);
+
+        await Assert.ThrowsAsync<IOException>(() => async
+            ? source.MoveAsync(destination, FileSystemConflictResolveMode.MergeDirectories)
+            : Task.Run(() => source.Move(destination, FileSystemConflictResolveMode.MergeDirectories)));
+
+        Assert.Equal(2, GetContent(source).Length + GetContent(destination).Length);
+    }
+
+    [Theory]
+    [MemberData(nameof(CopyAndMove))]
+    public async Task NamesInAnotherLetterCase_OverwriteOfLocalDestination_KeepsTheContentAsync(string operation, bool async)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        foreach (var name in new[] { "notes.txt", "notes/january.txt" })
+        {
+            var source = CreateDirectory("/reports", (name, "lower"), (name.Replace("notes", "NOTES"), "upper"));
+            var destination = GetExistedDirectory(async ? 1 : 0).GetDirectory(operation + Path.GetExtension(name) + name.Length);
+
+            await Assert.ThrowsAsync<IOException>(() => TransferAsync(operation, async, source, destination));
+
+            var content = GetContent(source).Concat(GetContent(destination)).Select(x => x.Split('=')[1]).Distinct();
+            Assert.Equal(["lower", "upper"], content.Order());
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(CopyAndMove))]
+    public async Task DirectoriesInAnotherLetterCase_MergedInLocalDestination_KeepTheContentAsync(string operation, bool async)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var source = CreateDirectory("/reports", ("sales/2025/summary.txt", "lower"), ("Sales/2025/Summary.txt", "upper"));
+        var destination = GetExistedDirectory(async ? 1 : 0).GetDirectory(operation);
+        await Assert.ThrowsAsync<IOException>(() => MergeAsync(operation, async, source, destination));
+
+        var content = GetContent(source).Concat(GetContent(destination)).Select(x => x.Split('=')[1]).Distinct();
+        Assert.Equal(["lower", "upper"], content.Order());
+
+        var other = CreateDirectory("/reports", ("sales/january.txt", "january"), ("Sales/february.txt", "february"));
+        await MergeAsync(operation, async, other, destination.GetDirectory("2026"));
+        Assert.Equal(["february", "january"], GetContent(destination.GetDirectory("2026")).Select(x => x.Split('=')[1]));
+    }
+
+    [Theory]
+    [MemberData(nameof(CopyAndMove))]
+    public async Task OtherLocalInstance_KeepsTheContentAsync(string operation, bool async)
+    {
+        var directory = GetExistedDirectory();
+        directory.GetFile("reports/summary.txt").WriteAllText("summary");
+        var other = new FileSystem(new PassThroughOperations(FileSystem.Local)).GetDirectory(directory.FullName);
+
+        await TransferAsync(operation, async, other.GetFile("reports/summary.txt"), directory.GetFile("reports/summary.txt"));
+        await TransferAsync(operation, async, directory.GetDirectory("reports"), other.GetDirectory("reports"));
+
+        Assert.Equal(["reports/summary.txt=summary"], GetContent(directory));
+    }
+
+    [Theory]
+    [MemberData(nameof(CopyAndMoveWithFlag))]
+    public async Task Transfer_OtherSpellingOfTheLocalPath_KeepsTheContentAsync(string operation, bool async, bool mounted)
+    {
+        var directory = GetExistedDirectory();
+        var relativeName = ToRelativePath(directory.FullName);
+        directory.GetFile("Reports/Notes.txt").WriteAllText("content");
+
+        foreach (var name in new[] { relativeName, Path.Combine(directory.FullName, "..", directory.Name) })
+        {
+            var other = FileSystem.Local.GetDirectory(name);
+            var (source, destination) = mounted ? (Mount(other), Mount(directory)) : (other, directory);
+
+            await TransferAsync(operation, async, source.GetFile("Reports/Notes.txt"), destination.GetFile("Reports/Notes.txt"));
+            await TransferAsync(operation, async, destination.GetDirectory("Reports"), source.GetDirectory("Reports"));
+            await TransferAsync(operation, async, destination.GetFiles("*", true).Single(), destination.GetFile("Reports/Notes.txt"));
+
+            if (mounted)
+                await TransferAsync(operation, async, source.GetFiles("*", true).Single(), source.GetFile("Reports/Notes.txt"));
+
+            Assert.Equal("content", directory.GetFile("Reports/Notes.txt").ReadAllText());
+        }
+    }
+
+    [Theory]
+    [InlineData("notes.", "Notes", false)]
+    [InlineData("notes.", "Notes", true)]
+    [InlineData("notes ", "notes", false)]
+    [InlineData("notes ", "notes", true)]
+    public async Task NameThatWindowsChanges_ThrowsIOExceptionAsync(string name, string existingName, bool async)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var source = CreateDirectory("/reports", (name, "source"), ("archive/" + name + "/summary.txt", "summary"));
+        var destination = GetExistedDirectory(async ? 1 : 0);
+        destination.GetFile(existingName).WriteAllText("existing");
+        destination.GetFile("archive/" + existingName + "/existing.txt").WriteAllText("existing");
+
+        foreach (var target in new[] { destination, Mount(destination) })
+        {
+            await Assert.ThrowsAsync<IOException>(() => SyncAsync(async, source, target, FileSystemSynchronizeMode.OneWay, []));
+            await Assert.ThrowsAsync<IOException>(() => TransferAsync(nameof(FileSystemExtensions.Copy), async, source.GetDirectory("archive/" + name), target.GetDirectory("archive/" + name)));
+            await Assert.ThrowsAsync<IOException>(() => TransferAsync(nameof(FileSystemExtensions.Copy), async, source.GetFile(name), target.GetFile(name)));
+        }
+
+        Assert.Equal("existing", destination.GetFile(existingName).ReadAllText());
+        Assert.Equal("existing", destination.GetFile("archive/" + existingName + "/existing.txt").ReadAllText());
+    }
+
+    [Theory]
+    [InlineData(".", false)]
+    [InlineData(".", true)]
+    [InlineData(" ", false)]
+    [InlineData(" ", true)]
+    public async Task Move_OntoNameThatWindowsChanges_KeepsBothSidesAsync(string suffix, bool async)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var directory = GetExistedDirectory(async ? 1 : 0);
+        directory.GetFile("draft.txt").WriteAllText("draft");
+        directory.GetFile("notes").WriteAllText("notes");
+        directory.GetFile("incoming/january.txt").WriteAllText("january");
+        directory.GetFile("reports/summary.txt").WriteAllText("summary");
+
+        await Assert.ThrowsAsync<IOException>(() => TransferAsync(nameof(FileSystemExtensions.Move), async, directory.GetFile("draft.txt"), directory.GetFile("notes" + suffix)));
+        await Assert.ThrowsAsync<IOException>(() => TransferAsync(nameof(FileSystemExtensions.Move), async, directory.GetDirectory("incoming"), directory.GetDirectory("reports" + suffix)));
+        await Assert.ThrowsAsync<IOException>(() => TransferAsync(nameof(FileSystemExtensions.Move), async, directory.GetDirectory("incoming"), directory.GetDirectory("archive" + suffix)));
+
+        Assert.Equal(["draft.txt=draft", "incoming/january.txt=january", "notes=notes", "reports/summary.txt=summary"], GetContent(directory));
+    }
+
+    [Theory]
+    [MemberData(nameof(Operations))]
+    public async Task NameThatWindowsChanges_AsksTheExceptionResolverAsync(string operation, bool async)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var source = CreateDirectory("/incoming", ("january.txt", "january"), ("notes.", "notes"), ("NUL", "nothing"), ("summary.txt", "summary"));
+        var destination = GetExistedDirectory();
+        var failed = new List<string>();
+
+        FileSystemExceptionResolveMode Skip(IFileSystemLink from, IFileSystemLink to, Exception exception, int attempt)
+        {
+            Assert.IsType<IOException>(exception);
+            failed.Add(from.Name);
+            return FileSystemExceptionResolveMode.Skip;
+        }
+
+        await ((operation, async) switch
+        {
+            (nameof(FileSystemExtensions.Copy), true) => source.CopyAsync(destination, true, Skip),
+            (nameof(FileSystemExtensions.Copy), false) => Task.Run(() => source.Copy(destination, true, Skip)),
+            (nameof(FileSystemExtensions.Move), true) => source.MoveAsync(destination, true, Skip),
+            (nameof(FileSystemExtensions.Move), false) => Task.Run(() => source.Move(destination, true, Skip)),
+            _ => SyncAsync(async, source, destination, FileSystemSynchronizeMode.OneWay, [], Skip)
+        });
+
+        Assert.Equal(["NUL", "notes."], failed.Order(StringComparer.Ordinal));
+        Assert.Equal(["january.txt=january", "summary.txt=summary"], GetContent(destination));
+        if (operation == nameof(FileSystemExtensions.Move))
+            Assert.Equal(["NUL=nothing", "notes.=notes"], GetContent(source));
+    }
+}
 
 [Trait("Provider", "Local")]
 [Trait("Category", nameof(FileSystem))]

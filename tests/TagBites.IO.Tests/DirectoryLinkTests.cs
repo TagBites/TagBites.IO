@@ -411,6 +411,28 @@ public abstract class DirectoryLinkTests : UnitTestBase
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RelativePath_SameFile_KeepsTheContentAsync(bool async)
+    {
+        if (HasRootedPaths)
+            return;
+
+        await CheckRelativeNameOfTheSameFileAsync(GetNameRelativeToWorkingDirectory(), async);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RelativePath_NameInOtherLetterCase_TransfersTheContentAsync(bool async)
+    {
+        if (HasRootedPaths || DefaultFileSystem.UsesDriveLetters)
+            return;
+
+        await CheckRelativeNameInOtherLetterCaseAsync(GetNameRelativeToWorkingDirectory(), async);
+    }
+
+    [Theory]
     [InlineData("", false)]
     [InlineData("", true)]
     [InlineData("./", false)]
@@ -486,6 +508,34 @@ public abstract class DirectoryLinkTests : UnitTestBase
 
         for (var i = 0; i < fileCount; i++)
             Assert.Equal(BuildPayload((byte)('A' + i), fileSize), destination.GetFile($"payload-{i}.bin").ReadAllBytes());
+    }
+
+    [Theory]
+    [MemberData(nameof(CopyAndMoveWithFlag))]
+    [Trait("Category", nameof(FileSystemExtensions))]
+    public async Task Transfer_DirectoryOntoItself_KeepsTheContentAsync(string operation, bool async, bool mounted)
+    {
+        var directory = mounted ? Mount(GetExistedDirectory()) : GetExistedDirectory();
+        directory.GetFile("Reports/2026/Notes.txt").WriteAllText("content");
+
+        await TransferAsync(operation, async, directory.GetDirectory("Reports"), directory.GetDirectory("Reports"));
+
+        Assert.Equal("content", directory.GetFile("Reports/2026/Notes.txt").ReadAllText());
+    }
+
+    [Theory]
+    [MemberData(nameof(CopyAndMoveWithFlag))]
+    [Trait("Category", nameof(FileSystemExtensions))]
+    public async Task Transfer_DirectoryNameCaseChange_KeepsTheContentAsync(string operation, bool async, bool mounted)
+    {
+        var directory = mounted ? Mount(GetExistedDirectory()) : GetExistedDirectory();
+        directory.GetFile("Reports/2026/Notes.txt").WriteAllText("content");
+
+        await TransferAsync(operation, async, directory.GetDirectory("Reports"), directory.GetDirectory("reports"));
+
+        Assert.Equal("content", directory.GetFile("reports/2026/Notes.txt").ReadAllText());
+        if (operation == nameof(FileSystemExtensions.Move))
+            Assert.Equal("reports", Assert.Single(directory.GetLinks()).Name);
     }
 
     private static byte[] BuildPayload(byte seed, int size)
@@ -1216,6 +1266,52 @@ public abstract class DirectoryLinkTests : UnitTestBase
 
     protected virtual string GetNameRelativeToWorkingDirectory([CallerMemberName] string memberName = "", [CallerLineNumber] int lineNumber = 0) => GetName(null, memberName, lineNumber);
 
+    private async Task CheckRelativeNameOfTheSameFileAsync(string name, bool async)
+    {
+        var directory = DefaultFileSystem.GetDirectory(name);
+        var sameDirectory = DefaultFileSystem.GetDirectory(PathUtils.Combine(WorkingDirectory, name));
+        var file = directory.GetFile("notes.txt");
+        file.WriteAllText("notes");
+
+        if (async)
+        {
+            await file.MoveAsync(sameDirectory.GetFile("notes.txt"), true);
+            await sameDirectory.GetFile("notes.txt").CopyAsync(DefaultFileSystem.GetFile($"./{name}/notes.txt"), true);
+            await directory.CopyAsync(sameDirectory, true);
+        }
+        else
+        {
+            file.Move(sameDirectory.GetFile("notes.txt"), true);
+            sameDirectory.GetFile("notes.txt").Copy(DefaultFileSystem.GetFile($"./{name}/notes.txt"), true);
+            directory.Copy(sameDirectory, true);
+        }
+
+        Assert.Equal("notes", DefaultFileSystem.GetFile(file.FullName).ReadAllText());
+        sameDirectory.Delete(true);
+    }
+    private async Task CheckRelativeNameInOtherLetterCaseAsync(string name, bool async)
+    {
+        var source = DefaultFileSystem.GetFile(name + "-a.txt");
+        var destination = DefaultFileSystem.GetFile(name + "-A.txt");
+        source.WriteAllText("notes");
+        destination.WriteAllText("summary");
+
+        if (async)
+            await source.CopyAsync(destination, true);
+        else
+            source.Copy(destination, true);
+        Assert.Equal("notes", DefaultFileSystem.GetFile(destination.FullName).ReadAllText());
+
+        source.WriteAllText("report");
+        if (async)
+            await source.MoveAsync(destination, true);
+        else
+            source.Move(destination, true);
+        Assert.Equal("report", DefaultFileSystem.GetFile(destination.FullName).ReadAllText());
+        Assert.False(DefaultFileSystem.GetFile(source.FullName).Exists);
+
+        destination.Delete();
+    }
     private async Task CheckRequestedNamesAsync(string name, bool async)
     {
         var directory = DefaultFileSystem.GetDirectory(name);
