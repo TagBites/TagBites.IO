@@ -875,6 +875,142 @@ public class FileSystemTests
 
     #endregion
 
+    #region Names the Windows host rejects
+
+    [Theory]
+    [InlineData("report:2026.txt")]
+    [InlineData("a*b?c<d>|\".txt")]
+    public void GetFile_NameTheHostRejects_IsAddressableAndRoundTrips(string name)
+    {
+        var fileSystem = MemoryFileSystem.CreateMemory();
+        var directory = fileSystem.GetDirectory("/reports");
+        directory.Create();
+
+        var file = fileSystem.GetFile("/reports/" + name);
+        file.WriteAllText("content");
+
+        Assert.Equal(name, file.Name);
+        Assert.Equal("/reports", file.ParentFullName);
+
+        var listed = Assert.Single(directory.GetFiles());
+        Assert.Equal(file.FullName, listed.FullName);
+        Assert.Equal("content", fileSystem.GetFile(listed.FullName).ReadAllText());
+    }
+
+    [Theory]
+    [InlineData("C:")]
+    [InlineData("2026-08-03T14:00:00Z")]
+    public void GetDirectory_ColonInName_IsAddressable(string name)
+    {
+        var fileSystem = MemoryFileSystem.CreateMemory();
+        var directory = fileSystem.GetDirectory("/" + name);
+        directory.Create();
+
+        directory.GetFile("report.csv").WriteAllText("content");
+
+        Assert.Equal(name, directory.Name);
+        Assert.Equal("/", directory.ParentFullName);
+        Assert.Equal("content", fileSystem.GetFile($"/{name}/report.csv").ReadAllText());
+        Assert.Equal([$"/{name}", $"/{name}/report.csv"], fileSystem.Root!.GetLinks(recursive: true).Select(x => x.FullName).Order());
+    }
+
+    #endregion
+
+    #region Relative segments
+
+    [Theory]
+    [InlineData("/docs/../notes.txt", "/notes.txt")]
+    [InlineData("docs\\..\\notes.txt", "/notes.txt")]
+    [InlineData("/../../notes.txt", "/notes.txt")]
+    [InlineData("/docs/./2026/../notes.txt", "/docs/notes.txt")]
+    [InlineData("/docs/2026/./../notes.txt", "/docs/notes.txt")]
+    [InlineData("./notes.txt", "/notes.txt")]
+    [InlineData("/docs/./notes.txt", "/docs/notes.txt")]
+    [InlineData("docs\\.\\notes.txt", "/docs/notes.txt")]
+    [InlineData("/docs/..notes/a..b.txt", "/docs/..notes/a..b.txt")]
+    [InlineData("/docs/.../notes.txt", "/docs/.../notes.txt")]
+    [InlineData("/.docs/.notes", "/.docs/.notes")]
+    [InlineData("/docs./notes.", "/docs./notes.")]
+    public void GetFile_RelativeSegment_IsResolvedBelowTheRoot(string fullName, string expected)
+    {
+        var fileSystem = MemoryFileSystem.CreateMemory();
+
+        Assert.Equal(expected, fileSystem.GetFile(fullName).FullName);
+        Assert.Equal(expected, fileSystem.GetDirectory(fullName).FullName);
+        Assert.Equal(expected, fileSystem.GetDirectory("/").GetFile(fullName).FullName);
+    }
+
+    [Theory]
+    [InlineData("..", "/")]
+    [InlineData("/docs/../..", "/")]
+    [InlineData("/docs/2026/..", "/docs")]
+    [InlineData(".", "/")]
+    [InlineData("/docs/.", "/docs")]
+    public void GetDirectory_TrailingRelativeSegment_IsResolvedBelowTheRoot(string fullName, string expected)
+    {
+        Assert.Equal(expected, MemoryFileSystem.CreateMemory().GetDirectory(fullName).FullName);
+    }
+
+    [Theory]
+    [InlineData("..")]
+    [InlineData("/docs/..")]
+    [InlineData(".")]
+    [InlineData("/docs/.")]
+    public async Task GetFile_RelativeSegmentAsFileName_ThrowsArgumentExceptionAsync(string fullName)
+    {
+        foreach (var fileSystem in new[] { MemoryFileSystem.CreateMemory(), new FileSystem(new FakeSyncOperations()) })
+        {
+            Assert.Throws<ArgumentException>(() => fileSystem.GetFile(fullName));
+            await Assert.ThrowsAsync<ArgumentException>(() => fileSystem.GetFileAsync(fullName));
+        }
+    }
+
+    [Fact]
+    public void GetFile_ParentSegmentWithoutRootedPaths_IsKept()
+    {
+        var fileSystem = new FileSystem(new FakeSyncOperations());
+
+        Assert.Equal("docs/../notes.txt", fileSystem.GetFile("docs/../notes.txt").FullName);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RootedPaths_ProviderReportsNamesWithoutLeadingSeparator_LinksAreRootedAsync(bool async)
+    {
+        var fileSystem = new FileSystem(new RelativeNameOperations(MemoryFileSystem.CreateMemory()));
+        fileSystem.GetDirectory("reports/2026").Create();
+        var root = fileSystem.GetDirectory("/");
+
+        var links = async ? await root.GetLinksAsync("*", true) : root.GetLinks("*", true);
+        var existing = async ? await fileSystem.GetExistingAsync("reports/2026") : fileSystem.GetExisting("reports/2026");
+
+        Assert.Equal(["/reports", "/reports/2026"], links.Select(x => x.FullName).Order());
+        Assert.Equal("/reports/2026", existing!.FullName);
+        Assert.Equal("/reports", existing.Parent!.FullName);
+    }
+
+    #endregion
+
+    #region Relative names
+
+    [Theory]
+    [InlineData("/reports/2026/summary", "/", "reports/2026/summary")]
+    [InlineData("/reports/2026/summary", "/reports", "2026/summary")]
+    [InlineData("/reports", "/reports", "")]
+    [InlineData("/", "/", "")]
+    [InlineData("/reports/2026/summary", "/archive", null)]
+    [InlineData("/reports-2026", "/reports", null)]
+    [InlineData("/reports", "/reports/2026", null)]
+    public void GetRelativeNameTo_VariousLinks_CorrectResult(string fullName, string parentFullName, string? expected)
+    {
+        var fileSystem = MemoryFileSystem.CreateMemory();
+
+        Assert.Equal(expected, fileSystem.GetDirectory(fullName).GetRelativeNameTo(fileSystem.GetDirectory(parentFullName)));
+    }
+
+    #endregion
+
     #region Listing validation
 
     [Fact]
@@ -930,6 +1066,21 @@ public class FileSystemTests
         var links = directory.FileSystem.GetLinksCore([info], directory, true);
 
         Assert.Equal("/reports/2026/summary", Assert.Single(links).FullName);
+    }
+
+    [Theory]
+    [InlineData("/reports/../up", false)]
+    [InlineData("/reports/..", false)]
+    [InlineData("/reports/2026/../../up", true)]
+    [InlineData("/reports/.", false)]
+    [InlineData("/reports/2026/./up", true)]
+    public void GetLinksCore_RelativeSegment_IsSkipped(string fullName, bool recursive)
+    {
+        var directory = CreateListedDirectory();
+
+        var links = directory.FileSystem.GetLinksCore([new FakeLinkInfo(fullName, true), new FakeLinkInfo("/reports/2026", true)], directory, recursive);
+
+        Assert.Equal("/reports/2026", Assert.Single(links).FullName);
     }
 
     private static DirectoryLink CreateListedDirectory()
@@ -1106,4 +1257,14 @@ public class FileSystemTests
     }
 
     #endregion
+    private sealed class RelativeNameOperations(FileSystem inner) : ProxyFileSystemOperations(inner)
+    {
+        public override IFileSystemStructureLinkInfo? GetLinkInfo(string fullName) => base.GetLinkInfo(fullName) is { } info ? ToRelative(info) : null;
+        public override Task<IFileSystemStructureLinkInfo?> GetLinkInfoAsync(string fullName) => Task.FromResult(GetLinkInfo(fullName));
+        public override IList<IFileSystemStructureLinkInfo> GetLinks(DirectoryLink directory, FileSystem.ListingOptions options) => base.GetLinks(directory, options).Select(ToRelative).ToList();
+        public override Task<IList<IFileSystemStructureLinkInfo>> GetLinksAsync(DirectoryLink directory, FileSystem.ListingOptions options) => Task.FromResult(GetLinks(directory, options));
+        public override IFileSystemStructureLinkInfo CreateDirectory(DirectoryLink directory) => ToRelative(base.CreateDirectory(directory));
+
+        private static IFileSystemStructureLinkInfo ToRelative(IFileSystemStructureLinkInfo info) => new FakeLinkInfo(info.FullName.Length > 1 ? info.FullName.TrimStart('/') : info.FullName, info.IsDirectory);
+    }
 }

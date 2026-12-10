@@ -26,7 +26,7 @@ public sealed class DirectoryLink : FileSystemStructureLink
     public FileSystemStructureLink? GetExistingLink(string relativeFullName)
     {
         var fullName = FileSystem.CombinePathInternal(FullName, relativeFullName);
-        return fullName == FullName
+        return IsThisDirectory(relativeFullName, fullName)
             ? this
             : FileSystem.GetExisting(fullName);
     }
@@ -38,7 +38,7 @@ public sealed class DirectoryLink : FileSystemStructureLink
     public Task<FileSystemStructureLink?> GetExistingLinkAsync(string relativeFullName)
     {
         var fullName = FileSystem.CombinePathInternal(FullName, relativeFullName);
-        return fullName == FullName
+        return IsThisDirectory(relativeFullName, fullName)
             ? Task.FromResult((FileSystemStructureLink?)this)
             : FileSystem.GetExistingAsync(fullName);
     }
@@ -50,8 +50,10 @@ public sealed class DirectoryLink : FileSystemStructureLink
     /// <returns>A <see cref="FileLink"/> object representing a link to a file.</returns>
     public FileLink GetFile(string relativeFileName)
     {
+        PathUtils.ArgumentEndsWithName(relativeFileName, nameof(relativeFileName));
+
         var fullName = FileSystem.CombinePathInternal(FullName, relativeFileName);
-        return fullName == FullName
+        return IsThisDirectory(relativeFileName, fullName)
             ? new FileLink(FileSystem, new FileSystem.ExistsAsDifferentFileSystemLinkInfo(fullName, true))
             : FileSystem.GetFile(fullName);
     }
@@ -62,8 +64,10 @@ public sealed class DirectoryLink : FileSystemStructureLink
     /// <returns>A <see cref="Task"/> of <see cref="FileLink"/> object representing a link to a file.</returns>
     public Task<FileLink> GetFileAsync(string relativeFileName)
     {
+        PathUtils.ArgumentEndsWithName(relativeFileName, nameof(relativeFileName));
+
         var fullName = FileSystem.CombinePathInternal(FullName, relativeFileName);
-        return fullName == FullName
+        return IsThisDirectory(relativeFileName, fullName)
             ? Task.FromResult(new FileLink(FileSystem, new FileSystem.ExistsAsDifferentFileSystemLinkInfo(fullName, true)))
             : FileSystem.GetFileAsync(fullName);
     }
@@ -166,4 +170,6 @@ public sealed class DirectoryLink : FileSystemStructureLink
 
     private protected override IFileSystemStructureLinkInfo GetInfo() => FileSystem.GetDirectoryInfoInternal(FullName);
     private protected override Task<IFileSystemStructureLinkInfo> GetInfoAsync() => FileSystem.GetDirectoryInfoAsyncInternal(FullName);
+
+    private bool IsThisDirectory(string? relativeName, string fullName) => fullName == FullName && (relativeName == null || !PathUtils.HasRelativeSegment(relativeName));
 }

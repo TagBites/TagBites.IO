@@ -24,12 +24,12 @@ public sealed class FileLink : FileSystemStructureLink, IFileResourceLink
     /// Gets the name without extension part of the file.
     /// </summary>
     /// <returns>A string containing the name without extension part of the file.</returns>
-    public string NameWithoutExtension => PathUtils.GetFileNameWithoutExtension(FullName);
+    public string NameWithoutExtension => PathUtils.GetFileNameWithoutExtension(Name);
     /// <summary>
     /// Gets the extension part of the file.
     /// </summary>
     /// <returns>A string containing the extension part of the file.</returns>
-    public string? Extension => PathUtils.GetExtension(FullName);
+    public string? Extension => PathUtils.GetExtension(Name);
 
     /// <summary>
     /// Gets the hash value for the file.

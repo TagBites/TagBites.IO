@@ -158,4 +158,14 @@ public class UnitTestBase : IDisposable
     }
 
     #endregion
+
+    protected static DirectoryLink Mount(DirectoryLink directory) => Mount(("mounted", directory)).GetDirectory("mounted");
+    protected static DirectoryLink Mount(params (string Name, FileSystemStructureLink Link)[] entries)
+    {
+        var directory = new VirtualDirectory();
+        foreach (var (name, link) in entries)
+            directory.Entries.Add(link is FileLink file ? new VirtualDirectoryEntry(file, name) : new VirtualDirectoryEntry((DirectoryLink)link, name));
+
+        return directory.ToDirectory();
+    }
 }

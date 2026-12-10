@@ -37,6 +37,25 @@ public class VirtualFileSystemTests
         Assert.Null(operations.GetLinkInfo("xmounted/file.txt"));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetDirectory_NameWithoutLeadingSeparator_BelongsToTheRootAsync(bool async)
+    {
+        var (_, root) = CreateMountedRoot();
+        var fileSystem = root.FileSystem;
+
+        var directory = async ? await fileSystem.GetDirectoryAsync("mounted") : fileSystem.GetDirectory("mounted");
+        var existing = async ? await fileSystem.GetExistingAsync("mounted") : fileSystem.GetExisting("mounted");
+
+        Assert.True(fileSystem.Features.HasFlag(FileSystemFeatures.RootedPaths));
+        Assert.Equal(root, fileSystem.Root);
+        Assert.Equal("/mounted", directory.FullName);
+        Assert.Equal(directory, existing);
+        Assert.Equal(root, directory.Parent);
+        Assert.Equal(root, existing!.Parent);
+    }
+
     [Fact]
     public void ToDirectory_Aliases_AllNamesResolveToSameContent()
     {
@@ -914,6 +933,69 @@ public class VirtualFileSystemTests
 
     #endregion
 
+    #region Mount boundary
+
+    [Theory]
+    [InlineData("/mounted/.")]
+    public void Delete_AnotherSpellingOfTheMountedDirectory_KeepsIt(string fullName)
+    {
+        var directory = MemoryFileSystem.CreateMemory().GetDirectory("/reports");
+        directory.GetFile("notes.txt").WriteAllText("notes");
+
+        Record.Exception(() => Mount(directory).FileSystem.GetDirectory(fullName).Delete(true));
+
+        Assert.Equal("notes", directory.GetFile("notes.txt").ReadAllText());
+    }
+
+    [Theory]
+    [InlineData("mounted/../notes.txt")]
+    [InlineData("mounted/docs/../../notes.txt")]
+    [InlineData("/mounted\\..\\notes.txt")]
+    public void ParentSegment_MountedDirectory_StaysInsideTheMount(string fullName)
+    {
+        var parent = MemoryFileSystem.CreateMemory().GetDirectory("/");
+        parent.GetFile("notes.txt").WriteAllText("outside");
+        parent.GetDirectory("inside/docs").Create();
+
+        var root = Mount(parent.GetDirectory("inside"));
+        var directoryName = fullName.Remove(fullName.Length - "/notes.txt".Length);
+
+        Assert.False(root.GetFile(fullName).Exists);
+        Assert.Null(root.GetExistingLink(fullName));
+        Assert.Null(root.FileSystem.GetExisting(fullName));
+        Assert.DoesNotContain(root.GetDirectory(directoryName).GetLinks(), x => x.Name == "notes.txt");
+
+        Record.Exception(() => root.GetFile(fullName).WriteAllText("changed"));
+        Record.Exception(() => root.GetDirectory(directoryName).Delete(true));
+        Assert.Equal("outside", parent.GetFile("notes.txt").ReadAllText());
+    }
+
+    [Theory]
+    [InlineData("mounted/../notes.txt")]
+    [InlineData("mounted/docs/../../notes.txt")]
+    public async Task GetExistingAsync_ParentSegmentOfMountedDirectory_StaysInsideTheMountAsync(string fullName)
+    {
+        var parent = MemoryFileSystem.CreateMemory().GetDirectory("/");
+        parent.GetFile("notes.txt").WriteAllText("outside");
+        parent.GetDirectory("inside/docs").Create();
+        var root = Mount(parent.GetDirectory("inside"));
+
+        var file = await root.FileSystem.GetFileAsync(fullName);
+        var directory = await root.FileSystem.GetDirectoryAsync(fullName);
+
+        Assert.Null(await root.FileSystem.GetExistingAsync(fullName));
+        Assert.Null(await root.GetExistingLinkAsync(fullName));
+        Assert.False(file.Exists);
+        Assert.False(directory.Exists);
+        Assert.Equal("/notes.txt", file.FullName);
+        Assert.Equal("/notes.txt", directory.FullName);
+
+        await Record.ExceptionAsync(() => file.WriteAllTextAsync("changed"));
+        Assert.Equal("outside", parent.GetFile("notes.txt").ReadAllText());
+    }
+
+    #endregion
+
     #region Helpers
 
     private static (FileSystem Backing, DirectoryLink Root) CreateMountedRoot()
@@ -926,11 +1008,12 @@ public class VirtualFileSystemTests
         var backing = VersioningFileSystemOperations.CreateFileSystem(out operations);
         return (backing, Mount(backing));
     }
-    private static DirectoryLink Mount(FileSystem backing)
+    private static DirectoryLink Mount(FileSystem backing) => Mount(backing.GetDirectory("/"));
+    private static DirectoryLink Mount(DirectoryLink backing)
     {
         var virtualDirectory = new VirtualDirectory
         {
-            Entries = { new VirtualDirectoryEntry(backing.GetDirectory("/"), "mounted") }
+            Entries = { new VirtualDirectoryEntry(backing, "mounted") }
         };
         return virtualDirectory.ToDirectory();
     }

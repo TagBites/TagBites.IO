@@ -97,6 +97,7 @@ public sealed class FileSystem : IDisposable
 
     internal char DirectorySeparator { get; }
     internal string DirectorySeparatorString { get; }
+    internal bool UsesDriveLetters { get; }
 
     /// <summary>
     /// Occurs when a file/directory is creating.
@@ -268,6 +269,7 @@ public sealed class FileSystem : IDisposable
             SupportsSynchronousCalls = proxy.System.SupportsSynchronousCalls;
 
             CustomPathOperation = proxy.System.CustomPathOperation;
+            UsesDriveLetters = proxy.System.UsesDriveLetters;
         }
         else
         {
@@ -289,6 +291,7 @@ public sealed class FileSystem : IDisposable
             SupportsSynchronousCalls = operations is IFileSystemReadOperations;
 
             CustomPathOperation = operations as IFileSystemCustomPathOperations;
+            UsesDriveLetters = operations is LocalFileSystemOperations { IsWindows: true };
         }
 
         // Cache
@@ -309,7 +312,7 @@ public sealed class FileSystem : IDisposable
     /// <param name="fullName">Full name including directory.</param>
     public FileSystemStructureLink? GetExisting(string fullName)
     {
-        PathUtils.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
+        PathUtils.ArgumentIsValidDirectoryName(fullName, nameof(fullName), UsesDriveLetters);
 
         var info = ReadOperations.GetLinkInfo(CorrectPathInternal(fullName));
         return GetExistingCore(info);
@@ -320,7 +323,7 @@ public sealed class FileSystem : IDisposable
     /// <param name="fullName">Full name including directory.</param>
     public async Task<FileSystemStructureLink?> GetExistingAsync(string fullName)
     {
-        PathUtils.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
+        PathUtils.ArgumentIsValidDirectoryName(fullName, nameof(fullName), UsesDriveLetters);
 
         fullName = CorrectPathInternal(fullName);
         var info = await ReadOperationsAsync.GetLinkInfoAsync(fullName).ConfigureAwait(false);
@@ -347,7 +350,7 @@ public sealed class FileSystem : IDisposable
     /// <param name="fullName">Full name including directory.</param>
     public FileLink GetFile(string fullName)
     {
-        PathUtils.ArgumentIsValidFullFileName(fullName, nameof(fullName));
+        PathUtils.ArgumentIsValidFullFileName(fullName, nameof(fullName), UsesDriveLetters);
 
         return new FileLink(this, CorrectPathInternal(fullName));
     }
@@ -358,7 +361,7 @@ public sealed class FileSystem : IDisposable
     /// <remarks>The returned link carries the same <see cref="FileSystemStructureLink.FullName"/> as the one from <see cref="GetFile"/>.</remarks>
     public async Task<FileLink> GetFileAsync(string fullName)
     {
-        PathUtils.ArgumentIsValidFullFileName(fullName, nameof(fullName));
+        PathUtils.ArgumentIsValidFullFileName(fullName, nameof(fullName), UsesDriveLetters);
 
         var file = new FileLink(this, CorrectPathInternal(fullName));
         await file.LoadInfoAsync().ConfigureAwait(false);
@@ -372,7 +375,7 @@ public sealed class FileSystem : IDisposable
     /// <param name="fullName">Full name including parent directories.</param>
     public DirectoryLink GetDirectory(string fullName)
     {
-        PathUtils.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
+        PathUtils.ArgumentIsValidDirectoryName(fullName, nameof(fullName), UsesDriveLetters);
         return new DirectoryLink(this, CorrectPathInternal(fullName));
     }
     /// <summary>
@@ -382,7 +385,7 @@ public sealed class FileSystem : IDisposable
     /// <remarks>The returned link carries the same <see cref="FileSystemStructureLink.FullName"/> as the one from <see cref="GetDirectory"/>.</remarks>
     public async Task<DirectoryLink> GetDirectoryAsync(string fullName)
     {
-        PathUtils.ArgumentIsValidDirectoryName(fullName, nameof(fullName));
+        PathUtils.ArgumentIsValidDirectoryName(fullName, nameof(fullName), UsesDriveLetters);
 
         var directory = new DirectoryLink(this, CorrectPathInternal(fullName));
         await directory.LoadInfoAsync().ConfigureAwait(false);
@@ -404,18 +407,27 @@ public sealed class FileSystem : IDisposable
             ? CustomPathOperation.CorrectPath(path)
             : PathUtils.CorrectSeparators(path, DirectorySeparator);
 
-        return HasRootedPaths && correctPath.Length > 0 && correctPath[0] != DirectorySeparator
+        if (!HasRootedPaths || correctPath.Length == 0)
+            return correctPath;
+
+        if (PathUtils.HasRelativeSegment(correctPath))
+            return PathUtils.ResolveRelativeSegments(correctPath, DirectorySeparator);
+
+        return correctPath[0] != DirectorySeparator
             ? DirectorySeparatorString + correctPath
             : correctPath;
     }
     internal string? GetDirectoryName(string path)
     {
-        var index = PathUtils.GetLastDirectorySeparator(path);
+        var index = PathUtils.GetLastDirectorySeparator(path, UsesDriveLetters);
         if (index == -1)
             return null;
 
-        if (Operations is LocalFileSystemOperations { IsWindows: true })
+        if (UsesDriveLetters)
         {
+            if (path[index] == System.IO.Path.VolumeSeparatorChar)
+                return null;
+
             var newPath = index == 0 && path.Length > 1
                 ? path[0].ToString()
                 : path.Substring(0, index + (index == 2 && path[index - 1] == System.IO.Path.VolumeSeparatorChar ? 1 : 0));
@@ -436,7 +448,7 @@ public sealed class FileSystem : IDisposable
             return newPath;
         }
     }
-    internal string CombinePathInternal(string path1, string path2) => CorrectPathInternal(PathUtils.Combine(path1, path2, DirectorySeparator));
+    internal string CombinePathInternal(string path1, string path2) => CorrectPathInternal(PathUtils.Combine(path1, path2, DirectorySeparator, UsesDriveLetters));
     internal string GetPathPrefix(string path) => path.Length > 0 && path[path.Length - 1] != DirectorySeparator ? path + DirectorySeparator : path;
 
     internal IFileSystemStructureLinkInfo GetFileInfoInternal(string fullName)
@@ -1040,7 +1052,7 @@ public sealed class FileSystem : IDisposable
                     // Search Pattern
                     if (options is { SearchPatternHandled: false, HasSearchPattern: true })
                     {
-                        if (!WildcardUtils.EqualsWildcard(PathUtils.GetFileName(item.FullName), options.SearchPattern!, true))
+                        if (!WildcardUtils.EqualsWildcard(PathUtils.GetFileName(item.FullName, UsesDriveLetters), options.SearchPattern!, true))
                             continue;
                     }
 
@@ -1098,7 +1110,7 @@ public sealed class FileSystem : IDisposable
                     // Search Pattern
                     if (options is { SearchPatternHandled: false, HasSearchPattern: true })
                     {
-                        if (!WildcardUtils.EqualsWildcard(PathUtils.GetFileName(item.FullName), options.SearchPattern!, true))
+                        if (!WildcardUtils.EqualsWildcard(PathUtils.GetFileName(item.FullName, UsesDriveLetters), options.SearchPattern!, true))
                             continue;
                     }
 
@@ -1119,6 +1131,7 @@ public sealed class FileSystem : IDisposable
     internal List<FileSystemStructureLink> GetLinksCore(IList<IFileSystemStructureLinkInfo> sources, DirectoryLink directoryLink, bool recursive)
     {
         var items = sources
+            .Where(x => !HasRootedPaths || !PathUtils.HasRelativeSegment(x.FullName))
             .Select(x => GetLinkCore(directoryLink, x, recursive))
             .ToList();
 

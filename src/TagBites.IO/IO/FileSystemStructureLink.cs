@@ -61,7 +61,7 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     {
         get
         {
-            var name = PathUtils.GetFileName(FullName);
+            var name = PathUtils.GetFileName(FullName, FileSystem.UsesDriveLetters);
             if (string.IsNullOrEmpty(name) && Type == FileSystemLinkType.Directory)
                 return FullName;
             return name;
@@ -229,13 +229,25 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     /// Retrieves a relative name of directory associated with specified link.
     /// </summary>
     /// <param name="parent">The link to the directory</param>
-    /// <returns>A <see cref="string"/> containing a relative name of directory associated with specified link.</returns>
+    /// <returns>The name of the file/directory relative to <paramref name="parent"/>, or <see langword="null" /> if it is outside that directory.</returns>
     public string? GetRelativeNameTo(DirectoryLink parent)
     {
         var prefix = FileSystem.GetPathPrefix(parent.FullName);
-        return PathUtils.IsParentDirectory(prefix, parent.FullName, parent.FileSystem.DirectorySeparator)
-            ? FullName.Remove(0, prefix.Length)
-            : null;
+        var separator = parent.FileSystem.DirectorySeparator;
+
+        if (!PathUtils.IsParentDirectory(prefix, FullName, separator)
+            && !(PathUtils.IsParentDirectory(prefix, FullName, separator, StringComparison.OrdinalIgnoreCase) && FileSystem.UsesDriveLetters))
+        {
+            return null;
+        }
+
+        var name = FullName.Length > prefix.Length
+            ? FullName.Substring(prefix.Length)
+            : string.Empty;
+
+        return PathUtils.LeadsAbove(name, separator)
+            ? null
+            : name;
     }
 
     /// <inheritdoc />

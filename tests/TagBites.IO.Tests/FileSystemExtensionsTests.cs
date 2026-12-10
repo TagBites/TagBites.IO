@@ -1300,6 +1300,45 @@ public class FileSystemExtensionsTests : UnitTestBase
         Assert.True(result.Exists);
     }
 
+    [Theory]
+    [InlineData("archive\\notes.txt", false)]
+    [InlineData("archive\\notes.txt", true)]
+    [InlineData("archive/notes.txt", false)]
+    [InlineData("archive/notes.txt", true)]
+    [InlineData("..", false)]
+    [InlineData("..", true)]
+    [InlineData(".", false)]
+    [InlineData(".", true)]
+    [Trait("Category", nameof(FileSystemExtensions.Rename))]
+    public async Task Rename_NameIsNotASingleSegment_ThrowsArgumentExceptionAsync(string newName, bool async)
+    {
+        var directory = MemoryFileSystem.CreateMemory().GetDirectory("/reports");
+        directory.GetFile("2026/notes.txt").WriteAllText("notes");
+
+        foreach (var source in new FileSystemStructureLink[] { directory.GetFile("2026/notes.txt"), directory.GetDirectory("2026") })
+            await Assert.ThrowsAsync<ArgumentException>(() => async ? source.RenameAsync(newName) : Task.Run(() => source.Rename(newName)));
+
+        Assert.Equal("notes", directory.GetFile("2026/notes.txt").ReadAllText());
+    }
+
+    [Theory]
+    [InlineData("report:2026.txt", false)]
+    [InlineData("report:2026.txt", true)]
+    [InlineData("a*b?c<d>|\".txt", false)]
+    [InlineData("a*b?c<d>|\".txt", true)]
+    [Trait("Category", nameof(FileSystemExtensions.Rename))]
+    public async Task Rename_NameTheHostRejects_MovesTheContentAsync(string newName, bool async)
+    {
+        var source = MemoryFileSystem.CreateMemory().GetFile("/reports/notes.txt");
+        source.WriteAllText("notes");
+
+        var result = async ? await source.RenameAsync(newName) : source.Rename(newName);
+
+        Assert.Equal("/reports/" + newName, result.FullName);
+        Assert.Equal("notes", ((FileLink)result).ReadAllText());
+        Assert.False(source.Exists);
+    }
+
     #endregion
 
     #region ConflictResolveMode on the remaining overloads

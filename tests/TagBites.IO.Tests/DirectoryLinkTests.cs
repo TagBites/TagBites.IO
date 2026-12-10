@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using TagBites.IO.Tests.Core;
+using TagBites.Utils;
 using Xunit;
 
 namespace TagBites.IO.Tests;
@@ -7,6 +9,7 @@ namespace TagBites.IO.Tests;
 public abstract class DirectoryLinkTests : UnitTestBase
 {
     protected virtual bool HasRoot => true;
+    private string WorkingDirectory => DefaultFileSystem.ReadOperations.GetLinkInfo(".")!.FullName;
     private bool HasRootedPaths => DefaultFileSystem.Features.HasFlag(FileSystemFeatures.RootedPaths);
 
     protected DirectoryLinkTests() { }
@@ -93,6 +96,34 @@ public abstract class DirectoryLinkTests : UnitTestBase
         Assert.Equal("test", result.Name);
         Assert.Equal(FileSystemLinkType.File, result.Type);
         Assert.Equal(directory.FullName, result.ParentFullName);
+    }
+
+    [Theory]
+    [InlineData(".")]
+    [InlineData("..")]
+    [InlineData("2026/.")]
+    [InlineData("2026/..")]
+    [InlineData("2026/../")]
+    [InlineData("2026\\..\\")]
+    [InlineData("./")]
+    public async Task GetFile_LastSegmentIsNotAName_ThrowsArgumentExceptionAsync(string name)
+    {
+        var directory = GetDirectory();
+
+        Assert.Throws<ArgumentException>(() => directory.GetFile(name));
+        await Assert.ThrowsAsync<ArgumentException>(() => directory.GetFileAsync(name));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetFile_OwnNameAfterParentSegment_ReportsTheCurrentStateAsync(bool async)
+    {
+        var directory = GetDirectory();
+        var name = "../" + directory.Name;
+
+        Assert.Null(async ? await directory.GetExistingLinkAsync(name) : directory.GetExistingLink(name));
+        Assert.False((async ? await directory.GetFileAsync(name) : directory.GetFile(name)).Exists);
     }
 
     #endregion
@@ -366,6 +397,39 @@ public abstract class DirectoryLinkTests : UnitTestBase
             return;
 
         Assert.Equal(GetRoot(), DefaultFileSystem.GetDirectory("reports").Parent);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RelativePath_EveryOperation_KeepsTheRequestedNameAsync(bool async)
+    {
+        if (HasRootedPaths)
+            return;
+
+        await CheckRequestedNamesAsync(GetNameRelativeToWorkingDirectory(), async);
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("", true)]
+    [InlineData("./", false)]
+    [InlineData("./", true)]
+    public async Task GetExisting_RelativePath_ReturnsTheAbsoluteLinkAsync(string prefix, bool async)
+    {
+        if (HasRootedPaths)
+            return;
+
+        var name = GetName();
+        var file = DefaultFileSystem.GetFile(name);
+        file.WriteAllText("content");
+
+        var link = async ? await DefaultFileSystem.GetExistingAsync(prefix + name) : DefaultFileSystem.GetExisting(prefix + name);
+
+        Assert.Equal(DefaultFileSystem.GetFile(PathUtils.Combine(WorkingDirectory, name)), link);
+        Assert.Equal(WorkingDirectory, link!.Parent!.FullName);
+
+        file.Delete();
     }
 
     #endregion
@@ -1144,6 +1208,45 @@ public abstract class DirectoryLinkTests : UnitTestBase
         var link = await directory.GetExistingLinkAsync(string.Empty);
 
         Assert.Same(directory, link);
+    }
+
+    #endregion
+
+    #region Helpers
+
+    protected virtual string GetNameRelativeToWorkingDirectory([CallerMemberName] string memberName = "", [CallerLineNumber] int lineNumber = 0) => GetName(null, memberName, lineNumber);
+
+    private async Task CheckRequestedNamesAsync(string name, bool async)
+    {
+        var directory = DefaultFileSystem.GetDirectory(name);
+        var file = directory.GetFile("2026/notes.txt");
+        var movedFile = directory.GetFile("2026/summary.txt");
+        var movedDirectory = directory.GetDirectory("archive");
+        var metadata = new FileSystemLinkMetadata { LastWriteTime = new DateTime(2026, 1, 2, 3, 4, 6) };
+
+        if (async)
+        {
+            await file.WriteAllTextAsync("content");
+            await file.UpdateMetadataAsync(metadata);
+            await file.MoveAsync(movedFile);
+            await file.Parent!.MoveAsync(movedDirectory);
+        }
+        else
+        {
+            file.WriteAllText("content");
+            file.UpdateMetadata(metadata);
+            file.Move(movedFile);
+            file.Parent!.Move(movedDirectory);
+        }
+
+        var links = async ? await directory.GetLinksAsync("*", true) : directory.GetLinks("*", true);
+        Assert.Equal([movedDirectory.FullName, movedDirectory.GetFile("summary.txt").FullName], links.Select(x => x.FullName).Order());
+        Assert.StartsWith(name, links[0].FullName);
+        Assert.Equal(["summary.txt"], movedDirectory.GetLinks().Select(x => x.Name));
+        Assert.Equal("content", links.OfType<FileLink>().Single().ReadAllText());
+
+        directory.Delete(true);
+        Assert.False(DefaultFileSystem.GetDirectory(name).Exists);
     }
 
     #endregion

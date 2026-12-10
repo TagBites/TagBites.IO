@@ -51,7 +51,9 @@ internal sealed class VirtualFileSystemOperations :
                 case DirectoryLink d:
                     if (enumerator.Rest is { } relativePath)
                     {
-                        var relative = await d.GetExistingLinkAsync(relativePath).ConfigureAwait(false);
+                        var relative = IsValidPath(d, relativePath)
+                            ? await d.GetExistingLinkAsync(relativePath).ConfigureAwait(false)
+                            : null;
                         return relative != null
                             ? new RealLinkInfo(fullName, relative)
                             : new RealNotFoundInfo(fullName, d, relativePath);
@@ -322,6 +324,17 @@ internal sealed class VirtualFileSystemOperations :
         return new RealLinkInfo(PathUtils.Combine(directory, sl.Name), sl);
     }
 
+    private static bool IsValidPath(DirectoryLink realDirectory, string relativePath)
+    {
+        var useHostRules = realDirectory.FileSystem.UsesDriveLetters;
+
+        var fullName = realDirectory.FileSystem.GetPathPrefix(realDirectory.FullName) + relativePath;
+        if (!PathUtils.IsValidDirectoryName(fullName, useHostRules))
+            return false;
+
+        return !useHostRules
+            || relativePath.IndexOf(System.IO.Path.VolumeSeparatorChar) < 0 && (LocalFileSystemOperations.SkipsNormalization(fullName) || !LocalFileSystemOperations.HasTrimmedName(relativePath));
+    }
     private static FileSystemStructureLink ToRealLink(FileSystemStructureLink link)
     {
         return link.Info switch

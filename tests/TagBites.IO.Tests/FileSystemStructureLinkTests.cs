@@ -884,6 +884,17 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         Assert.Equal(child.Name, result);
     }
 
+    [Fact]
+    [Trait("Category", nameof(FileSystemStructureLink.GetRelativeNameTo))]
+    public void GetRelativeNameTo_ParentSegmentLeadsOutside_NullResult()
+    {
+        var directory = GetDirectory();
+
+        Assert.Null(directory.GetDirectory("../archive").GetRelativeNameTo(directory));
+        Assert.Null(directory.GetFile("2026/../../summary.txt").GetRelativeNameTo(directory));
+        Assert.NotNull(directory.GetFile("2026/../summary.txt").GetRelativeNameTo(directory));
+    }
+
     #endregion
 
     #region Bag

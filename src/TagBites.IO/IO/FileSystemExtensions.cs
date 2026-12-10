@@ -257,7 +257,7 @@ public static class FileSystemExtensions
     /// <returns>A <see cref="FileSystemStructureLink"/> object representing the link to the renamed file/directory.</returns>
     private static FileSystemStructureLink GetRenamedLink(this FileSystemStructureLink source, string newName)
     {
-        PathUtils.ArgumentIsValidFileName(newName, nameof(newName));
+        PathUtils.ArgumentIsValidFileName(newName, nameof(newName), source.FileSystem.UsesDriveLetters);
 
         var parent = source.Parent;
         if (parent != null)

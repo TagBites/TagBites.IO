@@ -114,6 +114,12 @@ public class PathUtilsTests
         Assert.Equal("b", PathUtils.Combine("", "b"));
     }
 
+    [Fact]
+    public void Combine_FirstPathEndsWithColon_InsertsSeparator()
+    {
+        Assert.Equal("exports/2026:/report.txt", PathUtils.Combine("exports/2026:", "report.txt"));
+    }
+
     #endregion
 
     #region IsParentDirectory
@@ -144,6 +150,14 @@ public class PathUtilsTests
     [InlineData("/a/b/file.txt", "file.txt")]
     [InlineData("file.txt", "file.txt")]
     public void GetFileName_CorrectResult(string path, string expected)
+    {
+        Assert.Equal(expected, PathUtils.GetFileName(path));
+    }
+
+    [Theory]
+    [InlineData("/a/b:c/report:2026.txt", "report:2026.txt")]
+    [InlineData("report:2026.txt", "report:2026.txt")]
+    public void GetFileName_ColonInName_KeepsWholeName(string path, string expected)
     {
         Assert.Equal(expected, PathUtils.GetFileName(path));
     }
@@ -194,6 +208,22 @@ public class PathUtilsTests
         Assert.Equal(expected, PathUtils.GetLastDirectorySeparator(path));
     }
 
+    [Theory]
+    [InlineData("a/b:c/d.txt", 5)]
+    [InlineData("report:2026.txt", -1)]
+    public void GetLastDirectorySeparator_VolumeSeparatorNotAccepted_IsPartOfName(string path, int expected)
+    {
+        Assert.Equal(expected, PathUtils.GetLastDirectorySeparator(path));
+    }
+
+    [Theory]
+    [InlineData("C:", 1)]
+    [InlineData("C:\\folder", 2)]
+    public void GetLastDirectorySeparator_VolumeSeparatorAccepted_CountsAsSeparator(string path, int expected)
+    {
+        Assert.Equal(expected, PathUtils.GetLastDirectorySeparator(path, true));
+    }
+
     #endregion
 
     #region CorrectSeparators
@@ -220,7 +250,15 @@ public class PathUtilsTests
     public void CorrectSeparators_KeepsDriveRootSeparator(string path, string expected)
     {
         // A trailing separator is trimmed everywhere except right after a drive letter, where it is part of the root.
-        Assert.Equal(expected, PathUtils.CorrectSeparators(path, '\\'));
+        Assert.Equal(expected, PathUtils.CorrectSeparators(path, '\\', acceptVolumeSeparator: true));
+    }
+
+    [Theory]
+    [InlineData("exports/2026:", "exports/2026:")]
+    [InlineData("exports/2026:/", "exports/2026:")]
+    public void CorrectSeparators_NameEndsWithColon_HasNoTrailingSeparator(string path, string expected)
+    {
+        Assert.Equal(expected, PathUtils.CorrectSeparators(path, '/'));
     }
 
     [Theory]
@@ -263,6 +301,8 @@ public class PathUtilsTests
     [Theory]
     [InlineData("file.txt")]
     [InlineData("file")]
+    [InlineData("report:2026.txt")]
+    [InlineData("a*b?c<d>|\".txt")]
     public void ArgumentIsValidFileName_Valid_DoesNotThrow(string value)
     {
         PathUtils.ArgumentIsValidFileName(value, nameof(value));
@@ -272,6 +312,8 @@ public class PathUtilsTests
     [InlineData("")]
     [InlineData(" ")]
     [InlineData("a/b.txt")]
+    [InlineData("a\\b.txt")]
+    [InlineData("a\0b.txt")]
     public void ArgumentIsValidFileName_Invalid_ThrowsArgumentException(string value)
     {
         // A file name must be a single segment, so a separator makes it invalid even though the same text is a valid path.
@@ -279,20 +321,11 @@ public class PathUtilsTests
         Assert.Equal("fileName", exception.ParamName);
     }
 
-    [Fact]
-    public void ArgumentIsValidFileName_Backslash_ThrowsOnWindowsOnly()
-    {
-        // Unix accepts a backslash in a file name, so validity follows Path.GetInvalidFileNameChars of the host.
-        if (!OperatingSystem.IsWindows())
-            return;
-
-        Assert.Throws<ArgumentException>(() => PathUtils.ArgumentIsValidFileName("a\\b.txt", "fileName"));
-    }
-
     [Theory]
     [InlineData("file.txt")]
     [InlineData("a/b/file.txt")]
     [InlineData("a\\b\\file.txt")]
+    [InlineData("a:b/c|d/report:2026.txt")]
     public void ArgumentIsValidFullFileName_Valid_DoesNotThrow(string value)
     {
         PathUtils.ArgumentIsValidFullFileName(value, nameof(value));

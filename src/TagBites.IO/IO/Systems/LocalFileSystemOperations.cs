@@ -12,12 +12,18 @@ internal class LocalFileSystemOperations :
     IFileSystemCustomPathOperations,
     IFileSystemFeatureSupport
 {
+    private const string DevicePrefix = @"\\.\";
+    private const string VerbatimPrefix = @"\\?\";
+    private const int UncRootSegmentCount = 4;
+
+    private static readonly bool s_trimsMiddleNames = !Path.GetFullPath(@"C:\reports \notes.txt").Contains("reports ");
+
     public bool IsWindows { get; } = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
 
     public string Kind => KnowFileSystemKind.Local;
     public string Name => Kind;
 
-    public char DirectorySeparator => System.IO.Path.DirectorySeparatorChar;
+    public char DirectorySeparator => Path.DirectorySeparatorChar;
 
     public FileSystemOperationsFeatures Features =>
         FileSystemOperationsFeatures.ReadOnlyAttribute
@@ -31,11 +37,11 @@ internal class LocalFileSystemOperations :
     {
         var file = new FileInfo(fullName);
         if (file.Exists)
-            return new LocalFileInfo(file);
+            return new LocalFileInfo(file, file.FullName);
 
         var directory = new DirectoryInfo(fullName);
         if (directory.Exists)
-            return new LocalDirectoryInfo(directory);
+            return new LocalDirectoryInfo(directory, directory.FullName);
 
         return null;
     }
@@ -60,13 +66,17 @@ internal class LocalFileSystemOperations :
 
     public IFileLinkInfo WriteFile(FileLink file, Stream stream, bool overwrite)
     {
+        DemandStorableName(file);
+
         using (var fileStream = overwrite ? File.Create(file.FullName) : File.Open(file.FullName, FileMode.CreateNew))
             stream.CopyTo(fileStream);
 
-        return (IFileLinkInfo)GetLinkInfo(file.FullName)!;
+        return new LocalFileInfo(new FileInfo(file.FullName), file.FullName);
     }
     public async Task<IFileLinkInfo> WriteFileAsync(FileLink file, Stream stream, bool overwrite)
     {
+        DemandStorableName(file);
+
         var fileStream = overwrite
             ? File.Create(file.FullName)
             : File.Open(file.FullName, FileMode.CreateNew);
@@ -78,12 +88,15 @@ internal class LocalFileSystemOperations :
 #endif
             await stream.CopyToAsync(fileStream).ConfigureAwait(false);
 
-        return (IFileLinkInfo)(await GetLinkInfoAsync(file.FullName).ConfigureAwait(false))!;
+        return new LocalFileInfo(new FileInfo(file.FullName), file.FullName);
     }
 
     public FileAccess GetSupportedDirectAccess(FileLink file) => FileAccess.ReadWrite;
     public Stream OpenFileStream(FileLink file, FileAccess access, bool overwrite)
     {
+        if (access != FileAccess.Read)
+            DemandStorableName(file);
+
         return access switch
         {
             FileAccess.Read => File.Open(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite),
@@ -97,6 +110,9 @@ internal class LocalFileSystemOperations :
 
     public IFileLinkInfo MoveFile(FileLink source, FileLink destination, bool overwrite)
     {
+        DemandStorableName(source);
+        DemandStorableName(destination);
+
 #if NET5_0_OR_GREATER
         File.Move(source.FullName, destination.FullName, overwrite);
 #else
@@ -107,12 +123,14 @@ internal class LocalFileSystemOperations :
         File.Move(source.FullName, destination.FullName);
 #endif
 
-        return new LocalFileInfo(new FileInfo(destination.FullName));
+        return new LocalFileInfo(new FileInfo(destination.FullName), destination.FullName);
     }
     public Task<IFileLinkInfo> MoveFileAsync(FileLink source, FileLink destination, bool overwrite) => Task.FromResult(MoveFile(source, destination, overwrite));
 
     public void DeleteFile(FileLink file)
     {
+        DemandStorableName(file);
+
         File.SetAttributes(file.FullName, FileAttributes.Normal);
         File.Delete(file.FullName);
     }
@@ -122,17 +140,28 @@ internal class LocalFileSystemOperations :
         return Task.CompletedTask;
     }
 
-    public IFileSystemStructureLinkInfo CreateDirectory(DirectoryLink directory) => new LocalDirectoryInfo(Directory.CreateDirectory(directory.FullName));
+    public IFileSystemStructureLinkInfo CreateDirectory(DirectoryLink directory)
+    {
+        DemandStorableName(directory);
+        return new LocalDirectoryInfo(Directory.CreateDirectory(directory.FullName), directory.FullName);
+    }
     public Task<IFileSystemStructureLinkInfo> CreateDirectoryAsync(DirectoryLink directory) => Task.FromResult(CreateDirectory(directory));
 
     public IFileSystemStructureLinkInfo MoveDirectory(DirectoryLink source, DirectoryLink destination)
     {
+        DemandStorableName(source);
+        DemandStorableName(destination);
+
         Directory.Move(source.FullName, destination.FullName);
-        return new LocalDirectoryInfo(new DirectoryInfo(destination.FullName));
+        return new LocalDirectoryInfo(new DirectoryInfo(destination.FullName), destination.FullName);
     }
     public Task<IFileSystemStructureLinkInfo> MoveDirectoryAsync(DirectoryLink source, DirectoryLink destination) => Task.FromResult(MoveDirectory(source, destination));
 
-    public void DeleteDirectory(DirectoryLink directory, bool recursive) => Directory.Delete(directory.FullName, recursive);
+    public void DeleteDirectory(DirectoryLink directory, bool recursive)
+    {
+        DemandStorableName(directory);
+        Directory.Delete(directory.FullName, recursive);
+    }
     public Task DeleteDirectoryAsync(DirectoryLink directory, bool recursive)
     {
         DeleteDirectory(directory, recursive);
@@ -151,13 +180,23 @@ internal class LocalFileSystemOperations :
 
         return info
             .GetFileSystemInfos(searchPattern, options.Recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly)
-            .Select(x => x is FileInfo fs ? (IFileSystemStructureLinkInfo)new LocalFileInfo(fs) : new LocalDirectoryInfo((DirectoryInfo)x))
+            .Select(x => ToLinkInfo(x, GetChildName(x)))
             .ToList();
+
+        string GetChildName(FileSystemInfo child)
+        {
+            if (!PathUtils.IsParentDirectory(info.FullName, child.FullName, DirectorySeparator))
+                throw new InvalidOperationException($"Link '{child.FullName}' is not child of '{directory.FullName}'.");
+
+            return Path.Combine(directory.FullName, child.FullName.Substring(info.FullName.Length).TrimStart(DirectorySeparator));
+        }
     }
     public Task<IList<IFileSystemStructureLinkInfo>> GetLinksAsync(DirectoryLink directory, FileSystem.ListingOptions options) => Task.FromResult(GetLinks(directory, options));
 
     public IFileSystemStructureLinkInfo UpdateMetadata(FileSystemStructureLink link, IFileSystemLinkMetadata metadata)
     {
+        DemandStorableName(link);
+
         if (metadata.LastWriteTime.HasValue)
             File.SetLastWriteTime(link.FullName, metadata.LastWriteTime.Value);
 
@@ -184,13 +223,69 @@ internal class LocalFileSystemOperations :
             File.SetAttributes(link.FullName, attributes);
 
         // link.Info is cached from before the update and does not refresh itself, so the current values need a fresh lookup.
-        return GetLinkInfo(link.FullName)!;
+        return ToLinkInfo(link is FileLink ? new FileInfo(link.FullName) : new DirectoryInfo(link.FullName), link.FullName);
     }
     public Task<IFileSystemStructureLinkInfo> UpdateMetadataAsync(FileSystemStructureLink link, IFileSystemLinkMetadata metadata) => Task.FromResult(UpdateMetadata(link, metadata));
 
     public IFileSystemLinkWatcher CreateFileWatcher(FileLink file, Func<IFileSystemLinkWatcher> localWatcherCreator) => new LocalWatcher(file);
     public IFileSystemLinkWatcher CreateDirectoryWatcher(DirectoryLink directory, bool recursive, Func<IFileSystemLinkWatcher> localWatcherCreator) => new LocalWatcher(directory, recursive);
 
+    private void DemandStorableName(FileSystemStructureLink link)
+    {
+        if (IsWindows)
+            DemandStorableName(link.FullName);
+    }
+    private static void DemandStorableName(string fullName)
+    {
+        if (HasTrimmedName(fullName) || IsInMissingTrimmedDirectory(fullName))
+            throw new IOException($"A name in '{fullName}' ends with a dot or a space, which Windows removes.");
+
+        if (!fullName.StartsWith(DevicePrefix, StringComparison.Ordinal) && Path.GetFullPath(fullName).StartsWith(DevicePrefix, StringComparison.Ordinal))
+            throw new IOException($"'{fullName}' is the name of a device.");
+    }
+    private static bool IsInMissingTrimmedDirectory(string fullName)
+    {
+        if (SkipsNormalization(fullName)
+            || Path.GetDirectoryName(Path.GetFullPath(fullName)) is not { Length: > 0 } directory
+            || directory[directory.Length - 1] is not ('.' or ' '))
+        {
+            return false;
+        }
+
+        if (directory.StartsWith(DevicePrefix, StringComparison.Ordinal))
+            directory = directory.Substring(DevicePrefix.Length);
+
+        return !Directory.Exists(directory.StartsWith(@"\\", StringComparison.Ordinal)
+            ? VerbatimPrefix + @"UNC\" + directory.Substring(2)
+            : VerbatimPrefix + directory);
+    }
+    public static bool HasTrimmedName(string fullName)
+    {
+        if (SkipsNormalization(fullName))
+            return false;
+
+        var hasDrive = fullName.Length > 1 && fullName[1] == Path.VolumeSeparatorChar;
+        var names = (hasDrive ? fullName.Substring(2) : fullName).Split('/', '\\');
+        var rootLength = IsUncPath(fullName) ? UncRootSegmentCount : 0;
+        return names.Where((x, i) => i >= rootLength && IsTrimmedName(x, i == names.Length - 1)).Any();
+    }
+    private static bool IsTrimmedName(string name, bool isLast)
+    {
+        if (name is "" or "." or "..")
+            return false;
+
+        return isLast || s_trimsMiddleNames
+            ? name[name.Length - 1] is '.' or ' '
+            : name[name.Length - 1] == '.' && name[name.Length - 2] != '.';
+    }
+    private static bool IsUncPath(string fullName) => fullName.StartsWith(@"\\", StringComparison.Ordinal) && !fullName.StartsWith(DevicePrefix, StringComparison.Ordinal);
+    public static bool SkipsNormalization(string fullName) => fullName.StartsWith(VerbatimPrefix, StringComparison.Ordinal);
+    private static IFileSystemStructureLinkInfo ToLinkInfo(FileSystemInfo info, string fullName)
+    {
+        return info is FileInfo file
+            ? new LocalFileInfo(file, fullName)
+            : new LocalDirectoryInfo((DirectoryInfo)info, fullName);
+    }
     private static FileSystemInfo? ToLocalInfo(FileSystemStructureLink link)
     {
         return link is FileLink f
@@ -200,11 +295,11 @@ internal class LocalFileSystemOperations :
     private static FileInfo? ToLocalInfo(FileLink link) => (link.Info as LocalFileInfo)?.Info;
     private static DirectoryInfo? ToLocalInfo(DirectoryLink link) => (link.Info as LocalDirectoryInfo)?.Info;
 
-    public string CorrectPath(string path) => PathUtils.CorrectSeparators(path, DirectorySeparator, true);
+    public string CorrectPath(string path) => PathUtils.CorrectSeparators(path, DirectorySeparator, true, IsWindows);
 
     private class LocalFileInfo : IFileLinkInfo
     {
-        public FileInfo Info => field ??= new FileInfo(FullName);
+        public FileInfo Info { get; }
         public string FullName { get; }
         public bool Exists => Info.Exists;
         public bool? IsDirectory => false;
@@ -214,7 +309,7 @@ internal class LocalFileSystemOperations :
         public bool IsHidden => (Info.Attributes & FileAttributes.Hidden) != 0;
         public bool IsReadOnly => (Info.Attributes & FileAttributes.ReadOnly) != 0;
 
-        public string ContentPath => FullName;
+        public string ContentPath => Info.FullName;
         public long Length => Info.Length;
         public FileHash Hash
         {
@@ -233,15 +328,15 @@ internal class LocalFileSystemOperations :
             }
         }
 
-        public LocalFileInfo(FileInfo info)
+        public LocalFileInfo(FileInfo info, string fullName)
         {
             Info = info;
-            FullName = info.FullName;
+            FullName = fullName;
         }
     }
     private class LocalDirectoryInfo : IFileSystemStructureLinkInfo
     {
-        public DirectoryInfo Info => field ??= new DirectoryInfo(FullName);
+        public DirectoryInfo Info { get; }
         public string FullName { get; }
         public bool Exists => Info.Exists;
         public bool? IsDirectory => true;
@@ -251,10 +346,10 @@ internal class LocalFileSystemOperations :
         public bool IsHidden => (Info.Attributes & FileAttributes.Hidden) != 0;
         public bool IsReadOnly => false;
 
-        public LocalDirectoryInfo(DirectoryInfo info)
+        public LocalDirectoryInfo(DirectoryInfo info, string fullName)
         {
             Info = info;
-            FullName = info.FullName;
+            FullName = fullName;
         }
     }
     private class LocalWatcher : FileSystemLinkWatcher
