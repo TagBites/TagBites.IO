@@ -132,8 +132,16 @@ internal sealed class VirtualFileSystemOperations :
         return new RealLinkInfo(link.FullName, realLink);
     }
 
-    public void DeleteFile(FileLink file) => ToRealFile(file).Delete();
-    public Task DeleteFileAsync(FileLink file) => ToRealFile(file).DeleteAsync();
+    public void DeleteFile(FileLink file)
+    {
+        ThrowIfOtherType(file);
+        ToRealFile(file).Delete();
+    }
+    public Task DeleteFileAsync(FileLink file)
+    {
+        ThrowIfOtherType(file);
+        return ToRealFile(file).DeleteAsync();
+    }
 
     public IFileSystemStructureLinkInfo CreateDirectory(DirectoryLink directory)
     {
@@ -161,13 +169,16 @@ internal sealed class VirtualFileSystemOperations :
                 .ToList();
         }
 
-        var link = ToRealDirectory(directory);
+        if (GetRealLink(directory) is not DirectoryLink link)
+            return [];
+
         var links = link.FileSystem.GetLinksCore(
             link.FileSystem.ReadOperations.GetLinks(link, options),
             link,
             options.Recursive);
         return links
-            .Select(x => ToLinkInfo(fullName, x))
+            .Where(x => x.GetRelativeNameTo(link) != null)
+            .Select(x => ToLinkInfo(fullName, link, x))
             .ToList();
     }
     public async Task<IList<IFileSystemStructureLinkInfo>> GetLinksAsync(DirectoryLink directory, FileSystem.ListingOptions options)
@@ -183,13 +194,16 @@ internal sealed class VirtualFileSystemOperations :
                 .ToList();
         }
 
-        var link = ToRealDirectory(directory);
+        if (GetRealLink(directory) is not DirectoryLink link)
+            return [];
+
         var links = link.FileSystem.GetLinksCore(
             await link.FileSystem.ReadOperationsAsync.GetLinksAsync(link, options).ConfigureAwait(false),
             link,
             options.Recursive);
         return links
-            .Select(x => ToLinkInfo(fullName, x))
+            .Where(x => x.GetRelativeNameTo(link) != null)
+            .Select(x => ToLinkInfo(fullName, link, x))
             .ToList();
     }
 
@@ -208,8 +222,21 @@ internal sealed class VirtualFileSystemOperations :
         return new RealLinkInfo(destination.FullName, realDestination);
     }
 
-    public void DeleteDirectory(DirectoryLink directory, bool recursive) => ToRealDirectory(directory).Delete(recursive);
-    public Task DeleteDirectoryAsync(DirectoryLink directory, bool recursive) => ToRealDirectory(directory).DeleteAsync(recursive);
+    public void DeleteDirectory(DirectoryLink directory, bool recursive)
+    {
+        ThrowIfOtherType(directory);
+        ToRealDirectory(directory).Delete(recursive);
+    }
+    public Task DeleteDirectoryAsync(DirectoryLink directory, bool recursive)
+    {
+        ThrowIfOtherType(directory);
+        return ToRealDirectory(directory).DeleteAsync(recursive);
+    }
+    private static void ThrowIfOtherType(FileSystemStructureLink link)
+    {
+        if (link.ExistsAsDifferentResource)
+            throw new IOException($"'{link.FullName}' is not a {(link is FileLink ? "file" : "directory")}.");
+    }
 
     public IFileVersionLinkInfo? GetFileVersionInfo(FileLink file, DateTime modifyTime)
     {
@@ -319,9 +346,10 @@ internal sealed class VirtualFileSystemOperations :
             ? new RealLinkInfo(PathUtils.Combine(directory, x.Name), sl)
             : new VirtualDirectoryInfo(PathUtils.Combine(directory, x.Name), (VirtualDirectory)x.Value);
     }
-    private static IFileSystemStructureLinkInfo ToLinkInfo(string directory, FileSystemStructureLink sl)
+    private static IFileSystemStructureLinkInfo ToLinkInfo(string directory, DirectoryLink realDirectory, FileSystemStructureLink sl)
     {
-        return new RealLinkInfo(PathUtils.Combine(directory, sl.Name), sl);
+        var fullName = PathUtils.Combine(directory, sl.GetRelativeNameTo(realDirectory)!);
+        return new RealLinkInfo(PathUtils.CorrectSeparators(fullName, PathUtils.DefaultSeparator), sl);
     }
 
     private static bool IsValidPath(DirectoryLink realDirectory, string relativePath)
@@ -335,9 +363,29 @@ internal sealed class VirtualFileSystemOperations :
         return !useHostRules
             || relativePath.IndexOf(System.IO.Path.VolumeSeparatorChar) < 0 && (LocalFileSystemOperations.SkipsNormalization(fullName) || !LocalFileSystemOperations.HasTrimmedName(relativePath));
     }
+    private static IFileSystemStructureLinkInfo GetInfo(FileSystemStructureLink link)
+    {
+        if (link.Info is FileSystem.NotFoundFileLinkInfo or FileSystem.NotFoundFileSystemLinkInfo)
+            link.RefreshInfo();
+
+        return link.Info;
+    }
+    public static FileSystemStructureLink? GetRealLink(FileSystemStructureLink link)
+    {
+        return GetInfo(link) switch
+        {
+            RealLinkInfo info => info.Link,
+            RealNotFoundInfo info when !IsValidPath(info.Directory, info.DirectoryRelativePath) => null,
+            RealNotFoundInfo info when link is FileLink => info.Directory.GetFile(info.DirectoryRelativePath),
+            RealNotFoundInfo info => info.Directory.GetDirectory(info.DirectoryRelativePath),
+            FileSystem.ExistsAsDifferentFileSystemLinkInfo when link.FileSystem.GetExisting(link.FullName)?.Info is RealLinkInfo { Link: var other } =>
+                link is FileLink ? other.FileSystem.GetFile(other.FullName) : other.FileSystem.GetDirectory(other.FullName),
+            _ => null
+        };
+    }
     private static FileSystemStructureLink ToRealLink(FileSystemStructureLink link)
     {
-        return link.Info switch
+        return GetInfo(link) switch
         {
             RealLinkInfo info => info.Link,
             _ => throw new InvalidOperationException()
@@ -345,20 +393,20 @@ internal sealed class VirtualFileSystemOperations :
     }
     private static FileLink ToRealFile(FileLink file)
     {
-        return file.Info switch
+        return GetInfo(file) switch
         {
             RealLinkInfo { Link: FileLink f } => f,
             RealNotFoundInfo info => info.Directory.GetFile(info.DirectoryRelativePath),
-            _ => throw new InvalidOperationException()
+            _ => GetRealLink(file) as FileLink ?? throw new InvalidOperationException()
         };
     }
     private static DirectoryLink ToRealDirectory(DirectoryLink file)
     {
-        return file.Info switch
+        return GetInfo(file) switch
         {
             RealLinkInfo { Link: DirectoryLink d } => d,
             RealNotFoundInfo info => info.Directory.GetDirectory(info.DirectoryRelativePath),
-            _ => throw new InvalidOperationException()
+            _ => GetRealLink(file) as DirectoryLink ?? throw new InvalidOperationException()
         };
     }
     private static FileVersionLink ToRealFileVersion(FileVersionLink file)
@@ -369,7 +417,7 @@ internal sealed class VirtualFileSystemOperations :
             _ => throw new InvalidOperationException()
         };
     }
-    private static VirtualDirectory? TryToVirtualDirectory(DirectoryLink directory) => (directory.Info as VirtualDirectoryInfo)?.Directory;
+    private static VirtualDirectory? TryToVirtualDirectory(DirectoryLink directory) => (GetInfo(directory) as VirtualDirectoryInfo)?.Directory;
 
     public static DirectoryLink CreateRoot(VirtualDirectory directory)
     {

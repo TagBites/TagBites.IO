@@ -1909,6 +1909,19 @@ public sealed class FileSystem : IDisposable
         }
     }
 
+    private string GetComparableName(string fullName)
+    {
+        if (CustomPathOperation is not LocalFileSystemOperations || fullName.Length == 0)
+            return fullName;
+
+#if !NET5_0_OR_GREATER
+        if (UsesDriveLetters && fullName.LastIndexOf(System.IO.Path.VolumeSeparatorChar) > 1 || !PathUtils.IsValidDirectoryName(fullName, true))
+            return fullName;
+#endif
+
+        return System.IO.Path.GetFullPath(fullName);
+    }
+
     internal static void Transfer(IFileResourceLink source, FileLink destination, TransferOptions options)
     {
         var mode = options.Mode;
@@ -2168,6 +2181,35 @@ public sealed class FileSystem : IDisposable
                     await destination.UpdateMetadataAsync(new FileSystemLinkMetadata { LastWriteTime = source.ModifyTime });
             }
         }
+    }
+
+    private static FileSystemStructureLink ToStorageLink(FileSystemStructureLink link)
+    {
+        while (IsVirtual(link.FileSystem) && VirtualFileSystemOperations.GetRealLink(link) is { } realLink)
+            link = realLink;
+
+        if (link.FileSystem.CustomPathOperation is not LocalFileSystemOperations)
+            return link;
+
+        var fullName = link.FileSystem.GetComparableName(link.FullName);
+
+        return link is FileLink
+            ? new FileLink(link.FileSystem, fullName)
+            : new DirectoryLink(link.FileSystem, fullName);
+    }
+    internal static bool IsBelowIgnoringCase(FileSystemStructureLink link, DirectoryLink directory)
+    {
+        var storageDirectory = ToStorageLink(directory);
+        if (storageDirectory.FileSystem.UsesDriveLetters || IsVirtual(storageDirectory.FileSystem))
+            return true;
+
+        return IsVirtual(directory.FileSystem)
+            && PathUtils.IsParentDirectory(storageDirectory.FileSystem.GetPathPrefix(storageDirectory.FullName), ToStorageLink(link).FullName, storageDirectory.FileSystem.DirectorySeparator);
+    }
+    private static bool IsVirtual(FileSystem fileSystem)
+    {
+        return fileSystem.SourceOperations is VirtualFileSystemOperations
+            || fileSystem.SourceOperations is ProxyFileSystemOperations proxy && IsVirtual(proxy.System);
     }
 
     internal IFileSystemLinkWatcher CreateFileWatcherInternal(FileLink fileLink)

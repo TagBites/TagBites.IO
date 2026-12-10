@@ -236,7 +236,7 @@ public abstract class FileSystemStructureLink : IFileSystemLink
         var separator = parent.FileSystem.DirectorySeparator;
 
         if (!PathUtils.IsParentDirectory(prefix, FullName, separator)
-            && !(PathUtils.IsParentDirectory(prefix, FullName, separator, StringComparison.OrdinalIgnoreCase) && FileSystem.UsesDriveLetters))
+            && !(PathUtils.IsParentDirectory(prefix, FullName, separator, StringComparison.OrdinalIgnoreCase) && FileSystem.IsBelowIgnoringCase(this, parent)))
         {
             return null;
         }

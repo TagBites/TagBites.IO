@@ -22,41 +22,6 @@ public class VirtualFileSystemTests
     }
 
     [Fact]
-    public void GetLinkInfo_NameWithoutLeadingSeparator_ResolvesAgainstTheRoot()
-    {
-        var backing = MemoryFileSystem.CreateMemory();
-        backing.GetFile("file.txt").WriteAllText("hello");
-
-        var virtualDirectory = new VirtualDirectory
-        {
-            Entries = { new VirtualDirectoryEntry(backing.GetDirectory("/"), "mounted") }
-        };
-        var operations = virtualDirectory.ToDirectory().FileSystem.ReadOperations;
-
-        Assert.NotNull(operations.GetLinkInfo("mounted/file.txt"));
-        Assert.Null(operations.GetLinkInfo("xmounted/file.txt"));
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task GetDirectory_NameWithoutLeadingSeparator_BelongsToTheRootAsync(bool async)
-    {
-        var (_, root) = CreateMountedRoot();
-        var fileSystem = root.FileSystem;
-
-        var directory = async ? await fileSystem.GetDirectoryAsync("mounted") : fileSystem.GetDirectory("mounted");
-        var existing = async ? await fileSystem.GetExistingAsync("mounted") : fileSystem.GetExisting("mounted");
-
-        Assert.True(fileSystem.Features.HasFlag(FileSystemFeatures.RootedPaths));
-        Assert.Equal(root, fileSystem.Root);
-        Assert.Equal("/mounted", directory.FullName);
-        Assert.Equal(directory, existing);
-        Assert.Equal(root, directory.Parent);
-        Assert.Equal(root, existing!.Parent);
-    }
-
-    [Fact]
     public void ToDirectory_Aliases_AllNamesResolveToSameContent()
     {
         var backing = MemoryFileSystem.CreateMemory();
@@ -638,6 +603,86 @@ public class VirtualFileSystemTests
         Assert.Contains(links, x => x.FullName == "/mounted/archive/2026/report.txt");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetLinks_BackingHandlesRecursion_KeepsTheRelativePathAsync(bool async)
+    {
+        var parent = new FileSystem(new PrefixFileSystemOperations { HandleRecursion = true }).GetDirectory("/reports");
+        parent.GetFile("docs/2026/notes.txt").WriteAllText("content");
+
+        var directory = Mount(parent).GetDirectory("mounted");
+        var links = async
+            ? await directory.GetLinksAsync("*", true)
+            : directory.GetLinks("*", true);
+
+        Assert.Equal(["/mounted/docs", "/mounted/docs/2026", "/mounted/docs/2026/notes.txt"], links.Select(x => x.FullName).Order());
+        Assert.Equal("content", links.OfType<FileLink>().Single().ReadAllText());
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task GetLinks_BackingEntryAboveTheDirectory_IsSkippedAsync(bool async, bool recursive)
+    {
+        var backing = new FileSystem(new PrefixFileSystemOperations());
+        backing.GetFile("/reports/january.txt").WriteAllText("january");
+        backing.GetFile("/reports/../notes.txt").WriteAllText("notes");
+
+        var directory = Mount(backing.GetDirectory("/reports")).GetDirectory("mounted");
+        var links = async
+            ? await directory.GetLinksAsync("*", recursive)
+            : directory.GetLinks("*", recursive);
+
+        Assert.Equal("/mounted/january.txt", Assert.Single(links).FullName);
+    }
+
+    [Theory]
+    [InlineData("/missing", false)]
+    [InlineData("/missing", true)]
+    [InlineData("/mounted/missing", false)]
+    [InlineData("/mounted/missing", true)]
+    public async Task GetLinks_MissingDirectory_ReturnsNoEntriesAsync(string fullName, bool async)
+    {
+        var directory = Mount(MemoryFileSystem.CreateMemory()).FileSystem.GetDirectory(fullName);
+
+        Assert.Empty(async ? await directory.GetLinksAsync() : directory.GetLinks());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetLinks_EntryAddedAfterTheLookup_ReturnsItsContentAsync(bool async)
+    {
+        var file = MemoryFileSystem.CreateMemory().GetFile("/notes.txt");
+        file.WriteAllText("notes");
+        var reports = new VirtualDirectory();
+        var directory = new VirtualDirectory { Entries = { new VirtualDirectoryEntry(reports, "reports") } }.ToDirectory().GetDirectory("reports/2026");
+        Assert.False(directory.Exists);
+
+        reports.Entries.Add(new VirtualDirectoryEntry(new VirtualDirectory { Entries = { new VirtualDirectoryEntry(file, "notes.txt") } }, "2026"));
+
+        Assert.Equal("/reports/2026/notes.txt", Assert.Single(async ? await directory.GetLinksAsync() : directory.GetLinks()).FullName);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetFiles_FileAndDirectoryWithOneNameUnderMount_ListsTheDirectoryAsync(bool async)
+    {
+        var backing = new FileSystem(new PrefixFileSystemOperations());
+        backing.GetFile("/reports/v1.2").WriteAllText("file");
+        backing.GetFile("/reports/v1.2/summary.txt").WriteAllText("summary");
+        var directory = Mount(backing.GetDirectory("/reports")).GetDirectory("mounted/v1.2");
+
+        var file = Assert.Single(async ? await directory.GetFilesAsync() : directory.GetFiles());
+
+        Assert.Equal("/mounted/v1.2/summary.txt", file.FullName);
+        Assert.Equal("summary", file.ReadAllText());
+    }
+
     [Fact]
     public void OpenFileStream_UnderMount_WritesToBackingFileSystem()
     {
@@ -933,7 +978,155 @@ public class VirtualFileSystemTests
 
     #endregion
 
+    #region Backing content after a change
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Move_OntoExistingFileWithOverwrite_ReplacesItAsync(bool async)
+    {
+        var (backing, root) = CreateMountedRoot();
+        backing.GetFile("/draft.txt").WriteAllText("draft");
+        backing.GetFile("/notes.txt").WriteAllText("notes");
+
+        var source = root.GetFile("mounted/draft.txt");
+        var destination = root.GetFile("mounted/notes.txt");
+        if (async)
+            await source.MoveAsync(destination, true);
+        else
+            source.Move(destination, true);
+
+        Assert.Equal("draft", backing.GetFile("/notes.txt").ReadAllText());
+        Assert.False(backing.GetFile("/draft.txt").Exists);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Move_OntoDirectoryCreatedAfterTheLookup_ThrowsIOExceptionAsync(bool async)
+    {
+        var (backing, root) = CreateMountedRoot();
+        var source = root.GetDirectory("mounted/draft");
+        var destination = root.GetDirectory("mounted/2026");
+        Assert.False(destination.Exists);
+
+        backing.GetFile("/draft/report.txt").WriteAllText("draft");
+        backing.GetFile("/2026/january.txt").WriteAllText("january");
+
+        await Assert.ThrowsAsync<IOException>(() => async ? source.MoveAsync(destination) : Task.Run(() => source.Move(destination)));
+
+        Assert.Equal("january", backing.GetFile("/2026/january.txt").ReadAllText());
+        Assert.Equal("draft", backing.GetFile("/draft/report.txt").ReadAllText());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Delete_ThenWriteThroughTheSameLink_CreatesTheFileAsync(bool async)
+    {
+        var (backing, root) = CreateMountedRoot();
+        var file = root.GetFile("mounted/notes.txt");
+        file.WriteAllText("notes");
+
+        if (async)
+        {
+            await file.DeleteAsync();
+            await file.WriteAllTextAsync("changed");
+        }
+        else
+        {
+            file.Delete();
+            file.WriteAllText("changed");
+        }
+
+        Assert.Equal("changed", backing.GetFile("/notes.txt").ReadAllText());
+    }
+
+    [Fact]
+    public void Delete_ThenCreateThroughTheSameLink_CreatesTheDirectory()
+    {
+        var (backing, root) = CreateMountedRoot();
+        var directory = root.GetDirectory("mounted/reports");
+        directory.Create();
+
+        directory.Delete();
+        directory.Create();
+
+        Assert.True(backing.GetDirectory("/reports").Exists);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Move_ThenCreateThroughTheSourceLinks_CreatesThemAgainAsync(bool async)
+    {
+        var (backing, root) = CreateMountedRoot();
+        var file = root.GetFile("mounted/notes.txt");
+        file.WriteAllText("notes");
+        var directory = root.GetDirectory("mounted/reports");
+        directory.Create();
+        var movedFile = root.GetFile("mounted/summary.txt");
+        var movedDirectory = root.GetDirectory("mounted/archive");
+
+        if (async)
+        {
+            await file.MoveAsync(movedFile);
+            await file.WriteAllTextAsync("changed");
+            await directory.MoveAsync(movedDirectory);
+            await directory.CreateAsync();
+        }
+        else
+        {
+            file.Move(movedFile);
+            file.WriteAllText("changed");
+            directory.Move(movedDirectory);
+            directory.Create();
+        }
+
+        Assert.Equal("changed", backing.GetFile("/notes.txt").ReadAllText());
+        Assert.Equal("notes", movedFile.ReadAllText());
+        Assert.True(backing.GetDirectory("/reports").Exists);
+        Assert.True(movedDirectory.Exists);
+    }
+
+    #endregion
+
     #region Mount boundary
+
+    [Fact]
+    public void GetLinkInfo_NameWithoutLeadingSeparator_ResolvesAgainstTheRoot()
+    {
+        var backing = MemoryFileSystem.CreateMemory();
+        backing.GetFile("file.txt").WriteAllText("hello");
+
+        var virtualDirectory = new VirtualDirectory
+        {
+            Entries = { new VirtualDirectoryEntry(backing.GetDirectory("/"), "mounted") }
+        };
+        var operations = virtualDirectory.ToDirectory().FileSystem.ReadOperations;
+
+        Assert.NotNull(operations.GetLinkInfo("mounted/file.txt"));
+        Assert.Null(operations.GetLinkInfo("xmounted/file.txt"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetDirectory_NameWithoutLeadingSeparator_BelongsToTheRootAsync(bool async)
+    {
+        var (_, root) = CreateMountedRoot();
+        var fileSystem = root.FileSystem;
+
+        var directory = async ? await fileSystem.GetDirectoryAsync("mounted") : fileSystem.GetDirectory("mounted");
+        var existing = async ? await fileSystem.GetExistingAsync("mounted") : fileSystem.GetExisting("mounted");
+
+        Assert.True(fileSystem.Features.HasFlag(FileSystemFeatures.RootedPaths));
+        Assert.Equal(root, fileSystem.Root);
+        Assert.Equal("/mounted", directory.FullName);
+        Assert.Equal(directory, existing);
+        Assert.Equal(root, directory.Parent);
+        Assert.Equal(root, existing!.Parent);
+    }
 
     [Theory]
     [InlineData("/mounted/.")]
@@ -945,6 +1138,36 @@ public class VirtualFileSystemTests
         Record.Exception(() => Mount(directory).FileSystem.GetDirectory(fullName).Delete(true));
 
         Assert.Equal("notes", directory.GetFile("notes.txt").ReadAllText());
+    }
+
+    [Theory]
+    [InlineData("/MOUNTED/Docs/notes.txt", "/mounted", "Docs/notes.txt", true)]
+    [InlineData("/mounted/Docs/notes.txt", "/mounted/docs", "notes.txt", false)]
+    public void GetRelativeNameTo_LetterCase_FollowsTheMountedStorage(string fullName, string parentFullName, string expected, bool caseSensitiveResult)
+    {
+        var memoryRoot = Mount(MemoryFileSystem.CreateMemory());
+
+        Assert.Equal(caseSensitiveResult ? expected : null, GetRelativeName(memoryRoot));
+
+        string? GetRelativeName(DirectoryLink root) => root.FileSystem.GetFile(fullName).GetRelativeNameTo(root.FileSystem.GetDirectory(parentFullName));
+    }
+
+    [Theory]
+    [InlineData("/ARCHIVE/mounted/notes.txt", "mounted/notes.txt")]
+    [InlineData("/ARCHIVE/missing.txt", "missing.txt")]
+    public void GetRelativeNameTo_LetterCaseOfNestedVirtualDirectory_IsIgnored(string fullName, string expected)
+    {
+        var archive = new VirtualDirectory
+        {
+            Entries = { new VirtualDirectoryEntry(MemoryFileSystem.CreateMemory().GetDirectory("/"), "mounted") }
+        };
+        var virtualDirectory = new VirtualDirectory
+        {
+            Entries = { new VirtualDirectoryEntry(archive, "archive") }
+        };
+        var fileSystem = virtualDirectory.ToDirectory().FileSystem;
+
+        Assert.Equal(expected, fileSystem.GetFile(fullName).GetRelativeNameTo(fileSystem.GetDirectory("/archive")));
     }
 
     [Theory]
@@ -992,6 +1215,36 @@ public class VirtualFileSystemTests
 
         await Record.ExceptionAsync(() => file.WriteAllTextAsync("changed"));
         Assert.Equal("outside", parent.GetFile("notes.txt").ReadAllText());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Delete_LinkThatNamesAnotherTypeUnderMount_ThrowsIOExceptionAsync(bool async)
+    {
+        var (backing, root) = CreateMountedRoot();
+        backing.GetFile("/archive/2025.txt").WriteAllText("2025");
+        var file = root.GetFile("mounted/archive");
+        var directory = root.GetDirectory("mounted/archive/2025.txt");
+
+        await Assert.ThrowsAsync<IOException>(() => async ? file.DeleteAsync() : Task.Run(file.Delete));
+        await Assert.ThrowsAsync<IOException>(() => async ? directory.DeleteAsync(true) : Task.Run(() => directory.Delete(true)));
+
+        Assert.Equal("2025", backing.GetFile("/archive/2025.txt").ReadAllText());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Delete_NotEmptyDirectoryWithoutRecursive_ThrowsIOExceptionAsync(bool async)
+    {
+        var (backing, root) = CreateMountedRoot();
+        backing.GetFile("/archive/report.txt").WriteAllText("content");
+        var directory = root.GetDirectory("mounted/archive");
+
+        await Assert.ThrowsAsync<IOException>(() => async ? directory.DeleteAsync() : Task.Run(() => directory.Delete()));
+
+        Assert.Equal("content", backing.GetFile("/archive/report.txt").ReadAllText());
     }
 
     #endregion

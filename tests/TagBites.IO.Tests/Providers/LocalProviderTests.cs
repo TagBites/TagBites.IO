@@ -70,6 +70,21 @@ public class LocalDirectoryLinkTests : DirectoryLinkTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetLinks_MountedRelativeLocalDirectory_ReturnsFullNamesAsync(bool async)
+    {
+        var directory = GetExistedDirectory();
+        directory.GetFile("2026/january.txt").WriteAllText("january");
+        var mounted = Mount(FileSystem.Local.GetDirectory(ToRelativePath(directory.FullName)));
+
+        var links = async ? await mounted.GetLinksAsync("*", true) : mounted.GetLinks("*", true);
+
+        Assert.Equal(["/mounted/2026", "/mounted/2026/january.txt"], links.Select(x => x.FullName).Order(StringComparer.Ordinal));
+        Assert.Equal("january", links.OfType<FileLink>().Single().ReadAllText());
+    }
+
+    [Theory]
     [InlineData(".\\")]
     [InlineData("..\\")]
     public void DriveRelativePath_IsWritable(string prefix)
@@ -341,6 +356,18 @@ public class LocalDirectoryLinkTests : DirectoryLinkTests
         Record.Exception(() => Mount(directory).FileSystem.GetDirectory(fullName).Delete(true));
 
         Assert.Equal("notes", directory.GetFile("notes.txt").ReadAllText());
+    }
+
+    [Theory]
+    [InlineData("/MOUNTED/Docs/notes.txt", "/mounted", "Docs/notes.txt", true)]
+    [InlineData("/mounted/Docs/notes.txt", "/mounted/docs", "notes.txt", false)]
+    public void GetRelativeNameTo_LetterCase_FollowsTheMountedStorage(string fullName, string parentFullName, string expected, bool caseSensitiveResult)
+    {
+        var localRoot = Mount(FileSystem.Local.GetDirectory(AppContext.BaseDirectory));
+
+        Assert.Equal(caseSensitiveResult || OperatingSystem.IsWindows() ? expected : null, GetRelativeName(localRoot));
+
+        string? GetRelativeName(DirectoryLink root) => root.FileSystem.GetFile(fullName).GetRelativeNameTo(root.FileSystem.GetDirectory(parentFullName));
     }
 
     [Theory]
