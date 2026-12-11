@@ -82,6 +82,16 @@ public abstract class DirectoryLinkTests : UnitTestBase
         Assert.Equal(file.FullName, result.FullName);
     }
 
+    [Fact]
+    public void Exists_DirectoryNameWithDot_IsDirectory()
+    {
+        var directory = GetExistedDirectory().GetDirectory("v1.2");
+        directory.GetFile("notes.txt").WriteAllText("test");
+
+        Assert.True(DefaultFileSystem.GetDirectory(directory.FullName).Exists);
+        Assert.IsType<DirectoryLink>(directory.Parent!.GetExistingLink("v1.2"));
+    }
+
     #endregion
 
     #region GetFile
@@ -990,6 +1000,19 @@ public abstract class DirectoryLinkTests : UnitTestBase
         Assert.Equal(expectedFilesCount, directories.Count);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetLinks_RecursiveWithNestedFile_ListsEveryDirectoryAsync(bool async)
+    {
+        var directory = GetDirectory();
+        directory.GetFile("archive/2026/notes.txt").WriteAllText("notes");
+
+        var links = async ? await directory.GetDirectoriesAsync("*", true) : directory.GetDirectories("*", true);
+
+        Assert.Equal(["2026", "archive"], links.Select(x => x.Name).Order(StringComparer.Ordinal));
+    }
+
     #endregion
 
     #region GetDirectoriesAsync
@@ -1084,6 +1107,26 @@ public abstract class DirectoryLinkTests : UnitTestBase
         var files = directory.GetLinks(searchPattern, recursive);
 
         Assert.Equal(expectedDirectoriesCount, files.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetLinks_Recursive_ReturnsFullNamesAsync(bool async)
+    {
+        var directory = GetExistedDirectory();
+        foreach (var name in new[] { "reports", "reports/2026", "reports/v1.2" })
+            directory.GetDirectory(name).Create();
+        foreach (var name in new[] { "reports/2026/notes.txt", "reports/v1.2/notes.txt" })
+            directory.GetFile(name).WriteAllText("test");
+
+        var links = async ? await directory.GetLinksAsync("*", true) : directory.GetLinks("*", true);
+
+        var reports = directory.GetDirectory("reports");
+        Assert.Equal(
+            [reports.FullName, reports.GetDirectory("2026").FullName, reports.GetFile("2026/notes.txt").FullName, reports.GetDirectory("v1.2").FullName, reports.GetFile("v1.2/notes.txt").FullName],
+            links.Select(x => x.FullName).Order(StringComparer.Ordinal));
+        Assert.Equal(3, links.Count(x => x.Type == FileSystemLinkType.Directory));
     }
 
     #endregion

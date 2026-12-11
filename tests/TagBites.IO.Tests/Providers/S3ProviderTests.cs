@@ -1,4 +1,5 @@
 using TagBites.IO.S3;
+using TagBites.IO.Tests.Core;
 using Xunit;
 
 namespace TagBites.IO.Tests.Providers;
@@ -26,3 +27,31 @@ public class S3DirectoryLinkTests() : DirectoryLinkTests(S3TestServer.CreateFile
 
 [Trait("Provider", "S3")]
 public class S3FileSystemStructureLinkTests() : FileSystemStructureLinkTests(S3TestServer.CreateFileSystem());
+
+[Trait("Provider", "S3")]
+public class S3ObjectTests() : UnitTestBase(S3TestServer.CreateFileSystem())
+{
+    [Fact]
+    public async Task CreateDirectory_Root_ReturnsRootAsync()
+    {
+        var info = await DefaultFileSystem.WriteOperationsAsync!.CreateDirectoryAsync(DefaultFileSystem.GetDirectory("/"));
+
+        Assert.Equal("/", info.FullName);
+        Assert.True(info.IsDirectory);
+    }
+
+    [Fact]
+    public void ModifyTime_EveryLookup_IsEqual()
+    {
+        var parent = GetExistedDirectory();
+        var directory = parent.GetDirectory("archive");
+        directory.Create();
+        var file = parent.GetFile("notes.txt");
+        file.WriteAllText("notes");
+
+        Assert.Equal(directory.ModifyTime, DefaultFileSystem.GetDirectory(directory.FullName).ModifyTime);
+        Assert.Equal(directory.ModifyTime, Assert.Single(parent.GetDirectories()).ModifyTime);
+        Assert.Equal(directory.ModifyTime, Assert.Single(parent.GetDirectories("*", true)).ModifyTime);
+        Assert.Equal(file.ModifyTime, Assert.Single(parent.GetFiles()).ModifyTime);
+    }
+}
