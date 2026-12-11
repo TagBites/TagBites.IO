@@ -211,14 +211,14 @@ internal sealed class VirtualFileSystemOperations :
     {
         var realSource = ToRealDirectory(source);
         var realDestination = ToRealDirectory(destination);
-        realSource.Move(realDestination, FileSystem.IsSameResource(realSource, realDestination));
+        realSource.Move(realDestination, LinkIdentity.IsSameResource(realSource, realDestination));
         return new RealLinkInfo(destination.FullName, realDestination);
     }
     public async Task<IFileSystemStructureLinkInfo> MoveDirectoryAsync(DirectoryLink source, DirectoryLink destination)
     {
         var realSource = ToRealDirectory(source);
         var realDestination = ToRealDirectory(destination);
-        var isSameResource = await FileSystem.IsSameResourceAsync(realSource, realDestination).ConfigureAwait(false);
+        var isSameResource = await LinkIdentity.IsSameResourceAsync(realSource, realDestination).ConfigureAwait(false);
         await realSource.MoveAsync(realDestination, isSameResource).ConfigureAwait(false);
         return new RealLinkInfo(destination.FullName, realDestination);
     }

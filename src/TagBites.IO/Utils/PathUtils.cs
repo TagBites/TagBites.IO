@@ -7,7 +7,7 @@ internal static class PathUtils
     internal const char DefaultSeparator = '/';
     internal const string DefaultSeparatorString = "/";
     private const char VolumeSeparator = ':';
-    private const string CurrentSegment = ".";
+    internal const string CurrentSegment = ".";
     private const string ParentSegment = "..";
 
     private static readonly char[] s_invalidPathCharacters = ['\0'];

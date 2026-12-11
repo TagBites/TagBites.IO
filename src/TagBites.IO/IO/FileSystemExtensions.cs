@@ -308,7 +308,7 @@ public static class FileSystemExtensions
             ConflictResolver = conflictResolver!,
             ExceptionResolver = exceptionResolver!
         };
-        FileSystem.Transfer(source, destination, options);
+        FileSystemTransfer.Transfer(source, destination, options);
     }
     /// <summary>
     /// Moves a specified directory to a new location, providing the option to specify a new directory name. Overwriting a directory of the same name is allowed.
@@ -346,7 +346,7 @@ public static class FileSystemExtensions
             ConflictResolver = conflictResolver!,
             ExceptionResolver = exceptionResolver!
         };
-        FileSystem.Transfer(source, destination, options);
+        FileSystemTransfer.Transfer(source, destination, options);
     }
     /// <summary>
     /// Asynchronously moves a specified file to a new location, providing the option to specify a new file name. Overwriting a file of the same name is allowed.
@@ -387,7 +387,7 @@ public static class FileSystemExtensions
             ConflictResolver = conflictResolver!,
             ExceptionResolver = exceptionResolver!
         };
-        return FileSystem.TransferAsync(source, destination, options);
+        return FileSystemTransfer.TransferAsync(source, destination, options);
     }
     /// <summary>
     /// Asynchronously moves a specified directory to a new location, providing the option to specify a new directory name. Overwriting a directory of the same name is allowed.
@@ -428,7 +428,7 @@ public static class FileSystemExtensions
             ConflictResolver = conflictResolver!,
             ExceptionResolver = exceptionResolver!
         };
-        return FileSystem.TransferAsync(source, destination, options);
+        return FileSystemTransfer.TransferAsync(source, destination, options);
     }
 
     /// <summary>
@@ -470,7 +470,7 @@ public static class FileSystemExtensions
             ConflictResolver = conflictResolver!,
             ExceptionResolver = exceptionResolver!
         };
-        return FileSystem.TransferTo(source, destination, options);
+        return FileSystemTransfer.TransferTo(source, destination, options);
     }
     /// <summary>
     /// Asynchronously moves a specified file/directory to a new directory, providing the option to specify a new file name. Overwriting a file of the same name is allowed.
@@ -511,7 +511,7 @@ public static class FileSystemExtensions
             ConflictResolver = conflictResolver!,
             ExceptionResolver = exceptionResolver!
         };
-        return FileSystem.TransferToAsync(source, destination, options);
+        return FileSystemTransfer.TransferToAsync(source, destination, options);
     }
 
     /// <summary>
@@ -550,7 +550,7 @@ public static class FileSystemExtensions
             ConflictResolver = conflictResolver!,
             ExceptionResolver = exceptionResolver!
         };
-        FileSystem.Transfer(source, destination, options);
+        FileSystemTransfer.Transfer(source, destination, options);
     }
     /// <summary>
     /// Copies an existing directory to a new directory. Overwriting a file of the same name is allowed.
@@ -588,7 +588,7 @@ public static class FileSystemExtensions
             ConflictResolver = conflictResolver!,
             ExceptionResolver = exceptionResolver!
         };
-        FileSystem.Transfer(source, destination, options);
+        FileSystemTransfer.Transfer(source, destination, options);
     }
     /// <summary>
     /// Asynchronously copies an existing file/file version to a new file. Overwriting a file of the same name is allowed.
@@ -629,7 +629,7 @@ public static class FileSystemExtensions
             ConflictResolver = conflictResolver!,
             ExceptionResolver = exceptionResolver!
         };
-        return FileSystem.TransferAsync(source, destination, options);
+        return FileSystemTransfer.TransferAsync(source, destination, options);
     }
     /// <summary>
     /// Asynchronously copies an existing directory to a new directory. Overwriting a file of the same name is allowed.
@@ -670,7 +670,7 @@ public static class FileSystemExtensions
             ConflictResolver = conflictResolver!,
             ExceptionResolver = exceptionResolver!
         };
-        return FileSystem.TransferAsync(source, destination, options);
+        return FileSystemTransfer.TransferAsync(source, destination, options);
     }
 
     /// <summary>
@@ -712,7 +712,7 @@ public static class FileSystemExtensions
             ConflictResolver = conflictResolver!,
             ExceptionResolver = exceptionResolver!
         };
-        return FileSystem.TransferTo(source, destination, options);
+        return FileSystemTransfer.TransferTo(source, destination, options);
     }
     /// <summary>
     /// Asynchronously copies an existing file/directory/file version to a new directory. Overwriting a file of the same name is allowed.
@@ -753,7 +753,7 @@ public static class FileSystemExtensions
             ConflictResolver = conflictResolver!,
             ExceptionResolver = exceptionResolver!
         };
-        return FileSystem.TransferToAsync(source, destination, options);
+        return FileSystemTransfer.TransferToAsync(source, destination, options);
     }
 
     internal static void SyncWith(this IFileSystemLink source, FileSystemStructureLink destination, FileSystemSynchronizeMode mode, FileLinkContentEqualityComparer? comparer = null, FileSystemExceptionResolveDelegate? exceptionResolver = null)
@@ -768,12 +768,12 @@ public static class FileSystemExtensions
         if (destination is DirectoryLink dd)
         {
             if (source is DirectoryLink sd)
-                FileSystem.Transfer(sd, dd, options);
+                FileSystemTransfer.Transfer(sd, dd, options);
             else
-                FileSystem.Transfer((IFileResourceLink)source, dd.GetFile(source.Name), options);
+                FileSystemTransfer.Transfer((IFileResourceLink)source, dd.GetFile(source.Name), options);
         }
         else
-            FileSystem.Transfer((IFileResourceLink)source, (FileLink)destination, options);
+            FileSystemTransfer.Transfer((IFileResourceLink)source, (FileLink)destination, options);
     }
     /// <summary>
     /// Synchronize source directory with destination directory.
@@ -792,7 +792,7 @@ public static class FileSystemExtensions
             ExceptionResolver = exceptionResolver!
         };
 
-        FileSystem.Transfer(source, destination, options);
+        FileSystemTransfer.Transfer(source, destination, options);
     }
     /// <summary>
     /// Synchronize source directory with destination directory.
@@ -811,11 +811,11 @@ public static class FileSystemExtensions
         {
             FileContentComparer = comparer!,
             ExceptionResolver = exceptionResolver!,
-            IgnoredPaths = FileSystem.GetIgnoredNames(source, destination.FileSystem, ignoredPathList),
-            IgnoredDestinationPaths = FileSystem.GetIgnoredNames(destination, source.FileSystem, ignoredPathList)
+            IgnoredPaths = IgnoredPathFilter.GetIgnoredNames(source, destination.FileSystem, ignoredPathList),
+            IgnoredDestinationPaths = IgnoredPathFilter.GetIgnoredNames(destination, source.FileSystem, ignoredPathList)
         };
 
-        FileSystem.Transfer(source, destination, options);
+        FileSystemTransfer.Transfer(source, destination, options);
     }
     /// <summary>
     /// Synchronize source file/file version with destination file.
@@ -833,7 +833,7 @@ public static class FileSystemExtensions
             FileContentComparer = comparer!,
             ExceptionResolver = exceptionResolver!
         };
-        FileSystem.Transfer(source, destination, options);
+        FileSystemTransfer.Transfer(source, destination, options);
     }
     /// <summary>
     /// Asynchronously synchronize source directory with destination directory.
@@ -852,7 +852,7 @@ public static class FileSystemExtensions
             FileContentComparer = comparer!,
             ExceptionResolver = exceptionResolver!
         };
-        return FileSystem.TransferAsync(source, destination, options);
+        return FileSystemTransfer.TransferAsync(source, destination, options);
     }
     /// <summary>
     /// Asynchronously synchronize source directory with destination directory.
@@ -872,10 +872,10 @@ public static class FileSystemExtensions
         {
             FileContentComparer = comparer!,
             ExceptionResolver = exceptionResolver!,
-            IgnoredPaths = await FileSystem.GetIgnoredNamesAsync(source, destination.FileSystem, ignoredPathList).ConfigureAwait(false),
-            IgnoredDestinationPaths = await FileSystem.GetIgnoredNamesAsync(destination, source.FileSystem, ignoredPathList).ConfigureAwait(false)
+            IgnoredPaths = await IgnoredPathFilter.GetIgnoredNamesAsync(source, destination.FileSystem, ignoredPathList).ConfigureAwait(false),
+            IgnoredDestinationPaths = await IgnoredPathFilter.GetIgnoredNamesAsync(destination, source.FileSystem, ignoredPathList).ConfigureAwait(false)
         };
-        await FileSystem.TransferAsync(source, destination, options).ConfigureAwait(false);
+        await FileSystemTransfer.TransferAsync(source, destination, options).ConfigureAwait(false);
     }
     /// <summary>
     /// Asynchronously synchronize source file/file version with destination file.
@@ -894,7 +894,7 @@ public static class FileSystemExtensions
             FileContentComparer = comparer!,
             ExceptionResolver = exceptionResolver!
         };
-        return FileSystem.TransferAsync(source, destination, options);
+        return FileSystemTransfer.TransferAsync(source, destination, options);
     }
 
     private static FileSystemConflictResolveDelegate GetOverwriteResolver(bool overwrite)
