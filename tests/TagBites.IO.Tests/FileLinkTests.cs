@@ -8,6 +8,8 @@ namespace TagBites.IO.Tests;
 [Trait("Category", nameof(FileLink))]
 public abstract class FileLinkTests : UnitTestBase
 {
+    protected virtual bool SupportsPercentInNames => true;
+
     protected FileLinkTests() { }
     protected FileLinkTests(FileSystem fileSystem) : base(fileSystem) { }
 
@@ -224,18 +226,6 @@ public abstract class FileLinkTests : UnitTestBase
 
         if (file.IsReadOnly)
             Assert.Throws<IOException>(() => file.Write(ms));
-    }
-
-    [Fact]
-    public void Write_NotExistsLocalDisc_ThrowException()
-    {
-        if (DefaultFileSystem != FileSystem.Local || !OperatingSystem.IsWindows())
-            return;
-
-        var file = FileSystem.Local.GetFile("Y://test.txt");
-        using var ms = new MemoryStream([]);
-
-        Assert.Throws<DirectoryNotFoundException>(() => file.Write(ms));
     }
 
     [Fact]
@@ -634,8 +624,7 @@ public abstract class FileLinkTests : UnitTestBase
     [InlineData("two.dots.in.name.txt")]
     public void WriteAllText_ThenReadAllText_SpecialCharactersInName_RoundTrips(string fileName)
     {
-        // FluentFTP rejects '%' in paths as URL-encoded injection, unless SanitizerMode is relaxed.
-        if (DefaultFileSystem.Kind == "ftp" && fileName.Contains('%'))
+        if (!SupportsPercentInNames && fileName.Contains('%'))
             return;
 
         var file = GetDirectory().GetFile(fileName);

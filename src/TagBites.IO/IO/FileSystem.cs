@@ -97,7 +97,9 @@ public sealed class FileSystem : IDisposable
 
     internal char DirectorySeparator { get; }
     internal string DirectorySeparatorString { get; }
-    internal bool UsesDriveLetters { get; }
+    internal bool IgnoresLetterCase { get; }
+    internal char[] InvalidPathCharacters { get; }
+    internal char[] InvalidNameCharacters { get; }
 
     /// <summary>
     /// Occurs when a file/directory is creating.
@@ -145,6 +147,7 @@ public sealed class FileSystem : IDisposable
     internal IFileSystemWatchOperations? WatchOperations { get; }
     internal IFileSystemPermissionsOperations? PermissionsOperations { get; }
     internal IFileSystemCustomPathOperations? CustomPathOperation { get; }
+    internal IFileSystemHostPathOperations? HostPathOperations { get; }
 
     /// <summary>
     /// Gets whether file system supports permissions.
@@ -269,7 +272,7 @@ public sealed class FileSystem : IDisposable
             SupportsSynchronousCalls = proxy.System.SupportsSynchronousCalls;
 
             CustomPathOperation = proxy.System.CustomPathOperation;
-            UsesDriveLetters = proxy.System.UsesDriveLetters;
+            HostPathOperations = proxy.System.HostPathOperations;
         }
         else
         {
@@ -291,12 +294,15 @@ public sealed class FileSystem : IDisposable
             SupportsSynchronousCalls = operations is IFileSystemReadOperations;
 
             CustomPathOperation = operations as IFileSystemCustomPathOperations;
-            UsesDriveLetters = operations is LocalFileSystemOperations { IsWindows: true };
+            HostPathOperations = operations as IFileSystemHostPathOperations;
         }
 
         // Cache
         DirectorySeparator = CustomPathOperation?.DirectorySeparator ?? PathUtils.DefaultSeparator;
         DirectorySeparatorString = DirectorySeparator.ToString();
+        IgnoresLetterCase = HostPathOperations?.IgnoresLetterCase == true;
+        InvalidPathCharacters = HostPathOperations?.InvalidPathCharacters ?? PathUtils.InvalidPathCharacters;
+        InvalidNameCharacters = HostPathOperations?.InvalidNameCharacters ?? PathUtils.InvalidNameCharacters;
         HasRootedPaths = (OperationsFeatures & FileSystemOperationsFeatures.RootedPaths) != 0;
 
 #if NET5_0_OR_GREATER
@@ -312,7 +318,7 @@ public sealed class FileSystem : IDisposable
     /// <param name="fullName">Full name including directory.</param>
     public FileSystemStructureLink? GetExisting(string fullName)
     {
-        PathUtils.ArgumentIsValidDirectoryName(fullName, nameof(fullName), UsesDriveLetters);
+        PathUtils.ArgumentIsValidDirectoryName(fullName, nameof(fullName), InvalidPathCharacters);
 
         var info = ReadOperations.GetLinkInfo(CorrectPathInternal(fullName));
         return GetExistingCore(info);
@@ -323,7 +329,7 @@ public sealed class FileSystem : IDisposable
     /// <param name="fullName">Full name including directory.</param>
     public async Task<FileSystemStructureLink?> GetExistingAsync(string fullName)
     {
-        PathUtils.ArgumentIsValidDirectoryName(fullName, nameof(fullName), UsesDriveLetters);
+        PathUtils.ArgumentIsValidDirectoryName(fullName, nameof(fullName), InvalidPathCharacters);
 
         fullName = CorrectPathInternal(fullName);
         var info = await ReadOperationsAsync.GetLinkInfoAsync(fullName).ConfigureAwait(false);
@@ -350,7 +356,7 @@ public sealed class FileSystem : IDisposable
     /// <param name="fullName">Full name including directory.</param>
     public FileLink GetFile(string fullName)
     {
-        PathUtils.ArgumentIsValidFullFileName(fullName, nameof(fullName), UsesDriveLetters);
+        PathUtils.ArgumentIsValidFullFileName(fullName, nameof(fullName), InvalidPathCharacters, InvalidNameCharacters);
 
         return new FileLink(this, CorrectPathInternal(fullName));
     }
@@ -361,7 +367,7 @@ public sealed class FileSystem : IDisposable
     /// <remarks>The returned link carries the same <see cref="FileSystemStructureLink.FullName"/> as the one from <see cref="GetFile"/>.</remarks>
     public async Task<FileLink> GetFileAsync(string fullName)
     {
-        PathUtils.ArgumentIsValidFullFileName(fullName, nameof(fullName), UsesDriveLetters);
+        PathUtils.ArgumentIsValidFullFileName(fullName, nameof(fullName), InvalidPathCharacters, InvalidNameCharacters);
 
         var file = new FileLink(this, CorrectPathInternal(fullName));
         await file.LoadInfoAsync().ConfigureAwait(false);
@@ -375,7 +381,7 @@ public sealed class FileSystem : IDisposable
     /// <param name="fullName">Full name including parent directories.</param>
     public DirectoryLink GetDirectory(string fullName)
     {
-        PathUtils.ArgumentIsValidDirectoryName(fullName, nameof(fullName), UsesDriveLetters);
+        PathUtils.ArgumentIsValidDirectoryName(fullName, nameof(fullName), InvalidPathCharacters);
         return new DirectoryLink(this, CorrectPathInternal(fullName));
     }
     /// <summary>
@@ -385,7 +391,7 @@ public sealed class FileSystem : IDisposable
     /// <remarks>The returned link carries the same <see cref="FileSystemStructureLink.FullName"/> as the one from <see cref="GetDirectory"/>.</remarks>
     public async Task<DirectoryLink> GetDirectoryAsync(string fullName)
     {
-        PathUtils.ArgumentIsValidDirectoryName(fullName, nameof(fullName), UsesDriveLetters);
+        PathUtils.ArgumentIsValidDirectoryName(fullName, nameof(fullName), InvalidPathCharacters);
 
         var directory = new DirectoryLink(this, CorrectPathInternal(fullName));
         await directory.LoadInfoAsync().ConfigureAwait(false);
@@ -417,51 +423,11 @@ public sealed class FileSystem : IDisposable
             ? DirectorySeparatorString + correctPath
             : correctPath;
     }
-    internal string? GetDirectoryName(string path)
-    {
-        var index = PathUtils.GetLastDirectorySeparator(path, UsesDriveLetters);
-        if (index == -1)
-            return null;
-
-        if (UsesDriveLetters)
-        {
-            if (path[index] == System.IO.Path.VolumeSeparatorChar)
-                return null;
-
-            var newPath = index == 0 && path.Length > 1
-                ? path[0].ToString()
-                : path.Substring(0, index + (index == 2 && path[index - 1] == System.IO.Path.VolumeSeparatorChar ? 1 : 0));
-
-            if (newPath.Length == 0 || newPath == path)
-                return null;
-
-            if (newPath.StartsWith("\\\\", StringComparison.Ordinal) && newPath.IndexOf('\\', 2) is var s && (s < 0 || s == newPath.Length - 1))
-                return null;
-
-            return newPath;
-        }
-        else
-        {
-            var newPath = index == 0 && path.Length > 1
-                ? path[0].ToString()
-                : path.Substring(0, index);
-            return newPath;
-        }
-    }
-    internal string CombinePathInternal(string path1, string path2) => CorrectPathInternal(PathUtils.Combine(path1, path2, DirectorySeparator, UsesDriveLetters));
+    internal string GetFileName(string path) => HostPathOperations != null ? HostPathOperations.GetFileName(path) : PathUtils.GetFileName(path);
+    internal string? GetDirectoryName(string path) => HostPathOperations != null ? HostPathOperations.GetDirectoryName(path) : PathUtils.GetDirectoryName(path);
+    internal string CombinePathInternal(string path1, string path2) => CorrectPathInternal(HostPathOperations != null ? HostPathOperations.CombinePath(path1, path2) : PathUtils.Combine(path1, path2, DirectorySeparator));
     internal string GetPathPrefix(string path) => path.Length > 0 && path[path.Length - 1] != DirectorySeparator ? path + DirectorySeparator : path;
-    internal string GetComparableName(string fullName)
-    {
-        if (CustomPathOperation is not LocalFileSystemOperations || fullName.Length == 0)
-            return fullName;
-
-#if !NET5_0_OR_GREATER
-        if (UsesDriveLetters && fullName.LastIndexOf(System.IO.Path.VolumeSeparatorChar) > 1 || !PathUtils.IsValidDirectoryName(fullName, true))
-            return fullName;
-#endif
-
-        return System.IO.Path.GetFullPath(fullName);
-    }
+    internal string GetComparableName(string fullName) => HostPathOperations?.GetComparableName(fullName) ?? fullName;
 
     internal IFileSystemStructureLinkInfo GetFileInfoInternal(string fullName)
     {
@@ -1074,7 +1040,7 @@ public sealed class FileSystem : IDisposable
                     // Search Pattern
                     if (options is { SearchPatternHandled: false, HasSearchPattern: true })
                     {
-                        if (!WildcardUtils.EqualsWildcard(PathUtils.GetFileName(item.FullName, UsesDriveLetters), options.SearchPattern!, true))
+                        if (!WildcardUtils.EqualsWildcard(GetFileName(item.FullName), options.SearchPattern!, true))
                             continue;
                     }
 
@@ -1132,7 +1098,7 @@ public sealed class FileSystem : IDisposable
                     // Search Pattern
                     if (options is { SearchPatternHandled: false, HasSearchPattern: true })
                     {
-                        if (!WildcardUtils.EqualsWildcard(PathUtils.GetFileName(item.FullName, UsesDriveLetters), options.SearchPattern!, true))
+                        if (!WildcardUtils.EqualsWildcard(GetFileName(item.FullName), options.SearchPattern!, true))
                             continue;
                     }
 

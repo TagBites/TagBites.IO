@@ -312,4 +312,8 @@ public class SftpSymbolicLinkTests() : UnitTestBase(SftpTestServer.CreateFileSys
 }
 
 [Trait("Provider", "Sftp")]
-public class SftpFileSystemStructureLinkTests() : FileSystemStructureLinkTests(SftpTestServer.CreateFileSystem());
+public class SftpFileSystemStructureLinkTests() : FileSystemStructureLinkTests(SftpTestServer.CreateFileSystem())
+{
+    // SFTP (protocol v3, used by SSH.NET) has no creation-time attribute at all - only atime/mtime.
+    protected override bool SupportsCreationTime => false;
+}

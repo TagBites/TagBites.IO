@@ -7,90 +7,6 @@ namespace TagBites.IO.Tests;
 [Trait("Category", nameof(PathUtils))]
 public class PathUtilsTests
 {
-    // Drive letters, UNC shares and the backslash separator exist only on Windows, so these run there.
-    [Theory]
-    [InlineData("C:\\")]
-    [InlineData("\\\\server\\share")]
-    public void DirectoryLink_Parent_Null(string path)
-    {
-        if (!OperatingSystem.IsWindows())
-            return;
-
-        var link = FileSystem.Local.GetDirectory(path);
-        Assert.Equal(path, link.FullName);
-        Assert.Null(link.Parent);
-    }
-
-    [Theory]
-    [InlineData("C:\\")]
-    [InlineData("\\\\server\\share")]
-    public void GetDirectoryName_Null(string path)
-    {
-        if (!OperatingSystem.IsWindows())
-            return;
-
-        Assert.Null(FileSystem.Local.GetDirectoryName(path));
-    }
-
-    [Theory]
-    [InlineData("C:\\folder\\file.txt", "C:\\folder")]
-    [InlineData("C:\\folder\\sub", "C:\\folder")]
-    [InlineData("C:\\folder", "C:\\")]
-    public void GetDirectoryName_WindowsPath(string path, string expected)
-    {
-        if (!OperatingSystem.IsWindows())
-            return;
-
-        Assert.Equal(expected, FileSystem.Local.GetDirectoryName(path));
-    }
-
-    [Theory]
-    [InlineData("\\\\server\\share\\folder", "\\\\server\\share")]
-    [InlineData("\\\\server\\share\\folder\\sub", "\\\\server\\share\\folder")]
-    public void GetDirectoryName_UncPath(string path, string expected)
-    {
-        if (!OperatingSystem.IsWindows())
-            return;
-
-        Assert.Equal(expected, FileSystem.Local.GetDirectoryName(path));
-    }
-
-    [Theory]
-    [InlineData("folder\\file.txt", "folder")]
-    [InlineData("folder\\sub", "folder")]
-    public void GetDirectoryName_RelativePath(string path, string expected)
-    {
-        if (!OperatingSystem.IsWindows())
-            return;
-
-        Assert.Equal(expected, FileSystem.Local.GetDirectoryName(path));
-    }
-
-    [Theory]
-    [InlineData("/a/b/file.txt", "/a/b")]
-    [InlineData("/a/b", "/a")]
-    public void GetDirectoryName_UnixPath(string path, string expected)
-    {
-        if (OperatingSystem.IsWindows())
-            return;
-
-        Assert.Equal(expected, FileSystem.Local.GetDirectoryName(path));
-    }
-
-    [Theory]
-    [InlineData("file.txt")]
-    [InlineData("folder")]
-    public void GetDirectoryName_RelativeRoot(string path)
-    {
-        Assert.Null(FileSystem.Local.GetDirectoryName(path));
-    }
-
-    [Fact]
-    public void GetDirectoryName_Empty_ReturnsNull()
-    {
-        Assert.Null(FileSystem.Local.GetDirectoryName(string.Empty));
-    }
-
     #region Combine
 
     [Theory]
@@ -216,14 +132,6 @@ public class PathUtilsTests
         Assert.Equal(expected, PathUtils.GetLastDirectorySeparator(path));
     }
 
-    [Theory]
-    [InlineData("C:", 1)]
-    [InlineData("C:\\folder", 2)]
-    public void GetLastDirectorySeparator_VolumeSeparatorAccepted_CountsAsSeparator(string path, int expected)
-    {
-        Assert.Equal(expected, PathUtils.GetLastDirectorySeparator(path, true));
-    }
-
     #endregion
 
     #region CorrectSeparators
@@ -241,16 +149,6 @@ public class PathUtilsTests
     public void CorrectSeparators_UnifiesAndCollapses(string path, string expected)
     {
         Assert.Equal(expected, PathUtils.CorrectSeparators(path, '/'));
-    }
-
-    [Theory]
-    [InlineData("a/b/c", "a\\b\\c")]
-    [InlineData("C:/", "C:\\")]
-    [InlineData("C:\\a\\", "C:\\a")]
-    public void CorrectSeparators_KeepsDriveRootSeparator(string path, string expected)
-    {
-        // A trailing separator is trimmed everywhere except right after a drive letter, where it is part of the root.
-        Assert.Equal(expected, PathUtils.CorrectSeparators(path, '\\', acceptVolumeSeparator: true));
     }
 
     [Theory]

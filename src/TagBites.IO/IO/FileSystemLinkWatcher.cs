@@ -210,7 +210,7 @@ public abstract class FileSystemLinkWatcher : IFileSystemLinkWatcher
 
         if (link == null)
         {
-            var isDirectory = correctPath.EndsWith(FileSystem.DirectorySeparatorString, StringComparison.Ordinal) || string.IsNullOrEmpty(PathUtils.GetExtension(PathUtils.GetFileName(correctPath, FileSystem.UsesDriveLetters)));
+            var isDirectory = correctPath.EndsWith(FileSystem.DirectorySeparatorString, StringComparison.Ordinal) || string.IsNullOrEmpty(PathUtils.GetExtension(FileSystem.GetFileName(correctPath)));
             link = isDirectory
                 ? FileSystem.GetDirectory(correctPath)
                 : FileSystem.GetFile(correctPath);

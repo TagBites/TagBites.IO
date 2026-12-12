@@ -1,6 +1,5 @@
 using TagBites.IO.Operations;
 using TagBites.IO.Streams;
-using TagBites.IO.Systems;
 
 namespace TagBites.IO;
 
@@ -873,11 +872,7 @@ internal static class FileSystemTransfer
         return fileSystem;
     }
 
-    private static void DemandStorableName(FileSystemStructureLink destination)
-    {
-        if (destination.FileSystem.UsesDriveLetters)
-            LocalFileSystemOperations.DemandStorableName(destination.FullName);
-    }
+    private static void DemandStorableName(FileSystemStructureLink destination) => destination.FileSystem.HostPathOperations?.DemandStorableName(destination);
     private static void ThrowIfAmbiguous(FileSystemStructureLink source, IList<FileSystemStructureLink>? siblings)
     {
         if (siblings?.Any(x => x.Type != source.Type && x.Name == source.Name) == true)
@@ -885,7 +880,7 @@ internal static class FileSystemTransfer
     }
     private static void CheckLetterCase(IList<FileSystemStructureLink> children, DirectoryLink destination, FileSystem.TransferOptions options)
     {
-        if (!LinkIdentity.ToStorageLink(destination).FileSystem.UsesDriveLetters)
+        if (!LinkIdentity.ToStorageLink(destination).FileSystem.IgnoresLetterCase)
             return;
 
         var isMerged = options.IsBelowSharedName(destination);

@@ -6,12 +6,11 @@ internal static class PathUtils
 {
     internal const char DefaultSeparator = '/';
     internal const string DefaultSeparatorString = "/";
-    private const char VolumeSeparator = ':';
     internal const string CurrentSegment = ".";
-    private const string ParentSegment = "..";
+    internal const string ParentSegment = "..";
 
-    private static readonly char[] s_invalidPathCharacters = ['\0'];
-    private static readonly char[] s_invalidNameCharacters = ['\0', '/', '\\'];
+    internal static char[] InvalidPathCharacters { get; } = ['\0'];
+    internal static char[] InvalidNameCharacters { get; } = ['\0', '/', '\\'];
 
 
     public static bool IsParentDirectory(string directory, string fullName, char separator, StringComparison comparison = StringComparison.Ordinal)
@@ -30,7 +29,17 @@ internal static class PathUtils
             || fullName[end] == separator;
     }
 
-    public static string CorrectSeparators(string path, char separator, bool acceptNetworkPath = false, bool acceptVolumeSeparator = false)
+    public static string CorrectSeparators(string path, char separator, bool acceptNetworkPath = false)
+    {
+        var correctedPath = MergeSeparators(path, separator, acceptNetworkPath);
+        var length = correctedPath.Length;
+
+        if (length >= 2 && correctedPath[length - 1] == separator)
+            correctedPath.Remove(length - 1, 1);
+
+        return correctedPath.ToString();
+    }
+    public static StringBuilder MergeSeparators(string path, char separator, bool acceptNetworkPath)
     {
         var correctedPath = new StringBuilder(path.Length);
 
@@ -46,14 +55,7 @@ internal static class PathUtils
                 correctedPath.Append(path[i]);
         }
 
-        var length = correctedPath.Length;
-
-        if (length >= 2 && correctedPath[length - 1] == separator && !(acceptVolumeSeparator && correctedPath[length - 2] == VolumeSeparator))
-            correctedPath.Remove(length - 1, 1);
-        else if (acceptVolumeSeparator && length >= 2 && correctedPath[length - 1] == VolumeSeparator)
-            correctedPath.Append(separator);
-
-        return correctedPath.ToString();
+        return correctedPath;
     }
 
     public static bool HasRelativeSegment(string path)
@@ -111,7 +113,7 @@ internal static class PathUtils
         return separator + string.Join(separator.ToString(), segments);
     }
 
-    public static string Combine(string path1, string path2, char separator = DefaultSeparator, bool acceptVolumeSeparator = false)
+    public static string Combine(string path1, string path2, char separator = DefaultSeparator)
     {
         if (string.IsNullOrEmpty(path2))
             return path1;
@@ -121,17 +123,27 @@ internal static class PathUtils
 
         var ch = path1[path1.Length - 1];
 
-        if (ch is not '/' and not '\\' && !(acceptVolumeSeparator && ch == VolumeSeparator))
+        if (ch is not '/' and not '\\')
             return path1 + separator + path2;
 
         return path1 + path2;
     }
-    public static string GetFileName(string path, bool acceptVolumeSeparator = false)
+    public static string GetFileName(string path)
     {
-        var index = GetLastDirectorySeparator(path, acceptVolumeSeparator);
+        var index = GetLastDirectorySeparator(path);
         return index == -1
             ? path
             : path.Substring(index + 1);
+    }
+    public static string? GetDirectoryName(string path)
+    {
+        var index = GetLastDirectorySeparator(path);
+        if (index == -1)
+            return null;
+
+        return index == 0 && path.Length > 1
+            ? path[0].ToString()
+            : path.Substring(0, index);
     }
     public static string GetFileNameWithoutExtension(string path)
     {
@@ -149,7 +161,7 @@ internal static class PathUtils
             ? null
             : path.Substring(index);
     }
-    public static int GetLastDirectorySeparator(string path, bool acceptVolumeSeparator = false)
+    public static int GetLastDirectorySeparator(string path)
     {
         var length = path.Length;
         var index = length;
@@ -157,21 +169,23 @@ internal static class PathUtils
         while (--index >= 0)
         {
             var ch = path[index];
-            if (ch is '/' or '\\' || acceptVolumeSeparator && ch == VolumeSeparator)
+            if (ch is '/' or '\\')
                 return index;
         }
 
         return -1;
     }
 
-    public static void ArgumentIsValidDirectoryName(string value, string name, bool useHostRules = false)
+    public static void ArgumentIsValidDirectoryName(string value, string name) => ArgumentIsValidDirectoryName(value, name, InvalidPathCharacters);
+    public static void ArgumentIsValidDirectoryName(string value, string name, char[] invalidCharacters)
     {
-        if (!IsValidDirectoryName(value, useHostRules))
+        if (!IsValidDirectoryName(value, invalidCharacters))
             throw new ArgumentException("Directory name is invalid.", name);
     }
-    public static void ArgumentIsValidFileName(string value, string name, bool useHostRules = false)
+    public static void ArgumentIsValidFileName(string value, string name) => ArgumentIsValidFileName(value, name, InvalidNameCharacters);
+    public static void ArgumentIsValidFileName(string value, string name, char[] invalidCharacters)
     {
-        if (!IsValidFileName(value, useHostRules))
+        if (!IsValidFileName(value, invalidCharacters))
             throw new ArgumentException("File name is invalid.", name);
     }
     public static void ArgumentEndsWithName(string value, string name)
@@ -179,18 +193,17 @@ internal static class PathUtils
         if (!string.IsNullOrEmpty(value) && GetFileName(value.TrimEnd('/', '\\')) is CurrentSegment or ParentSegment)
             throw new ArgumentException("File path is invalid.", name);
     }
-    public static void ArgumentIsValidFullFileName(string value, string name, bool useHostRules = false)
+    public static void ArgumentIsValidFullFileName(string value, string name) => ArgumentIsValidFullFileName(value, name, InvalidPathCharacters, InvalidNameCharacters);
+    public static void ArgumentIsValidFullFileName(string value, string name, char[] invalidPathCharacters, char[] invalidNameCharacters)
     {
-        if (!IsValidFullFileName(value, useHostRules))
+        if (!IsValidFullFileName(value, invalidPathCharacters, invalidNameCharacters))
             throw new ArgumentException("File path is invalid.", name);
     }
 
-    public static bool IsValidDirectoryName(string directoryName, bool useHostRules)
+    public static bool IsValidDirectoryName(string directoryName, char[] invalidCharacters)
     {
         if (string.IsNullOrWhiteSpace(directoryName))
             return false;
-
-        var invalidCharacters = useHostRules ? System.IO.Path.GetInvalidPathChars() : s_invalidPathCharacters;
 
         // ReSharper disable once ForCanBeConvertedToForeach
         // ReSharper disable once LoopCanBeConvertedToQuery
@@ -200,12 +213,10 @@ internal static class PathUtils
 
         return true;
     }
-    private static bool IsValidFileName(string fileName, bool useHostRules)
+    private static bool IsValidFileName(string fileName, char[] invalidCharacters)
     {
         if (string.IsNullOrWhiteSpace(fileName) || fileName is CurrentSegment or ParentSegment)
             return false;
-
-        var invalidCharacters = useHostRules ? System.IO.Path.GetInvalidFileNameChars() : s_invalidNameCharacters;
 
         // ReSharper disable once ForCanBeConvertedToForeach
         // ReSharper disable once LoopCanBeConvertedToQuery
@@ -215,18 +226,18 @@ internal static class PathUtils
 
         return true;
     }
-    private static bool IsValidFullFileName(string fullFileName, bool useHostRules)
+    private static bool IsValidFullFileName(string fullFileName, char[] invalidPathCharacters, char[] invalidNameCharacters)
     {
         if (string.IsNullOrWhiteSpace(fullFileName))
             return false;
 
-        var s = Math.Max(fullFileName.LastIndexOf('\\'), fullFileName.LastIndexOf('/'));
+        var s = GetLastDirectorySeparator(fullFileName);
         var dirName = s == -1 ? null : fullFileName.Substring(0, s);
         var fileName = s == -1 ? fullFileName : fullFileName.Substring(s + 1, fullFileName.Length - s - 1);
 
-        if (!string.IsNullOrWhiteSpace(dirName) && !IsValidDirectoryName(dirName!, useHostRules))
+        if (!string.IsNullOrWhiteSpace(dirName) && !IsValidDirectoryName(dirName!, invalidPathCharacters))
             return false;
 
-        return IsValidFileName(fileName, useHostRules);
+        return IsValidFileName(fileName, invalidNameCharacters);
     }
 }

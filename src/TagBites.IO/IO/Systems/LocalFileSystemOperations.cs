@@ -10,20 +10,21 @@ internal class LocalFileSystemOperations :
     IFileSystemAsyncDirectReadWriteOperations,
     IFileSystemWatchOperations,
     IFileSystemCustomPathOperations,
+    IFileSystemHostPathOperations,
     IFileSystemFeatureSupport
 {
-    private const string DevicePrefix = @"\\.\";
-    private const string VerbatimPrefix = @"\\?\";
-    private const int UncRootSegmentCount = 4;
+    private static readonly char[] s_hostInvalidPathCharacters = Path.GetInvalidPathChars();
+    private static readonly char[] s_hostInvalidNameCharacters = Path.GetInvalidFileNameChars();
 
-    private static readonly bool s_trimsMiddleNames = !Path.GetFullPath(@"C:\reports \notes.txt").Contains("reports ");
-
-    public bool IsWindows { get; } = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
+    private bool IsWindows { get; } = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
 
     public string Kind => KnowFileSystemKind.Local;
     public string Name => Kind;
 
     public char DirectorySeparator => Path.DirectorySeparatorChar;
+    public bool IgnoresLetterCase => IsWindows;
+    public char[] InvalidPathCharacters => IsWindows ? s_hostInvalidPathCharacters : PathUtils.InvalidPathCharacters;
+    public char[] InvalidNameCharacters => IsWindows ? s_hostInvalidNameCharacters : PathUtils.InvalidNameCharacters;
 
     public FileSystemOperationsFeatures Features =>
         FileSystemOperationsFeatures.ReadOnlyAttribute
@@ -298,57 +299,41 @@ internal class LocalFileSystemOperations :
     public IFileSystemLinkWatcher CreateFileWatcher(FileLink file, Func<IFileSystemLinkWatcher> localWatcherCreator) => new LocalWatcher(file);
     public IFileSystemLinkWatcher CreateDirectoryWatcher(DirectoryLink directory, bool recursive, Func<IFileSystemLinkWatcher> localWatcherCreator) => new LocalWatcher(directory, recursive);
 
-    private void DemandStorableName(FileSystemStructureLink link)
+    public string CorrectPath(string path) => IsWindows ? WindowsPathUtils.CorrectPath(path, DirectorySeparator) : PathUtils.CorrectSeparators(path, DirectorySeparator, true);
+    public string GetFileName(string path) => IsWindows ? WindowsPathUtils.GetFileName(path) : PathUtils.GetFileName(path);
+    public string? GetDirectoryName(string path) => IsWindows ? WindowsPathUtils.GetDirectoryName(path) : PathUtils.GetDirectoryName(path);
+    public string CombinePath(string path1, string path2) => IsWindows ? WindowsPathUtils.Combine(path1, path2, DirectorySeparator) : PathUtils.Combine(path1, path2, DirectorySeparator);
+    public string GetComparableName(string fullName)
+    {
+        if (fullName.Length == 0)
+            return fullName;
+
+#if !NET5_0_OR_GREATER
+        if (IsWindows && fullName.LastIndexOf(Path.VolumeSeparatorChar) > 1 || !PathUtils.IsValidDirectoryName(fullName, s_hostInvalidPathCharacters))
+            return fullName;
+#endif
+
+        return Path.GetFullPath(fullName);
+    }
+    public FileSystemStructureLink GetStorageLink(FileSystemStructureLink link)
+    {
+        var fileSystem = link.FileSystem.Operations is LocalFileSystemOperations || link.Info is LocalFileInfo or LocalDirectoryInfo
+            ? FileSystem.Local
+            : link.FileSystem;
+        var fullName = GetComparableName(link.FullName);
+
+        return link is FileLink
+            ? new FileLink(fileSystem, fullName)
+            : new DirectoryLink(fileSystem, fullName);
+    }
+
+    public bool IsValidRelativePath(string fullName, string relativePath) => !IsWindows || WindowsPathUtils.IsValidRelativePath(fullName, relativePath);
+    public void DemandStorableName(FileSystemStructureLink link)
     {
         if (IsWindows)
-            DemandStorableName(link.FullName);
+            WindowsPathUtils.DemandStorableName(link.FullName);
     }
-    public static void DemandStorableName(string fullName)
-    {
-        if (HasTrimmedName(fullName) || IsInMissingTrimmedDirectory(fullName))
-            throw new IOException($"A name in '{fullName}' ends with a dot or a space, which Windows removes.");
 
-        if (!fullName.StartsWith(DevicePrefix, StringComparison.Ordinal) && Path.GetFullPath(fullName).StartsWith(DevicePrefix, StringComparison.Ordinal))
-            throw new IOException($"'{fullName}' is the name of a device.");
-    }
-    private static bool IsInMissingTrimmedDirectory(string fullName)
-    {
-        if (SkipsNormalization(fullName)
-            || Path.GetDirectoryName(Path.GetFullPath(fullName)) is not { Length: > 0 } directory
-            || directory[directory.Length - 1] is not ('.' or ' '))
-        {
-            return false;
-        }
-
-        if (directory.StartsWith(DevicePrefix, StringComparison.Ordinal))
-            directory = directory.Substring(DevicePrefix.Length);
-
-        return !Directory.Exists(directory.StartsWith(@"\\", StringComparison.Ordinal)
-            ? VerbatimPrefix + @"UNC\" + directory.Substring(2)
-            : VerbatimPrefix + directory);
-    }
-    public static bool HasTrimmedName(string fullName)
-    {
-        if (SkipsNormalization(fullName))
-            return false;
-
-        var hasDrive = fullName.Length > 1 && fullName[1] == Path.VolumeSeparatorChar;
-        var names = (hasDrive ? fullName.Substring(2) : fullName).Split('/', '\\');
-        var rootLength = IsUncPath(fullName) ? UncRootSegmentCount : 0;
-        return names.Where((x, i) => i >= rootLength && IsTrimmedName(x, i == names.Length - 1)).Any();
-    }
-    private static bool IsTrimmedName(string name, bool isLast)
-    {
-        if (name is "" or "." or "..")
-            return false;
-
-        return isLast || s_trimsMiddleNames
-            ? name[name.Length - 1] is '.' or ' '
-            : name[name.Length - 1] == '.' && name[name.Length - 2] != '.';
-    }
-    private static bool IsUncPath(string fullName) => fullName.StartsWith(@"\\", StringComparison.Ordinal) && !fullName.StartsWith(DevicePrefix, StringComparison.Ordinal);
-    public static bool SkipsNormalization(string fullName) => fullName.StartsWith(VerbatimPrefix, StringComparison.Ordinal);
-    public static bool IsLocalInfo(IFileSystemStructureLinkInfo info) => info is LocalFileInfo or LocalDirectoryInfo;
     private static IFileSystemStructureLinkInfo ToLinkInfo(FileSystemInfo info, string fullName)
     {
         return info is FileInfo file
@@ -363,8 +348,6 @@ internal class LocalFileSystemOperations :
     }
     private static FileInfo? ToLocalInfo(FileLink link) => (link.Info as LocalFileInfo)?.Info;
     private static DirectoryInfo? ToLocalInfo(DirectoryLink link) => (link.Info as LocalDirectoryInfo)?.Info;
-
-    public string CorrectPath(string path) => PathUtils.CorrectSeparators(path, DirectorySeparator, true, IsWindows);
 
     private class LocalFileInfo : IFileLinkInfo
     {

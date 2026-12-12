@@ -91,7 +91,7 @@ internal static class LinkIdentity
         if (source.FullName == destination.FullName)
             return ResourceIdentity.Same;
 
-        return source.FileSystem.UsesDriveLetters ? ResourceIdentity.SameWithOtherCase : null;
+        return source.FileSystem.IgnoresLetterCase ? ResourceIdentity.SameWithOtherCase : null;
     }
     private static IEnumerable<(DirectoryLink Directory, string SourceName, string DestinationName)> GetNamesChangingCase(FileSystemStructureLink source, FileSystemStructureLink destination)
     {
@@ -112,7 +112,7 @@ internal static class LinkIdentity
     private static bool AreDifferentNames(FileSystem fileSystem, IList<IFileSystemStructureLinkInfo> links, string sourceName, string destinationName)
     {
         var names = links
-            .Select(x => PathUtils.GetFileName(x.FullName.TrimEnd('/', '\\'), fileSystem.UsesDriveLetters))
+            .Select(x => fileSystem.GetFileName(x.FullName.TrimEnd('/', '\\')))
             .Where(x => string.Equals(x, sourceName, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
@@ -132,7 +132,7 @@ internal static class LinkIdentity
     }
     internal static bool HasServerNames(FileSystemStructureLink source, FileSystemStructureLink destination)
     {
-        return source.FileSystem == destination.FileSystem && !source.FileSystem.HasRootedPaths && source.FileSystem.CustomPathOperation is not LocalFileSystemOperations;
+        return source.FileSystem == destination.FileSystem && !source.FileSystem.HasRootedPaths && source.FileSystem.HostPathOperations == null;
     }
     private static bool IsServerName(IFileSystemStructureLinkInfo? info) => info != null && !PathUtils.HasRelativeSegment(info.FullName);
     internal static string GetServerNameQuery(FileSystemStructureLink link)
@@ -143,7 +143,7 @@ internal static class LinkIdentity
 
     internal static bool NeedsWorkingDirectory(FileSystemStructureLink link, string otherName)
     {
-        if (link.FileSystem.HasRootedPaths || link.FileSystem.CustomPathOperation is LocalFileSystemOperations || otherName.Length == 0)
+        if (link.FileSystem.HasRootedPaths || link.FileSystem.HostPathOperations != null || otherName.Length == 0)
             return false;
 
         var separator = link.FileSystem.DirectorySeparator;
@@ -171,22 +171,12 @@ internal static class LinkIdentity
         while (IsVirtual(link.FileSystem) && VirtualFileSystemOperations.GetRealLink(link) is { } realLink)
             link = realLink;
 
-        if (link.FileSystem.CustomPathOperation is not LocalFileSystemOperations)
-            return link;
-
-        var fileSystem = link.FileSystem.Operations is LocalFileSystemOperations || LocalFileSystemOperations.IsLocalInfo(link.Info)
-            ? FileSystem.Local
-            : link.FileSystem;
-        var fullName = link.FileSystem.GetComparableName(link.FullName);
-
-        return link is FileLink
-            ? new FileLink(fileSystem, fullName)
-            : new DirectoryLink(fileSystem, fullName);
+        return link.FileSystem.HostPathOperations?.GetStorageLink(link) ?? link;
     }
     internal static bool IsBelowIgnoringCase(FileSystemStructureLink link, DirectoryLink directory)
     {
         var storageDirectory = ToStorageLink(directory);
-        if (storageDirectory.FileSystem.UsesDriveLetters || IsVirtual(storageDirectory.FileSystem))
+        if (storageDirectory.FileSystem.IgnoresLetterCase || IsVirtual(storageDirectory.FileSystem))
             return true;
 
         return IsVirtual(directory.FileSystem)

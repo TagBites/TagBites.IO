@@ -36,6 +36,18 @@ public class LocalFileLinkTests : FileLinkTests
         Assert.Null(file.Extension);
     }
 
+    [Fact]
+    public void Write_NotExistsLocalDisc_ThrowException()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var file = FileSystem.Local.GetFile("Y://test.txt");
+        using var ms = new MemoryStream([]);
+
+        Assert.Throws<DirectoryNotFoundException>(() => file.Write(ms));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -360,6 +372,40 @@ public class LocalDirectoryLinkTests : DirectoryLinkTests
         Assert.Equal([name + @"\archive", name + @"\archive\summary.txt"], links.Select(x => x.FullName).Order());
         Assert.True(archive.IsHidden);
         Assert.Equal("notes", File.ReadAllText(Path.Combine(fullName, "archive", "summary.txt")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Delete_ContainsFileInUse_ThrowIOException(bool recursive)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var file = GetExistedFile();
+        var directory = file.Parent!;
+
+        using (file.OpenRead())
+            Assert.Throws<IOException>(() => directory.Delete(recursive));
+
+        Assert.True(directory.Exists);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DeleteAsync_ContainsFileInUse_ThrowIOException(bool recursive)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var file = GetExistedFile();
+        var directory = file.Parent!;
+
+        await using (await file.OpenAsync(FileAccess.Read))
+            await Assert.ThrowsAsync<IOException>(() => directory.DeleteAsync(recursive));
+
+        Assert.True(directory.Exists);
     }
 
     [Fact]
@@ -694,7 +740,15 @@ public class LocalDirectoryLinkTests : DirectoryLinkTests
 }
 
 [Trait("Provider", "Local")]
-public class LocalFileSystemStructureLinkTests : FileSystemStructureLinkTests;
+public class LocalFileSystemStructureLinkTests : FileSystemStructureLinkTests
+{
+    // Local denies FILE_WRITE_ATTRIBUTES on directory handles in this environment.
+    protected override bool SupportsDirectoryLastWriteTime => false;
+    // Windows does not treat the read-only attribute on a directory as a write restriction, so Local always reports false.
+    protected override bool SupportsDirectoryReadOnlyAttribute => false;
+    // Local wraps System.IO.FileSystemWatcher, which needs the path to exist.
+    protected override bool SupportsWatcherOnMissingLink => false;
+}
 
 [Trait("Provider", "Local")]
 [Trait("Category", nameof(FileSystemExtensions))]
@@ -1008,6 +1062,94 @@ public class LocalTransferTests() : TransferTestBase(FileSystem.Local)
 [Trait("Category", nameof(FileSystem))]
 public class LocalFileSystemTests
 {
+    [Fact]
+    public void Local_ReportsItsCapabilities()
+    {
+        Assert.True(FileSystem.Local.SupportsWriteOperations);
+        Assert.True(FileSystem.Local.SupportsSynchronousCalls);
+        Assert.True(FileSystem.Local.SupportsWatcher);
+    }
+
+    [Fact]
+    public void Features_Local_ReportsTheWatcher()
+    {
+        Assert.True(FileSystem.Local.Features.HasFlag(FileSystemFeatures.Watcher));
+    }
+
+    [Fact]
+    public void Kind_Local_IsTheWellKnownValue()
+    {
+        Assert.Equal(KnowFileSystemKind.Local, FileSystem.Local.Kind);
+    }
+
+    // Drive letters, UNC shares and the backslash separator exist only on Windows, so these run there.
+    [Theory]
+    [InlineData("C:\\")]
+    [InlineData("\\\\server\\share")]
+    public void DirectoryLink_Parent_Null(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var link = FileSystem.Local.GetDirectory(path);
+        Assert.Equal(path, link.FullName);
+        Assert.Null(link.Parent);
+    }
+
+    [Theory]
+    [InlineData("C:\\")]
+    [InlineData("\\\\server\\share")]
+    public void GetDirectoryName_Null(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        Assert.Null(FileSystem.Local.GetDirectoryName(path));
+    }
+
+    [Theory]
+    [InlineData("file.txt")]
+    [InlineData("folder")]
+    [InlineData("")]
+    public void GetDirectoryName_NameWithoutSeparator_ReturnsNull(string path)
+    {
+        Assert.Null(FileSystem.Local.GetDirectoryName(path));
+    }
+
+    [Theory]
+    [InlineData("C:\\folder\\file.txt", "C:\\folder")]
+    [InlineData("C:\\folder\\sub", "C:\\folder")]
+    [InlineData("C:\\folder", "C:\\")]
+    public void GetDirectoryName_WindowsPath(string path, string expected)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        Assert.Equal(expected, FileSystem.Local.GetDirectoryName(path));
+    }
+
+    [Theory]
+    [InlineData("\\\\server\\share\\folder", "\\\\server\\share")]
+    [InlineData("\\\\server\\share\\folder\\sub", "\\\\server\\share\\folder")]
+    public void GetDirectoryName_UncPath(string path, string expected)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        Assert.Equal(expected, FileSystem.Local.GetDirectoryName(path));
+    }
+
+    [Theory]
+    [InlineData("folder\\file.txt", "folder")]
+    [InlineData("folder\\sub", "folder")]
+    public void GetDirectoryName_RelativePath(string path, string expected)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        Assert.Equal(expected, FileSystem.Local.GetDirectoryName(path));
+    }
+
     [Theory]
     [InlineData("C:")]
     [InlineData("C:\\reports")]

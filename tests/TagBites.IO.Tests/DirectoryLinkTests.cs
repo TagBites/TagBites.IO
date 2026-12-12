@@ -9,6 +9,7 @@ namespace TagBites.IO.Tests;
 public abstract class DirectoryLinkTests : UnitTestBase
 {
     protected virtual bool HasRoot => true;
+    protected virtual bool SupportsPercentInNames => true;
     private string WorkingDirectory => DefaultFileSystem.ReadOperations.GetLinkInfo(".")!.FullName;
     private bool HasRootedPaths => DefaultFileSystem.Features.HasFlag(FileSystemFeatures.RootedPaths);
 
@@ -46,7 +47,6 @@ public abstract class DirectoryLinkTests : UnitTestBase
     }
 
     #endregion
-
 
     #region GetExistingLink
 
@@ -197,6 +197,15 @@ public abstract class DirectoryLinkTests : UnitTestBase
             return;
 
         Assert.Null(root.Parent);
+    }
+
+    [Fact]
+    public void Root_Always_HasNoParentFullName()
+    {
+        if (GetRoot() is not { } root)
+            return;
+
+        Assert.Null(root.ParentFullName);
     }
 
     [Fact]
@@ -436,7 +445,7 @@ public abstract class DirectoryLinkTests : UnitTestBase
     [InlineData(true)]
     public async Task RelativePath_NameInOtherLetterCase_TransfersTheContentAsync(bool async)
     {
-        if (HasRootedPaths || DefaultFileSystem.UsesDriveLetters)
+        if (HasRootedPaths || DefaultFileSystem.IgnoresLetterCase)
             return;
 
         await CheckRelativeNameInOtherLetterCaseAsync(GetNameRelativeToWorkingDirectory(), async);
@@ -664,23 +673,6 @@ public abstract class DirectoryLinkTests : UnitTestBase
 
     #region Delete
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Delete_ContainsFileInUse_ThrowIOException(bool recursive)
-    {
-        if (DefaultFileSystem != FileSystem.Local || !OperatingSystem.IsWindows())
-            return;
-
-        var file = GetExistedFile();
-        var directory = file.Parent!;
-
-        using (file.OpenRead())
-            Assert.Throws<IOException>(() => directory.Delete(recursive));
-
-        Assert.True(directory.Exists);
-    }
-
     [Fact]
     public void Delete_ContainsFiles_ThrowIOException()
     {
@@ -761,23 +753,6 @@ public abstract class DirectoryLinkTests : UnitTestBase
     #endregion
 
     #region DeleteAsync
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task DeleteAsync_ContainsFileInUse_ThrowIOException(bool recursive)
-    {
-        if (DefaultFileSystem != FileSystem.Local || !OperatingSystem.IsWindows())
-            return;
-
-        var file = GetExistedFile();
-        var directory = file.Parent!;
-
-        await using (await file.OpenAsync(FileAccess.Read))
-            await Assert.ThrowsAsync<IOException>(() => directory.DeleteAsync(recursive));
-
-        Assert.True(directory.Exists);
-    }
 
     [Fact]
     public async Task DeleteAsync_ContainsFiles_ThrowIOException()
@@ -1205,7 +1180,7 @@ public abstract class DirectoryLinkTests : UnitTestBase
     [InlineData("emoji-😀-directory")]
     public void Create_SpecialCharactersInName_Succeeds(string directoryName)
     {
-        if (DefaultFileSystem.Kind == "ftp" && directoryName.Contains('%'))
+        if (!SupportsPercentInNames && directoryName.Contains('%'))
             return;
 
         var directory = GetDirectory().GetDirectory(directoryName);

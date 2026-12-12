@@ -47,7 +47,7 @@ internal static class IgnoredPathFilter
             }
         }
 
-        return new HashSet<string>(names.Select(fileSystem.GetComparableName), fileSystem.UsesDriveLetters ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        return new HashSet<string>(names.Select(fileSystem.GetComparableName), fileSystem.IgnoresLetterCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     }
 
     internal static bool IsIgnored(FileSystemStructureLink link, ICollection<string>? ignoredPaths)
@@ -57,7 +57,7 @@ internal static class IgnoredPathFilter
 
         var name = link.FileSystem.GetComparableName(link.FullName);
         return ignoredPaths.Contains(name)
-            || !link.FileSystem.UsesDriveLetters && LinkIdentity.ToStorageLink(link).FileSystem.UsesDriveLetters && ignoredPaths.Contains(name, StringComparer.OrdinalIgnoreCase);
+            || !link.FileSystem.IgnoresLetterCase && LinkIdentity.ToStorageLink(link).FileSystem.IgnoresLetterCase && ignoredPaths.Contains(name, StringComparer.OrdinalIgnoreCase);
     }
     private static bool ContainsIgnoredPath(DirectoryLink directory, ICollection<string>? ignoredPaths)
     {
@@ -66,7 +66,7 @@ internal static class IgnoredPathFilter
 
         var fileSystem = directory.FileSystem;
         var prefix = fileSystem.GetPathPrefix(fileSystem.GetComparableName(directory.FullName));
-        var comparison = LinkIdentity.ToStorageLink(directory).FileSystem.UsesDriveLetters ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var comparison = LinkIdentity.ToStorageLink(directory).FileSystem.IgnoresLetterCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
         return ignoredPaths.Any(x => x.StartsWith(prefix, comparison));
     }

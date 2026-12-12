@@ -355,14 +355,13 @@ internal sealed class VirtualFileSystemOperations :
 
     private static bool IsValidPath(DirectoryLink realDirectory, string relativePath)
     {
-        var useHostRules = realDirectory.FileSystem.UsesDriveLetters;
+        var fileSystem = realDirectory.FileSystem;
 
-        var fullName = realDirectory.FileSystem.GetPathPrefix(realDirectory.FullName) + relativePath;
-        if (!PathUtils.IsValidDirectoryName(fullName, useHostRules))
+        var fullName = fileSystem.GetPathPrefix(realDirectory.FullName) + relativePath;
+        if (!PathUtils.IsValidDirectoryName(fullName, fileSystem.InvalidPathCharacters))
             return false;
 
-        return !useHostRules
-            || relativePath.IndexOf(System.IO.Path.VolumeSeparatorChar) < 0 && (LocalFileSystemOperations.SkipsNormalization(fullName) || !LocalFileSystemOperations.HasTrimmedName(relativePath));
+        return fileSystem.HostPathOperations?.IsValidRelativePath(fullName, relativePath) != false;
     }
     private static IFileSystemStructureLinkInfo GetInfo(FileSystemStructureLink link)
     {

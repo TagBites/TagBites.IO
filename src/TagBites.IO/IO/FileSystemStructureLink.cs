@@ -61,7 +61,7 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     {
         get
         {
-            var name = PathUtils.GetFileName(FullName, FileSystem.UsesDriveLetters);
+            var name = FileSystem.GetFileName(FullName);
             if (string.IsNullOrEmpty(name) && Type == FileSystemLinkType.Directory)
                 return FullName;
             return name;

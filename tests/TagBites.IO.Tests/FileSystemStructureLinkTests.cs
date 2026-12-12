@@ -7,6 +7,11 @@ namespace TagBites.IO.Tests;
 [Trait("Category", nameof(FileSystemStructureLink))]
 public abstract class FileSystemStructureLinkTests : UnitTestBase
 {
+    protected virtual bool SupportsCreationTime => true;
+    protected virtual bool SupportsDirectoryLastWriteTime => true;
+    protected virtual bool SupportsDirectoryReadOnlyAttribute => true;
+    protected virtual bool SupportsWatcherOnMissingLink => true;
+
     protected FileSystemStructureLinkTests() { }
     protected FileSystemStructureLinkTests(FileSystem fileSystem) : base(fileSystem) { }
 
@@ -42,19 +47,6 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
 
     #region Parent
 
-    [Fact]
-    [Trait("Category", nameof(FileSystemStructureLink.Parent))]
-    public void Parent_RootDirectory_NullResult()
-    {
-        // Only the root directory lacks a parent - Local roots are covered by PathTests.
-        if (DefaultFileSystem == FileSystem.Local)
-            return;
-
-        var root = DefaultFileSystem.GetDirectory("/");
-
-        Assert.Null(root.Parent);
-    }
-
     [Theory]
     [InlineData(FileSystemLinkType.Directory)]
     [InlineData(FileSystemLinkType.File)]
@@ -69,19 +61,6 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     #endregion
 
     #region ParentFullName
-
-    [Fact]
-    [Trait("Category", nameof(FileSystemStructureLink.ParentFullName))]
-    public void ParentFullName_RootDirectory_NullResult()
-    {
-        // See Parent_RootDirectory_NullResult for why this only applies to Directory and skips Local.
-        if (DefaultFileSystem == FileSystem.Local)
-            return;
-
-        var root = DefaultFileSystem.GetDirectory("/");
-
-        Assert.Null(root.ParentFullName);
-    }
 
     [Theory]
     [InlineData(FileSystemLinkType.Directory)]
@@ -201,8 +180,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     [Trait("Category", nameof(FileSystemStructureLink.CreationTime))]
     public void CreationTime_Valid_CorrectResult(FileSystemLinkType linkType)
     {
-        // SFTP (protocol v3, used by SSH.NET) has no creation-time attribute at all - only atime/mtime.
-        if (DefaultFileSystem.Kind == "sftp")
+        if (!SupportsCreationTime)
             return;
 
         var link = GetFileSystemStructureLink(linkType, true);
@@ -240,8 +218,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     [Trait("Category", nameof(FileSystemStructureLink.ModifyTime))]
     public void CreationTimeModifyTime_ExistedNewDirectory_AreEqualResult(FileSystemLinkType linkType)
     {
-        // SFTP (protocol v3, used by SSH.NET) has no creation-time attribute at all - only atime/mtime.
-        if (DefaultFileSystem.Kind == "sftp")
+        if (!SupportsCreationTime)
             return;
 
         var link = GetFileSystemStructureLink(linkType, true);
@@ -298,7 +275,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         var link = GetFileSystemStructureLink(linkType, true);
         link.UpdateMetadata(new FileSystemLinkMetadata { IsReadOnly = true });
 
-        Assert.Equal(!IsLocalDirectory(link), link.IsReadOnly);
+        Assert.Equal(!IgnoresReadOnlyAttribute(link), link.IsReadOnly);
     }
 
     #endregion
@@ -351,8 +328,8 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         if (link.FileSystem.SupportsReadOnlyAttribute)
         {
             link.UpdateMetadata(metadata);
-            Assert.Equal(!IsLocalDirectory(link), link.IsReadOnly);
-            Assert.Equal(IsLocalDirectory(link), link.CanWrite);
+            Assert.Equal(!IgnoresReadOnlyAttribute(link), link.IsReadOnly);
+            Assert.Equal(IgnoresReadOnlyAttribute(link), link.CanWrite);
         }
         else
             Assert.ThrowsAny<NotSupportedException>(() => link.UpdateMetadata(metadata));
@@ -375,7 +352,6 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     }
 
     #endregion
-
 
     #region Delete
 
@@ -519,7 +495,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         Assert.False(link.IsReadOnly);
 
         link.UpdateMetadata(new FileSystemLinkMetadata { IsReadOnly = true });
-        Assert.Equal(!IsLocalDirectory(link), link.IsReadOnly);
+        Assert.Equal(!IgnoresReadOnlyAttribute(link), link.IsReadOnly);
     }
 
     [Theory]
@@ -554,12 +530,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         if (!DefaultFileSystem.SupportsLastWriteTimeAttributes)
             return;
 
-        // Local denies FILE_WRITE_ATTRIBUTES on directory handles in this environment.
-        if (DefaultFileSystem == FileSystem.Local && linkType == FileSystemLinkType.Directory)
-            return;
-
-        // vsftpd doesn't support the MFMT command for directories, only files.
-        if (DefaultFileSystem.Kind == "ftp" && linkType == FileSystemLinkType.Directory)
+        if (!SupportsDirectoryLastWriteTime && linkType == FileSystemLinkType.Directory)
             return;
 
         var link = GetFileSystemStructureLink(linkType, true);
@@ -621,7 +592,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         if (DefaultFileSystem.SupportsReadOnlyAttribute)
         {
             await link.UpdateMetadataAsync(new FileSystemLinkMetadata { IsReadOnly = true });
-            Assert.Equal(!IsLocalDirectory(link), link.IsReadOnly);
+            Assert.Equal(!IgnoresReadOnlyAttribute(link), link.IsReadOnly);
         }
     }
 
@@ -656,10 +627,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         if (!DefaultFileSystem.SupportsLastWriteTimeAttributes)
             return;
 
-        // See UpdateMetadata_UpdateLastWriteTime_CorrectResult for why Local/Ftp skip Directory.
-        if (DefaultFileSystem == FileSystem.Local && linkType == FileSystemLinkType.Directory)
-            return;
-        if (DefaultFileSystem.Kind == "ftp" && linkType == FileSystemLinkType.Directory)
+        if (!SupportsDirectoryLastWriteTime && linkType == FileSystemLinkType.Directory)
             return;
 
         var link = GetFileSystemStructureLink(linkType, true);
@@ -682,8 +650,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
     {
         var link = GetFileSystemStructureLink(linkType);
 
-        // Local wraps System.IO.FileSystemWatcher, which needs the path to exist.
-        if (DefaultFileSystem == FileSystem.Local)
+        if (!SupportsWatcherOnMissingLink)
         {
             Assert.ThrowsAny<Exception>(() => link.CreateWatcher());
             return;
@@ -812,7 +779,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
         {
             link.UpdateMetadata(new FileSystemLinkMetadata { IsReadOnly = true });
 
-            if (IsLocalDirectory(link))
+            if (IgnoresReadOnlyAttribute(link))
                 link.DemandWriteAccess();
             else
                 Assert.Throws<IOException>(() => link.DemandWriteAccess());
@@ -1071,8 +1038,7 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
 
     #region Helpers
 
-    // Windows does not treat the read-only attribute on a directory as a write restriction, so Local always reports false.
-    private bool IsLocalDirectory(FileSystemStructureLink link) => DefaultFileSystem == FileSystem.Local && link.Type == FileSystemLinkType.Directory;
+    private bool IgnoresReadOnlyAttribute(FileSystemStructureLink link) => !SupportsDirectoryReadOnlyAttribute && link.Type == FileSystemLinkType.Directory;
 
     private FileSystemStructureLink GetFileSystemStructureLink(FileSystemLinkType linkType, bool exists = false, [CallerMemberName] string memberName = "", [CallerLineNumber] int lineNumber = 0)
     {
@@ -1090,7 +1056,6 @@ public abstract class FileSystemStructureLinkTests : UnitTestBase
 
         return (parent, child);
     }
-
 
     #endregion
 }

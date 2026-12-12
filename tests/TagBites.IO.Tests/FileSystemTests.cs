@@ -124,6 +124,32 @@ public class FileSystemTests
 
     #endregion
 
+    #region GetDirectoryName
+
+    [Theory]
+    [InlineData("/a/b/file.txt", "/a/b")]
+    [InlineData("/a/b", "/a")]
+    public void GetDirectoryName_UnixPath(string path, string expected)
+    {
+        Assert.Equal(expected, MemoryFileSystem.CreateMemory().GetDirectoryName(path));
+    }
+
+    [Theory]
+    [InlineData("file.txt")]
+    [InlineData("folder")]
+    public void GetDirectoryName_RelativeRoot(string path)
+    {
+        Assert.Null(MemoryFileSystem.CreateMemory().GetDirectoryName(path));
+    }
+
+    [Fact]
+    public void GetDirectoryName_Empty_ReturnsNull()
+    {
+        Assert.Null(MemoryFileSystem.CreateMemory().GetDirectoryName(string.Empty));
+    }
+
+    #endregion
+
     #region Capabilities
 
     [Fact]
@@ -135,14 +161,6 @@ public class FileSystemTests
         Assert.True(fileSystem.SupportsSynchronousCalls);
         Assert.True(fileSystem.SupportsPermissions);
         Assert.False(fileSystem.SupportsWatcher);
-    }
-
-    [Fact]
-    public void Local_ReportsItsCapabilities()
-    {
-        Assert.True(FileSystem.Local.SupportsWriteOperations);
-        Assert.True(FileSystem.Local.SupportsSynchronousCalls);
-        Assert.True(FileSystem.Local.SupportsWatcher);
     }
 
     [Fact]
@@ -187,12 +205,6 @@ public class FileSystemTests
             | FileSystemFeatures.AsynchronousCalls
             | FileSystemFeatures.RootedPaths,
             features);
-    }
-
-    [Fact]
-    public void Features_Local_ReportsTheWatcher()
-    {
-        Assert.True(FileSystem.Local.Features.HasFlag(FileSystemFeatures.Watcher));
     }
 
     [Fact]
@@ -269,7 +281,6 @@ public class FileSystemTests
     public void Kind_Memory_IsTheWellKnownValue()
     {
         Assert.Equal(KnowFileSystemKind.Memory, MemoryFileSystem.CreateMemory().Kind);
-        Assert.Equal(KnowFileSystemKind.Local, FileSystem.Local.Kind);
     }
 
     [Fact]

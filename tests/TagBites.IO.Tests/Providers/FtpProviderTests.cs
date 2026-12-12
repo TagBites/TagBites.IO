@@ -25,10 +25,21 @@ internal static class FtpTestServer
 }
 
 [Trait("Provider", "Ftp")]
-public class FtpFileLinkTests() : FileLinkTests(FtpTestServer.CreateFileSystem());
+public class FtpFileLinkTests() : FileLinkTests(FtpTestServer.CreateFileSystem())
+{
+    // FluentFTP rejects '%' in paths as URL-encoded injection, unless SanitizerMode is relaxed.
+    protected override bool SupportsPercentInNames => false;
+}
 
 [Trait("Provider", "Ftp")]
-public class FtpDirectoryLinkTests() : DirectoryLinkTests(FtpTestServer.CreateFileSystem());
+public class FtpDirectoryLinkTests() : DirectoryLinkTests(FtpTestServer.CreateFileSystem())
+{
+    protected override bool SupportsPercentInNames => false;
+}
 
 [Trait("Provider", "Ftp")]
-public class FtpFileSystemStructureLinkTests() : FileSystemStructureLinkTests(FtpTestServer.CreateFileSystem());
+public class FtpFileSystemStructureLinkTests() : FileSystemStructureLinkTests(FtpTestServer.CreateFileSystem())
+{
+    // vsftpd doesn't support the MFMT command for directories, only files.
+    protected override bool SupportsDirectoryLastWriteTime => false;
+}
