@@ -6,11 +6,17 @@ internal static class PathUtils
 {
     internal const char DefaultSeparator = '/';
     internal const string DefaultSeparatorString = "/";
+    internal const char WindowsSeparator = '\\';
+    private const char ExtensionSeparator = '.';
+
+    internal const string RootDirectory = DefaultSeparatorString;
     internal const string CurrentSegment = ".";
     internal const string ParentSegment = "..";
 
+    private static readonly char[] s_separators = [DefaultSeparator, WindowsSeparator];
+
     internal static char[] InvalidPathCharacters { get; } = ['\0'];
-    internal static char[] InvalidNameCharacters { get; } = ['\0', '/', '\\'];
+    internal static char[] InvalidNameCharacters { get; } = ['\0', DefaultSeparator, WindowsSeparator];
 
 
     public static bool IsParentDirectory(string directory, string fullName, char separator, StringComparison comparison = StringComparison.Ordinal)
@@ -45,7 +51,7 @@ internal static class PathUtils
 
         for (var i = 0; i < path.Length; i++)
         {
-            if (path[i] is '/' or '\\')
+            if (IsSeparator(path[i]))
             {
                 // Skip consecutive slashes/backslashes.
                 if (i <= (acceptNetworkPath ? 1 : 0) || correctedPath[correctedPath.Length - 1] != separator)
@@ -64,10 +70,10 @@ internal static class PathUtils
 
         for (var i = 0; i <= path.Length; i++)
         {
-            if (i < path.Length && path[i] is not ('/' or '\\'))
+            if (i < path.Length && !IsSeparator(path[i]))
                 continue;
 
-            if (i - start is 1 or 2 && path[start] == '.' && path[i - 1] == '.')
+            if (IsSegment(path, start, i - start, CurrentSegment) || IsSegment(path, start, i - start, ParentSegment))
                 return true;
 
             start = i + 1;
@@ -75,6 +81,9 @@ internal static class PathUtils
 
         return false;
     }
+    private static bool IsSegment(string path, int start, int length, string segment) => length == segment.Length && string.CompareOrdinal(path, start, segment, 0, length) == 0;
+    public static bool IsRelativeSegment(string name) => name is CurrentSegment or ParentSegment;
+    public static string[] GetSegments(string path) => path.Split(s_separators);
     public static bool LeadsAbove(string relativePath, char separator)
     {
         if (!HasRelativeSegment(relativePath))
@@ -123,7 +132,7 @@ internal static class PathUtils
 
         var ch = path1[path1.Length - 1];
 
-        if (ch is not '/' and not '\\')
+        if (!IsSeparator(ch))
             return path1 + separator + path2;
 
         return path1 + path2;
@@ -148,7 +157,7 @@ internal static class PathUtils
     public static string GetFileNameWithoutExtension(string path)
     {
         path = GetFileName(path);
-        var index = path.LastIndexOf('.');
+        var index = path.LastIndexOf(ExtensionSeparator);
         return index == -1
             ? path
             : path.Substring(0, index);
@@ -156,7 +165,7 @@ internal static class PathUtils
     public static string? GetExtension(string path)
     {
         path = GetFileName(path);
-        var index = path.LastIndexOf('.');
+        var index = path.LastIndexOf(ExtensionSeparator);
         return index == -1
             ? null
             : path.Substring(index);
@@ -169,12 +178,14 @@ internal static class PathUtils
         while (--index >= 0)
         {
             var ch = path[index];
-            if (ch is '/' or '\\')
+            if (IsSeparator(ch))
                 return index;
         }
 
         return -1;
     }
+    public static string TrimEndSeparators(string path) => path.TrimEnd(s_separators);
+    private static bool IsSeparator(char ch) => ch is DefaultSeparator or WindowsSeparator;
 
     public static void ArgumentIsValidDirectoryName(string value, string name) => ArgumentIsValidDirectoryName(value, name, InvalidPathCharacters);
     public static void ArgumentIsValidDirectoryName(string value, string name, char[] invalidCharacters)
@@ -188,15 +199,15 @@ internal static class PathUtils
         if (!IsValidFileName(value, invalidCharacters))
             throw new ArgumentException("File name is invalid.", name);
     }
-    public static void ArgumentEndsWithName(string value, string name)
-    {
-        if (!string.IsNullOrEmpty(value) && GetFileName(value.TrimEnd('/', '\\')) is CurrentSegment or ParentSegment)
-            throw new ArgumentException("File path is invalid.", name);
-    }
     public static void ArgumentIsValidFullFileName(string value, string name) => ArgumentIsValidFullFileName(value, name, InvalidPathCharacters, InvalidNameCharacters);
     public static void ArgumentIsValidFullFileName(string value, string name, char[] invalidPathCharacters, char[] invalidNameCharacters)
     {
         if (!IsValidFullFileName(value, invalidPathCharacters, invalidNameCharacters))
+            throw new ArgumentException("File path is invalid.", name);
+    }
+    public static void ArgumentEndsWithName(string value, string name)
+    {
+        if (!string.IsNullOrEmpty(value) && IsRelativeSegment(GetFileName(TrimEndSeparators(value))))
             throw new ArgumentException("File path is invalid.", name);
     }
 
@@ -215,7 +226,7 @@ internal static class PathUtils
     }
     private static bool IsValidFileName(string fileName, char[] invalidCharacters)
     {
-        if (string.IsNullOrWhiteSpace(fileName) || fileName is CurrentSegment or ParentSegment)
+        if (string.IsNullOrWhiteSpace(fileName) || IsRelativeSegment(fileName))
             return false;
 
         // ReSharper disable once ForCanBeConvertedToForeach

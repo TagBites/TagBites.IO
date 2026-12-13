@@ -32,7 +32,7 @@ internal sealed class VirtualFileSystemOperations :
     public IFileSystemStructureLinkInfo? GetLinkInfo(string fullName) => GetLinkInfoAsync(fullName).GetAwaiter().GetResult();
     public async Task<IFileSystemStructureLinkInfo?> GetLinkInfoAsync(string fullName)
     {
-        if (fullName == PathUtils.DefaultSeparatorString)
+        if (fullName == PathUtils.RootDirectory)
             return Root.Root!.Info;
 
         var current = Root;
@@ -233,11 +233,6 @@ internal sealed class VirtualFileSystemOperations :
         ThrowIfOtherType(directory);
         return ToRealDirectory(directory).DeleteAsync(recursive);
     }
-    private static void ThrowIfOtherType(FileSystemStructureLink link)
-    {
-        if (link.ExistsAsDifferentResource)
-            throw new IOException($"'{link.FullName}' is not a {(link is FileLink ? "file" : "directory")}.");
-    }
 
     public IFileVersionLinkInfo? GetFileVersionInfo(FileLink file, DateTime modifyTime)
     {
@@ -363,6 +358,11 @@ internal sealed class VirtualFileSystemOperations :
 
         return fileSystem.HostPathOperations?.IsValidRelativePath(fullName, relativePath) != false;
     }
+    private static void ThrowIfOtherType(FileSystemStructureLink link)
+    {
+        if (link.ExistsAsDifferentResource)
+            throw new IOException($"'{link.FullName}' is not a {(link is FileLink ? "file" : "directory")}.");
+    }
     private static IFileSystemStructureLinkInfo GetInfo(FileSystemStructureLink link)
     {
         if (link.Info is FileSystem.NotFoundFileLinkInfo or FileSystem.NotFoundFileSystemLinkInfo)
@@ -424,7 +424,7 @@ internal sealed class VirtualFileSystemOperations :
         var operations = new VirtualFileSystemOperations(directory);
         var fs = new FileSystem(operations);
 
-        return new DirectoryLink(fs, new VirtualDirectoryInfo(PathUtils.DefaultSeparatorString, directory));
+        return new DirectoryLink(fs, new VirtualDirectoryInfo(PathUtils.RootDirectory, directory));
     }
 
     private sealed class VirtualDirectoryInfo : IFileSystemStructureLinkInfo
@@ -496,7 +496,6 @@ internal sealed class VirtualFileSystemOperations :
             Directory = directory;
             DirectoryRelativePath = directoryRelativePath;
         }
-
     }
     private sealed class RealFileVersionInfo : IFileVersionLinkInfo
     {
@@ -546,7 +545,7 @@ internal sealed class VirtualFileSystemOperations :
         public PathEnumerator GetEnumerator() => this;
     }
 
-    internal class ProxyWatcher : IFileSystemLinkWatcher
+    private class ProxyWatcher : IFileSystemLinkWatcher
     {
         private readonly IFileSystemLinkWatcher _watcher;
 

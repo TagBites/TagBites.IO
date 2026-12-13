@@ -5,6 +5,9 @@ namespace TagBites.IO;
 
 internal static class FileSystemTransfer
 {
+    private const char UniqueNameIndexSeparator = ' ';
+
+
     internal static FileSystemStructureLink TransferTo(IFileSystemLink source, DirectoryLink destination, FileSystem.TransferOptions options)
     {
         var name = GetTargetName(source);
@@ -33,11 +36,11 @@ internal static class FileSystemTransfer
     }
     private static string GetTargetName(IFileSystemLink source)
     {
-        var name = source.Name is "." or ".." && source is DirectoryLink directory
+        var name = PathUtils.IsRelativeSegment(source.Name) && source is DirectoryLink directory
             ? LinkIdentity.ToStorageLink(directory).Name
             : source.Name;
 
-        if (name is "." or "..")
+        if (PathUtils.IsRelativeSegment(name))
             throw new IOException($"The last segment of '{source.FullName}' is not a name.");
 
         return name;
@@ -726,70 +729,6 @@ internal static class FileSystemTransfer
         return destination;
     }
 
-    private static void ThrowIfMissing(DirectoryLink source, FileSystemStructureLink storageLink)
-    {
-        if (storageLink.FileSystem.HasHierarchicalDirectories || storageLink.ExistsAsDifferentResource || source.ExistsAsDifferentResource)
-            throw new DirectoryNotFoundException($"Directory not found ('{source.FullName}').");
-    }
-    private static void ThrowIfMountMissing(DirectoryLink source, ICollection<string>? ignoredPaths)
-    {
-        foreach (var link in GetMountedLinks(source, ignoredPaths).OfType<DirectoryLink>().Append(source))
-            if (GetMountedDirectory(link) is { } directory && (!directory.Exists || directory.ExistsAsDifferentResource))
-                ThrowIfMissing(directory, directory);
-    }
-    private static async Task ThrowIfMountMissingAsync(DirectoryLink source, ICollection<string>? ignoredPaths)
-    {
-        foreach (var link in (await GetMountedLinksAsync(source, ignoredPaths).ConfigureAwait(false)).OfType<DirectoryLink>().Append(source))
-        {
-            if (GetMountedDirectory(link) is not { } directory)
-                continue;
-
-            await directory.LoadInfoAsync().ConfigureAwait(false);
-            if (!directory.Exists || directory.ExistsAsDifferentResource)
-                ThrowIfMissing(directory, directory);
-        }
-    }
-    private static DirectoryLink? GetMountedDirectory(DirectoryLink directory)
-    {
-        return LinkIdentity.ToStorageLink(directory) is var link && link.FileSystem != directory.FileSystem && !LinkIdentity.IsVirtual(link.FileSystem)
-            ? new DirectoryLink(link.FileSystem, link.FullName)
-            : null;
-    }
-    private static FileSystemStructureLink GetChild(DirectoryLink directory, FileSystemStructureLink child)
-    {
-        return child is FileLink
-            ? directory.GetFile(child.Name)
-            : directory.GetDirectory(child.Name);
-    }
-    private static void CompleteMove(DirectoryLink source, DirectoryLink destination, bool hasSkipped, FileSystemLinkMoveEventArgs e)
-    {
-        destination.Create();
-
-        if (hasSkipped && source.GetLinks().Count > 0)
-            return;
-
-        if (!IsRoot(source))
-            source.Delete();
-
-        source.FileSystem.OnMoved(source.FileSystem, e);
-        if (source.FileSystem != destination.FileSystem)
-            destination.FileSystem.OnMoved(source.FileSystem, e);
-    }
-    private static async Task CompleteMoveAsync(DirectoryLink source, DirectoryLink destination, bool hasSkipped, FileSystemLinkMoveEventArgs e)
-    {
-        await destination.CreateAsync().ConfigureAwait(false);
-
-        if (hasSkipped && (await source.GetLinksAsync().ConfigureAwait(false)).Count > 0)
-            return;
-
-        if (!IsRoot(source))
-            await source.DeleteAsync().ConfigureAwait(false);
-
-        source.FileSystem.OnMoved(source.FileSystem, e);
-        if (source.FileSystem != destination.FileSystem)
-            destination.FileSystem.OnMoved(source.FileSystem, e);
-    }
-
     private static bool TransferWrite(IFileResourceLink source, FileLink destination, FileSystem.TransferOptions options)
     {
         for (var attempt = 1; ; attempt++)
@@ -872,33 +811,73 @@ internal static class FileSystemTransfer
         return fileSystem;
     }
 
-    private static void DemandStorableName(FileSystemStructureLink destination) => destination.FileSystem.HostPathOperations?.DemandStorableName(destination);
-    private static void ThrowIfAmbiguous(FileSystemStructureLink source, IList<FileSystemStructureLink>? siblings)
+    private static void ThrowIfMissing(DirectoryLink source, FileSystemStructureLink storageLink)
     {
-        if (siblings?.Any(x => x.Type != source.Type && x.Name == source.Name) == true)
-            throw new IOException($"The source holds both a file and a directory named '{source.FullName}'.");
+        if (storageLink.FileSystem.HasHierarchicalDirectories || storageLink.ExistsAsDifferentResource || source.ExistsAsDifferentResource)
+            throw new DirectoryNotFoundException($"Directory not found ('{source.FullName}').");
     }
-    private static void CheckLetterCase(IList<FileSystemStructureLink> children, DirectoryLink destination, FileSystem.TransferOptions options)
+    private static void ThrowIfMountMissing(DirectoryLink source, ICollection<string>? ignoredPaths)
     {
-        if (!LinkIdentity.ToStorageLink(destination).FileSystem.IgnoresLetterCase)
-            return;
-
-        var isMerged = options.IsBelowSharedName(destination);
-        var names = isMerged ? options.MergedNames : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var child in children)
+        foreach (var link in GetMountedLinks(source, ignoredPaths).OfType<DirectoryLink>().Append(source))
+            if (GetMountedDirectory(link) is { } directory && (!directory.Exists || directory.ExistsAsDifferentResource))
+                ThrowIfMissing(directory, directory);
+    }
+    private static async Task ThrowIfMountMissingAsync(DirectoryLink source, ICollection<string>? ignoredPaths)
+    {
+        foreach (var link in (await GetMountedLinksAsync(source, ignoredPaths).ConfigureAwait(false)).OfType<DirectoryLink>().Append(source))
         {
-            if (IgnoredPathFilter.IsIgnored(child, options.IgnoredPaths) || options.IgnoredDestinationPaths?.Count > 0 && IgnoredPathFilter.IsIgnored(GetChild(destination, child), options.IgnoredDestinationPaths))
+            if (GetMountedDirectory(link) is not { } directory)
                 continue;
 
-            if (names.Add(isMerged ? GetChild(destination, child).FullName : child.Name))
-                continue;
-
-            if (options.Mode is FileSystemLinkTransferMode.Sync or FileSystemLinkTransferMode.FullSync)
-                throw new IOException($"The source holds another entry named '{child.FullName}' in a different letter case.");
-
-            options.SharedNames.Add(GetChild(destination, child).FullName);
+            await directory.LoadInfoAsync().ConfigureAwait(false);
+            if (!directory.Exists || directory.ExistsAsDifferentResource)
+                ThrowIfMissing(directory, directory);
         }
     }
+    private static DirectoryLink? GetMountedDirectory(DirectoryLink directory)
+    {
+        return LinkIdentity.ToStorageLink(directory) is var link && link.FileSystem != directory.FileSystem && !LinkIdentity.IsVirtual(link.FileSystem)
+            ? new DirectoryLink(link.FileSystem, link.FullName)
+            : null;
+    }
+
+    private static List<FileSystemStructureLink> GetMountedLinks(DirectoryLink source, ICollection<string>? ignoredPaths)
+    {
+        var links = new List<FileSystemStructureLink>();
+        if (!IsVirtualDirectory(source))
+            return links;
+
+        foreach (var link in source.GetLinks().Where(x => !IgnoredPathFilter.IsIgnored(x, ignoredPaths)))
+        {
+            if (link is DirectoryLink directory && IsVirtualDirectory(directory))
+                links.AddRange(GetMountedLinks(directory, ignoredPaths));
+            else
+                links.Add(link);
+        }
+
+        return links;
+    }
+    private static async Task<List<FileSystemStructureLink>> GetMountedLinksAsync(DirectoryLink source, ICollection<string>? ignoredPaths)
+    {
+        var links = new List<FileSystemStructureLink>();
+        if (!IsVirtualDirectory(source))
+            return links;
+
+        foreach (var link in (await source.GetLinksAsync().ConfigureAwait(false)).Where(x => !IgnoredPathFilter.IsIgnored(x, ignoredPaths)))
+        {
+            if (link is DirectoryLink directory && IsVirtualDirectory(directory))
+                links.AddRange(await GetMountedLinksAsync(directory, ignoredPaths).ConfigureAwait(false));
+            else
+                links.Add(link);
+        }
+
+        return links;
+    }
+    private static bool IsVirtualDirectory(DirectoryLink directory)
+    {
+        return LinkIdentity.IsVirtual(directory.FileSystem) && LinkIdentity.ToStorageLink(directory) is var link && LinkIdentity.IsVirtual(link.FileSystem) && link.Exists;
+    }
+
     private static void ThrowIfNested(DirectoryLink source, DirectoryLink destination, List<FileSystemStructureLink> destinationLinks, FileSystem.TransferOptions options)
     {
         foreach (var (sourcePart, destinationPart) in GetMountedPairs(source, destination, destinationLinks, options))
@@ -988,39 +967,21 @@ internal static class FileSystemTransfer
             relativeName = parent.Name + link.FileSystem.DirectorySeparator + relativeName;
         }
     }
-
-    private static List<FileSystemStructureLink> GetMountedLinks(DirectoryLink source, ICollection<string>? ignoredPaths)
+    private static bool IsTargetInside(DirectoryLink directory, DirectoryLink link, bool orSame, ICollection<string>? ignoredPaths = null)
     {
-        var links = new List<FileSystemStructureLink>();
-        if (!IsVirtualDirectory(source))
-            return links;
-
-        foreach (var link in source.GetLinks().Where(x => !IgnoredPathFilter.IsIgnored(x, ignoredPaths)))
-        {
-            if (link is DirectoryLink directory && IsVirtualDirectory(directory))
-                links.AddRange(GetMountedLinks(directory, ignoredPaths));
-            else
-                links.Add(link);
-        }
-
-        return links;
+        var (outer, inner) = (LinkIdentity.ToStorageLink(directory), LinkIdentity.ToStorageLink(link));
+        return LinkIdentity.HasServerNames(outer, inner)
+            && LinkIdentity.GetTargetName(outer.FileSystem.ReadOperations.GetLinkInfo(LinkIdentity.GetServerNameQuery(outer)), inner.FileSystem.ReadOperations.GetLinkInfo(LinkIdentity.GetServerNameQuery(inner)), outer.FileSystem.DirectorySeparator) is { } name
+            && (name.Length == 0 ? orSame : !IgnoredPathFilter.IsInsideIgnored(directory, name, ignoredPaths));
     }
-    private static async Task<List<FileSystemStructureLink>> GetMountedLinksAsync(DirectoryLink source, ICollection<string>? ignoredPaths)
+    private static async Task<bool> IsTargetInsideAsync(DirectoryLink directory, DirectoryLink link, bool orSame, ICollection<string>? ignoredPaths = null)
     {
-        var links = new List<FileSystemStructureLink>();
-        if (!IsVirtualDirectory(source))
-            return links;
-
-        foreach (var link in (await source.GetLinksAsync().ConfigureAwait(false)).Where(x => !IgnoredPathFilter.IsIgnored(x, ignoredPaths)))
-        {
-            if (link is DirectoryLink directory && IsVirtualDirectory(directory))
-                links.AddRange(await GetMountedLinksAsync(directory, ignoredPaths).ConfigureAwait(false));
-            else
-                links.Add(link);
-        }
-
-        return links;
+        var (outer, inner) = (LinkIdentity.ToStorageLink(directory), LinkIdentity.ToStorageLink(link));
+        return LinkIdentity.HasServerNames(outer, inner)
+            && LinkIdentity.GetTargetName(await outer.FileSystem.ReadOperationsAsync.GetLinkInfoAsync(LinkIdentity.GetServerNameQuery(outer)).ConfigureAwait(false), await inner.FileSystem.ReadOperationsAsync.GetLinkInfoAsync(LinkIdentity.GetServerNameQuery(inner)).ConfigureAwait(false), outer.FileSystem.DirectorySeparator) is { } name
+            && (name.Length == 0 ? orSame : !IgnoredPathFilter.IsInsideIgnored(directory, name, ignoredPaths));
     }
+
     private static void ThrowIfOverlapsSource(FileSystemStructureLink link, FileSystem.TransferOptions options)
     {
         if (options.SourceLinks.Count == 0 || IgnoredPathFilter.IsIgnored(link, options.IgnoredDestinationPaths))
@@ -1065,30 +1026,73 @@ internal static class FileSystemTransfer
             ? new DirectoryLink(link.FileSystem, link.FullName)
             : new FileLink(link.FileSystem, link.FullName);
     }
-    private static bool IsVirtualDirectory(DirectoryLink directory)
-    {
-        return LinkIdentity.IsVirtual(directory.FileSystem) && LinkIdentity.ToStorageLink(directory) is var link && LinkIdentity.IsVirtual(link.FileSystem) && link.Exists;
-    }
-
-    private static bool IsTargetInside(DirectoryLink directory, DirectoryLink link, bool orSame, ICollection<string>? ignoredPaths = null)
-    {
-        var (outer, inner) = (LinkIdentity.ToStorageLink(directory), LinkIdentity.ToStorageLink(link));
-        return LinkIdentity.HasServerNames(outer, inner)
-            && LinkIdentity.GetTargetName(outer.FileSystem.ReadOperations.GetLinkInfo(LinkIdentity.GetServerNameQuery(outer)), inner.FileSystem.ReadOperations.GetLinkInfo(LinkIdentity.GetServerNameQuery(inner)), outer.FileSystem.DirectorySeparator) is { } name
-            && (name.Length == 0 ? orSame : !IgnoredPathFilter.IsInsideIgnored(directory, name, ignoredPaths));
-    }
-    private static async Task<bool> IsTargetInsideAsync(DirectoryLink directory, DirectoryLink link, bool orSame, ICollection<string>? ignoredPaths = null)
-    {
-        var (outer, inner) = (LinkIdentity.ToStorageLink(directory), LinkIdentity.ToStorageLink(link));
-        return LinkIdentity.HasServerNames(outer, inner)
-            && LinkIdentity.GetTargetName(await outer.FileSystem.ReadOperationsAsync.GetLinkInfoAsync(LinkIdentity.GetServerNameQuery(outer)).ConfigureAwait(false), await inner.FileSystem.ReadOperationsAsync.GetLinkInfoAsync(LinkIdentity.GetServerNameQuery(inner)).ConfigureAwait(false), outer.FileSystem.DirectorySeparator) is { } name
-            && (name.Length == 0 ? orSame : !IgnoredPathFilter.IsInsideIgnored(directory, name, ignoredPaths));
-    }
 
     private static bool NeedsTransfer(IFileSystemLink source, IFileSystemLink destination, ResourceIdentity identity, FileSystemLinkTransferMode mode)
     {
         return identity == ResourceIdentity.Different
             || identity == ResourceIdentity.SameWithOtherCase && mode == FileSystemLinkTransferMode.Move && source.FileSystem == destination.FileSystem;
+    }
+    private static void DemandStorableName(FileSystemStructureLink destination) => destination.FileSystem.HostPathOperations?.DemandStorableName(destination);
+    private static void ThrowIfAmbiguous(FileSystemStructureLink source, IList<FileSystemStructureLink>? siblings)
+    {
+        if (siblings?.Any(x => x.Type != source.Type && x.Name == source.Name) == true)
+            throw new IOException($"The source holds both a file and a directory named '{source.FullName}'.");
+    }
+    private static void CheckLetterCase(IList<FileSystemStructureLink> children, DirectoryLink destination, FileSystem.TransferOptions options)
+    {
+        if (!LinkIdentity.ToStorageLink(destination).FileSystem.IgnoresLetterCase)
+            return;
+
+        var isMerged = options.IsBelowSharedName(destination);
+        var names = isMerged ? options.MergedNames : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var child in children)
+        {
+            if (IgnoredPathFilter.IsIgnored(child, options.IgnoredPaths) || options.IgnoredDestinationPaths?.Count > 0 && IgnoredPathFilter.IsIgnored(GetChild(destination, child), options.IgnoredDestinationPaths))
+                continue;
+
+            if (names.Add(isMerged ? GetChild(destination, child).FullName : child.Name))
+                continue;
+
+            if (options.Mode is FileSystemLinkTransferMode.Sync or FileSystemLinkTransferMode.FullSync)
+                throw new IOException($"The source holds another entry named '{child.FullName}' in a different letter case.");
+
+            options.SharedNames.Add(GetChild(destination, child).FullName);
+        }
+    }
+
+    private static FileSystemStructureLink GetChild(DirectoryLink directory, FileSystemStructureLink child)
+    {
+        return child is FileLink
+            ? directory.GetFile(child.Name)
+            : directory.GetDirectory(child.Name);
+    }
+    private static void CompleteMove(DirectoryLink source, DirectoryLink destination, bool hasSkipped, FileSystemLinkMoveEventArgs e)
+    {
+        destination.Create();
+
+        if (hasSkipped && source.GetLinks().Count > 0)
+            return;
+
+        if (!IsRoot(source))
+            source.Delete();
+
+        source.FileSystem.OnMoved(source.FileSystem, e);
+        if (source.FileSystem != destination.FileSystem)
+            destination.FileSystem.OnMoved(source.FileSystem, e);
+    }
+    private static async Task CompleteMoveAsync(DirectoryLink source, DirectoryLink destination, bool hasSkipped, FileSystemLinkMoveEventArgs e)
+    {
+        await destination.CreateAsync().ConfigureAwait(false);
+
+        if (hasSkipped && (await source.GetLinksAsync().ConfigureAwait(false)).Count > 0)
+            return;
+
+        if (!IsRoot(source))
+            await source.DeleteAsync().ConfigureAwait(false);
+
+        source.FileSystem.OnMoved(source.FileSystem, e);
+        if (source.FileSystem != destination.FileSystem)
+            destination.FileSystem.OnMoved(source.FileSystem, e);
     }
 
     private static bool IsRoot(DirectoryLink directory) => directory.FullName == directory.FileSystem.DirectorySeparatorString;
@@ -1124,7 +1128,7 @@ internal static class FileSystemTransfer
 
         do
         {
-            name = prefix + $" {index++}" + suffix;
+            name = prefix + UniqueNameIndexSeparator + index++ + suffix;
         }
         while (names?.Contains(name) ?? link.FileSystem.GetFile(name).FullNameExists);
 

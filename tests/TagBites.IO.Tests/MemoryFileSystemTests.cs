@@ -7,6 +7,85 @@ namespace TagBites.IO.Tests;
 public class MemoryFileSystemTests
 {
     [Fact]
+    public void CreateMemory_Default_HasMemoryKindAndNullName()
+    {
+        var fileSystem = MemoryFileSystem.CreateMemory();
+
+        Assert.Equal(KnowFileSystemKind.Memory, fileSystem.Kind);
+        Assert.Null(fileSystem.Name);
+    }
+
+    [Fact]
+    public void CreateMemory_TwoInstances_AreIsolatedFromEachOther()
+    {
+        var first = MemoryFileSystem.CreateMemory();
+        var second = MemoryFileSystem.CreateMemory();
+
+        first.GetFile("a.txt").WriteAllText("content");
+
+        Assert.True(first.GetFile("a.txt").Exists);
+        Assert.False(second.GetFile("a.txt").Exists);
+    }
+
+    [Fact]
+    public void Memory_ReportsItsCapabilities()
+    {
+        var fileSystem = MemoryFileSystem.CreateMemory();
+
+        Assert.True(fileSystem.SupportsWriteOperations);
+        Assert.True(fileSystem.SupportsSynchronousCalls);
+        Assert.True(fileSystem.SupportsPermissions);
+        Assert.False(fileSystem.SupportsWatcher);
+    }
+
+    [Fact]
+    public void Memory_ReportsMetadataSupport()
+    {
+        var fileSystem = MemoryFileSystem.CreateMemory();
+
+        Assert.True(fileSystem.SupportsHiddenAttribute);
+        Assert.True(fileSystem.SupportsReadOnlyAttribute);
+        Assert.True(fileSystem.SupportsLastWriteTimeAttributes);
+    }
+
+    [Fact]
+    public void Memory_ReportsConcurrentWriteSupport()
+    {
+        Assert.True(MemoryFileSystem.CreateMemory().SupportsConcurrentWriteOperations);
+    }
+
+    [Fact]
+    public void Features_Memory_ReportsEverythingItCanDo()
+    {
+        var features = MemoryFileSystem.CreateMemory().Features;
+
+        Assert.Equal(
+            FileSystemFeatures.HiddenAttribute
+            | FileSystemFeatures.ReadOnlyAttribute
+            | FileSystemFeatures.LastWriteTimeAttributes
+            | FileSystemFeatures.WriteOperations
+            | FileSystemFeatures.ConcurrentWriteOperations
+            | FileSystemFeatures.Permissions
+            | FileSystemFeatures.HierarchicalDirectories
+            | FileSystemFeatures.SynchronousCalls
+            | FileSystemFeatures.AsynchronousCalls
+            | FileSystemFeatures.RootedPaths,
+            features);
+    }
+
+    [Fact]
+    public void Kind_Memory_IsTheWellKnownValue()
+    {
+        Assert.Equal(KnowFileSystemKind.Memory, MemoryFileSystem.CreateMemory().Kind);
+    }
+
+    [Fact]
+    public void Name_CreateMemory_IsNull()
+    {
+        Assert.Null(MemoryFileSystem.CreateMemory().Name);
+    }
+
+    [Fact]
     public void ReadFile_MissingFile_ThrowsFileNotFoundException()
     {
         var (fileSystem, operations) = CreateOperations();

@@ -59,17 +59,6 @@ internal static class IgnoredPathFilter
         return ignoredPaths.Contains(name)
             || !link.FileSystem.IgnoresLetterCase && LinkIdentity.ToStorageLink(link).FileSystem.IgnoresLetterCase && ignoredPaths.Contains(name, StringComparer.OrdinalIgnoreCase);
     }
-    private static bool ContainsIgnoredPath(DirectoryLink directory, ICollection<string>? ignoredPaths)
-    {
-        if (ignoredPaths == null || ignoredPaths.Count == 0)
-            return false;
-
-        var fileSystem = directory.FileSystem;
-        var prefix = fileSystem.GetPathPrefix(fileSystem.GetComparableName(directory.FullName));
-        var comparison = LinkIdentity.ToStorageLink(directory).FileSystem.IgnoresLetterCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-
-        return ignoredPaths.Any(x => x.StartsWith(prefix, comparison));
-    }
     internal static bool IsInsideIgnored(DirectoryLink directory, string relativeName, ICollection<string>? ignoredPaths)
     {
         for (var current = directory.GetDirectory(relativeName); current != null && current.FullName.Length > directory.FullName.Length; current = current.Parent)
@@ -98,6 +87,7 @@ internal static class IgnoredPathFilter
 
         return false;
     }
+
     internal static bool DeleteNotIgnored(FileSystemStructureLink link, ICollection<string>? ignoredPaths)
     {
         if (IsIgnored(link, ignoredPaths))
@@ -145,5 +135,16 @@ internal static class IgnoredPathFilter
 
         await directory.DeleteAsync(true).ConfigureAwait(false);
         return true;
+    }
+    private static bool ContainsIgnoredPath(DirectoryLink directory, ICollection<string>? ignoredPaths)
+    {
+        if (ignoredPaths == null || ignoredPaths.Count == 0)
+            return false;
+
+        var fileSystem = directory.FileSystem;
+        var prefix = fileSystem.GetPathPrefix(fileSystem.GetComparableName(directory.FullName));
+        var comparison = LinkIdentity.ToStorageLink(directory).FileSystem.IgnoresLetterCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+        return ignoredPaths.Any(x => x.StartsWith(prefix, comparison));
     }
 }

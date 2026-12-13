@@ -1,4 +1,5 @@
 using TagBites.IO.Operations;
+using TagBites.Utils;
 using Xunit;
 
 namespace TagBites.IO.Tests.Core;
@@ -63,7 +64,7 @@ public abstract class TransferTestBase(FileSystem fileSystem) : UnitTestBase(fil
     protected static string[] GetContent(DirectoryLink directory)
     {
         return directory.FileSystem.GetDirectory(directory.FullName).GetFiles("*", true)
-            .Select(x => $"{x.FullName[(directory.FullName.Length + 1)..].Replace('\\', '/')}={x.ReadAllText()}")
+            .Select(x => $"{x.FullName[(directory.FullName.Length + 1)..].Replace(PathUtils.WindowsSeparator, PathUtils.DefaultSeparator)}={x.ReadAllText()}")
             .OrderBy(x => x, StringComparer.Ordinal)
             .ToArray();
     }

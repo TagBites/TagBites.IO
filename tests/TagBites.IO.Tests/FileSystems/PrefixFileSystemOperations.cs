@@ -35,7 +35,7 @@ internal sealed class PrefixFileSystemOperations(StringComparison comparison = S
         if (_objects.ContainsKey(key))
             return ToFileInfo(serverName);
 
-        return key == "/" || !DeniesListing && _objects.Keys.Any(x => x.StartsWith(DirectoryPrefix(key), comparison))
+        return key == PathUtils.RootDirectory || !DeniesListing && _objects.Keys.Any(x => x.StartsWith(DirectoryPrefix(key), comparison))
             ? new LinkInfo(serverName, true, 0)
             : null;
     }
@@ -62,7 +62,7 @@ internal sealed class PrefixFileSystemOperations(StringComparison comparison = S
                 continue;
 
             var rest = pair.Key[keyPrefix.Length..];
-            var separator = rest.IndexOf('/');
+            var separator = rest.IndexOf(PathUtils.DefaultSeparator);
 
             if (separator < 0)
                 result[prefix + rest] = ToFileInfo(prefix + rest);
@@ -70,16 +70,16 @@ internal sealed class PrefixFileSystemOperations(StringComparison comparison = S
             {
                 result[prefix + rest] = ToFileInfo(prefix + rest);
 
-                for (var i = separator; i >= 0; i = rest.IndexOf('/', i + 1))
+                for (var i = separator; i >= 0; i = rest.IndexOf(PathUtils.DefaultSeparator, i + 1))
                 {
                     var child = prefix + rest[..i];
-                    result[child + "/"] = new LinkInfo(child, true, 0);
+                    result[child + PathUtils.DefaultSeparatorString] = new LinkInfo(child, true, 0);
                 }
             }
             else
             {
                 var child = prefix + rest[..separator];
-                result[child + "/"] = new LinkInfo(child, true, 0);
+                result[child + PathUtils.DefaultSeparatorString] = new LinkInfo(child, true, 0);
             }
         }
 
@@ -165,8 +165,8 @@ internal sealed class PrefixFileSystemOperations(StringComparison comparison = S
             Hash = ReportsHash ? new FileHash(FileHashAlgorithm.Md5, BitConverter.ToString(MD5.HashData(content))) : FileHash.Empty
         };
     }
-    private string ToKey(string fullName) => WorkingDirectory != null ? PathUtils.ResolveRelativeSegments(fullName.StartsWith('/') ? fullName : WorkingDirectory + "/" + fullName, '/') : fullName;
-    private static string DirectoryPrefix(string fullName) => fullName.EndsWith("/") ? fullName : fullName + "/";
+    private string ToKey(string fullName) => WorkingDirectory != null ? PathUtils.ResolveRelativeSegments(fullName.StartsWith(PathUtils.DefaultSeparator) ? fullName : WorkingDirectory + PathUtils.DefaultSeparatorString + fullName, PathUtils.DefaultSeparator) : fullName;
+    private static string DirectoryPrefix(string fullName) => fullName.EndsWith(PathUtils.DefaultSeparatorString) ? fullName : fullName + PathUtils.DefaultSeparatorString;
 
     public static FileSystem CreateFileSystem(FileSystemOperationsFeatures features, out PrefixFileSystemOperations operations)
     {

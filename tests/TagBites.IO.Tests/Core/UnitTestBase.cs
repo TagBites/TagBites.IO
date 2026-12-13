@@ -79,10 +79,6 @@ public class UnitTestBase : IDisposable
         return file;
     }
 
-
-    protected static string ToRelativePath(string fullName) => Path.GetRelativePath(Environment.CurrentDirectory, fullName);
-
-
     #region Generation
 
     protected string GetTestDirectoryName(int? index = null, [CallerMemberName] string memberName = "", [CallerLineNumber] int lineNumber = 0)
@@ -158,6 +154,8 @@ public class UnitTestBase : IDisposable
     }
 
     #endregion
+
+    protected static string ToRelativePath(string fullName) => Path.GetRelativePath(Environment.CurrentDirectory, fullName);
 
     public static TheoryData<string, bool, bool> CopyAndMoveWithFlag() => new()
     {

@@ -292,15 +292,15 @@ internal class MemoryFileSystemOperations :
         for (var i = 0; i < segments.Length - 1; i++)
         {
             if (!current.Children.TryGetValue(segments[i], out var child) || child is not MemoryDirectoryNode dir)
-                throw new DirectoryNotFoundException($"Directory not found: /{string.Join("/", segments, 0, i + 1)}");
+                throw new DirectoryNotFoundException($"Directory not found: {PathUtils.RootDirectory}{string.Join(PathUtils.DefaultSeparatorString, segments, 0, i + 1)}");
 
             current = dir;
         }
 
         return current;
     }
-    private static string[] SplitPath(string fullName) => fullName.Split(['/'], StringSplitOptions.RemoveEmptyEntries);
-    private static string CombineFullName(string parentFullName, string name) => parentFullName == "/" ? "/" + name : parentFullName + "/" + name;
+    private static string[] SplitPath(string fullName) => fullName.Split([PathUtils.DefaultSeparator], StringSplitOptions.RemoveEmptyEntries);
+    private static string CombineFullName(string parentFullName, string name) => parentFullName == PathUtils.RootDirectory ? PathUtils.RootDirectory + name : parentFullName + PathUtils.DefaultSeparator + name;
 
     private static MemoryLinkInfo ToInfo(string fullName, MemoryNode node) => new(fullName, node);
 
@@ -340,16 +340,16 @@ internal class MemoryFileSystemOperations :
     }
     private abstract class MemoryNode
     {
-        protected MemoryNode(string name)
-        {
-            Name = name;
-            CreationTime = LastWriteTime = DateTime.Now;
-        }
-
         public string Name { get; set; }
         public DateTime CreationTime { get; set; }
         public DateTime LastWriteTime { get; set; }
         public bool IsHidden { get; set; }
         public bool IsReadOnly { get; set; }
+
+        protected MemoryNode(string name)
+        {
+            Name = name;
+            CreationTime = LastWriteTime = DateTime.Now;
+        }
     }
 }

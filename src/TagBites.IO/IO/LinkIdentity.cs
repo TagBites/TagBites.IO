@@ -112,34 +112,34 @@ internal static class LinkIdentity
     private static bool AreDifferentNames(FileSystem fileSystem, IList<IFileSystemStructureLinkInfo> links, string sourceName, string destinationName)
     {
         var names = links
-            .Select(x => fileSystem.GetFileName(x.FullName.TrimEnd('/', '\\')))
+            .Select(x => fileSystem.GetFileName(PathUtils.TrimEndSeparators(x.FullName)))
             .Where(x => string.Equals(x, sourceName, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
         return names.Count == 0 || names.Contains(sourceName) && names.Contains(destinationName);
     }
 
+    private static bool HasOtherTarget(IFileSystemStructureLinkInfo? source, IFileSystemStructureLinkInfo? destination)
+    {
+        return (source == null || IsServerName(source)) && (destination == null || IsServerName(destination))
+            && !string.Equals(source?.FullName, destination?.FullName, StringComparison.OrdinalIgnoreCase);
+    }
+    internal static string GetServerNameQuery(FileSystemStructureLink link)
+    {
+        var index = link.FullName.LastIndexOf(link.FileSystem.DirectorySeparator) + 1;
+        return link.FullName.Insert(index, PathUtils.CurrentSegment + link.FileSystem.DirectorySeparator);
+    }
+    internal static bool HasServerNames(FileSystemStructureLink source, FileSystemStructureLink destination)
+    {
+        return source.FileSystem == destination.FileSystem && !source.FileSystem.HasRootedPaths && source.FileSystem.HostPathOperations == null;
+    }
     internal static string? GetTargetName(IFileSystemStructureLinkInfo? directory, IFileSystemStructureLinkInfo? link, char separator)
     {
         return IsServerName(directory) && IsServerName(link) && PathUtils.IsParentDirectory(directory!.FullName, link!.FullName, separator)
             ? link.FullName.Substring(directory.FullName.Length).TrimStart(separator)
             : null;
     }
-    private static bool HasOtherTarget(IFileSystemStructureLinkInfo? source, IFileSystemStructureLinkInfo? destination)
-    {
-        return (source == null || IsServerName(source)) && (destination == null || IsServerName(destination))
-            && !string.Equals(source?.FullName, destination?.FullName, StringComparison.OrdinalIgnoreCase);
-    }
-    internal static bool HasServerNames(FileSystemStructureLink source, FileSystemStructureLink destination)
-    {
-        return source.FileSystem == destination.FileSystem && !source.FileSystem.HasRootedPaths && source.FileSystem.HostPathOperations == null;
-    }
     private static bool IsServerName(IFileSystemStructureLinkInfo? info) => info != null && !PathUtils.HasRelativeSegment(info.FullName);
-    internal static string GetServerNameQuery(FileSystemStructureLink link)
-    {
-        var index = link.FullName.LastIndexOf(link.FileSystem.DirectorySeparator) + 1;
-        return link.FullName.Insert(index, PathUtils.CurrentSegment + link.FileSystem.DirectorySeparator);
-    }
 
     internal static bool NeedsWorkingDirectory(FileSystemStructureLink link, string otherName)
     {
@@ -151,7 +151,7 @@ internal static class LinkIdentity
             || PathUtils.HasRelativeSegment(link.FullName)
             || PathUtils.HasRelativeSegment(otherName);
     }
-    private static bool HasParentSegment(FileSystemStructureLink link) => link.FullName.Split('/', '\\').Contains("..");
+    private static bool HasParentSegment(FileSystemStructureLink link) => PathUtils.GetSegments(link.FullName).Contains(PathUtils.ParentSegment);
     internal static FileSystemStructureLink ToAbsoluteLink(FileSystemStructureLink link, IFileSystemStructureLinkInfo? workingDirectory)
     {
         var separator = link.FileSystem.DirectorySeparator;
@@ -166,6 +166,7 @@ internal static class LinkIdentity
             ? new FileLink(link.FileSystem, fullName)
             : new DirectoryLink(link.FileSystem, fullName);
     }
+
     internal static FileSystemStructureLink ToStorageLink(FileSystemStructureLink link)
     {
         while (IsVirtual(link.FileSystem) && VirtualFileSystemOperations.GetRealLink(link) is { } realLink)

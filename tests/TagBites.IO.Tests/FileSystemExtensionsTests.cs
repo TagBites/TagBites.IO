@@ -151,6 +151,115 @@ public class FileSystemExtensionsTests : UnitTestBase
         Assert.Equal(newDirectoryName, newDirectory.Name);
     }
 
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Rename))]
+    public void Rename_SameName_ReturnsSourceLink()
+    {
+        var source = GetExistedFile();
+
+        var result = source.Rename(source.Name);
+
+        Assert.Same(source, result);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Rename))]
+    public void Rename_WithoutParent_MovesContent()
+    {
+        var fileSystem = new FileSystem(new PrefixFileSystemOperations());
+        fileSystem.GetFile("notes.txt").WriteAllText("notes");
+        fileSystem.GetFile("reports/january.txt").WriteAllText("january");
+        Assert.Null(fileSystem.GetFile("notes.txt").Parent);
+
+        Assert.Equal("summary.txt", fileSystem.GetFile("notes.txt").Rename("summary.txt").FullName);
+        Assert.Equal("archive", fileSystem.GetDirectory("reports").Rename("archive").FullName);
+
+        Assert.Equal("notes", fileSystem.GetFile("summary.txt").ReadAllText());
+        Assert.Equal("january", fileSystem.GetFile("archive/january.txt").ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Rename))]
+    public void Rename_Directory_MovesContent()
+    {
+        var source = GetExistedDirectory();
+        source.GetFile("inner.txt").WriteAllText("content");
+
+        var result = (DirectoryLink)source.Rename("renamed");
+
+        Assert.False(source.Exists);
+        Assert.Equal("content", result.GetFile("inner.txt").ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Rename))]
+    public void Rename_RootLevelFile_ResolvesNewNameAgainstFileSystemRoot()
+    {
+        var fileSystem = MemoryFileSystem.CreateMemory();
+        var source = fileSystem.GetFile("draft.txt");
+        source.WriteAllText("content");
+        Assert.Equal(fileSystem.Root, source.Parent);
+
+        var result = source.Rename("final.txt");
+
+        Assert.Equal("/final.txt", result.FullName);
+        Assert.Equal("content", ((FileLink)result).ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.Rename))]
+    public void Rename_RootLevelDirectory_ResolvesNewNameAgainstFileSystemRoot()
+    {
+        var fileSystem = MemoryFileSystem.CreateMemory();
+        var source = fileSystem.GetDirectory("drafts");
+        source.Create();
+        Assert.Equal(fileSystem.Root, source.Parent);
+
+        var result = source.Rename("final");
+
+        Assert.Equal("/final", result.FullName);
+        Assert.True(result.Exists);
+    }
+
+    [Theory]
+    [InlineData("archive\\notes.txt", false)]
+    [InlineData("archive\\notes.txt", true)]
+    [InlineData("archive/notes.txt", false)]
+    [InlineData("archive/notes.txt", true)]
+    [InlineData("..", false)]
+    [InlineData("..", true)]
+    [InlineData(".", false)]
+    [InlineData(".", true)]
+    [Trait("Category", nameof(FileSystemExtensions.Rename))]
+    public async Task Rename_NameIsNotASingleSegment_ThrowsArgumentExceptionAsync(string newName, bool async)
+    {
+        var directory = MemoryFileSystem.CreateMemory().GetDirectory("/reports");
+        directory.GetFile("2026/notes.txt").WriteAllText("notes");
+
+        foreach (var source in new FileSystemStructureLink[] { directory.GetFile("2026/notes.txt"), directory.GetDirectory("2026") })
+            await Assert.ThrowsAsync<ArgumentException>(() => async ? source.RenameAsync(newName) : Task.Run(() => source.Rename(newName)));
+
+        Assert.Equal("notes", directory.GetFile("2026/notes.txt").ReadAllText());
+    }
+
+    [Theory]
+    [InlineData("report:2026.txt", false)]
+    [InlineData("report:2026.txt", true)]
+    [InlineData("a*b?c<d>|\".txt", false)]
+    [InlineData("a*b?c<d>|\".txt", true)]
+    [Trait("Category", nameof(FileSystemExtensions.Rename))]
+    public async Task Rename_NameTheHostRejects_MovesTheContentAsync(string newName, bool async)
+    {
+        var source = MemoryFileSystem.CreateMemory().GetFile("/reports/notes.txt");
+        source.WriteAllText("notes");
+
+        var result = async ? await source.RenameAsync(newName) : source.Rename(newName);
+
+        Assert.Equal("/reports/" + newName, result.FullName);
+        Assert.Equal("notes", ((FileLink)result).ReadAllText());
+        Assert.False(source.Exists);
+    }
+
     #endregion
 
     #region RenameAsync
@@ -189,6 +298,19 @@ public class FileSystemExtensionsTests : UnitTestBase
         var newDirectory = await directory.RenameAsync(newDirectoryName);
 
         Assert.Equal(newDirectoryName, newDirectory.Name);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.RenameAsync))]
+    public async Task RenameAsync_SameName_ReturnsSourceLinkAsync()
+    {
+        var source = GetExistedFile();
+        source.WriteAllText("content");
+
+        var result = await source.RenameAsync(source.Name);
+
+        Assert.Same(source, result);
+        Assert.Equal("content", source.ReadAllText());
     }
 
     #endregion
@@ -859,6 +981,55 @@ public class FileSystemExtensionsTests : UnitTestBase
 
     [Fact]
     [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public void Copy_DirectoryConflictResolveModeChangeSourceName_KeepsDestinationAndCreatesSibling()
+    {
+        var source = GetExistedDirectory();
+        source.GetFile("report.txt").WriteAllText("new");
+        var destination = GetExistedDirectory(1);
+        destination.GetFile("report.txt").WriteAllText("old");
+
+        source.Copy(destination, FileSystemConflictResolveMode.ChangeSourceName);
+
+        Assert.Equal("old", destination.GetFile("report.txt").ReadAllText());
+        var siblings = destination.Parent!.GetDirectories();
+        Assert.Contains(siblings, x => x.FullName != destination.FullName && x.GetFile("report.txt").Exists);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public void Copy_RootLevelFileConflictResolveModeChangeSourceName_CreatesSiblingInTheRoot()
+    {
+        var fileSystem = MemoryFileSystem.CreateMemory();
+        var source = fileSystem.GetFile("source.txt");
+        source.WriteAllText("new");
+        var destination = fileSystem.GetFile("report.txt");
+        destination.WriteAllText("old");
+        Assert.Equal(fileSystem.Root, destination.Parent);
+
+        source.Copy(destination, FileSystemConflictResolveMode.ChangeSourceName);
+
+        Assert.Equal("old", destination.ReadAllText());
+        Assert.Equal("new", fileSystem.GetFile("report 2.txt").ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
+    public void Copy_RootLevelDirectoryConflictResolveModeChangeSourceName_CreatesSiblingInTheRoot()
+    {
+        var fileSystem = MemoryFileSystem.CreateMemory();
+        var source = fileSystem.GetDirectory("source");
+        source.GetFile("report.txt").WriteAllText("new");
+        var destination = fileSystem.GetDirectory("archive");
+        destination.Create();
+        Assert.Equal(fileSystem.Root, destination.Parent);
+
+        source.Copy(destination, FileSystemConflictResolveMode.ChangeSourceName);
+
+        Assert.Equal("new", fileSystem.GetFile("archive 2/report.txt").ReadAllText());
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemConflictResolveMode))]
     public void Copy_ConflictResolveModeOverwrite_ReplacesDestinationContent()
     {
         var source = GetExistedFile();
@@ -1227,132 +1398,6 @@ public class FileSystemExtensionsTests : UnitTestBase
         var link = new NonSeekableResourceLink(content);
 
         Assert.Equal(content, await link.ReadAllBytesAsync());
-    }
-
-    #endregion
-
-    #region Rename
-
-    [Fact]
-    [Trait("Category", nameof(FileSystemExtensions.Rename))]
-    public void Rename_SameName_ReturnsSourceLink()
-    {
-        var source = GetExistedFile();
-
-        var result = source.Rename(source.Name);
-
-        Assert.Same(source, result);
-    }
-
-    [Fact]
-    [Trait("Category", nameof(FileSystemExtensions.RenameAsync))]
-    public async Task RenameAsync_SameName_ReturnsSourceLinkAsync()
-    {
-        var source = GetExistedFile();
-        source.WriteAllText("content");
-
-        var result = await source.RenameAsync(source.Name);
-
-        Assert.Same(source, result);
-        Assert.Equal("content", source.ReadAllText());
-    }
-
-    [Fact]
-    [Trait("Category", nameof(FileSystemExtensions.Rename))]
-    public void Rename_WithoutParent_MovesContent()
-    {
-        var fileSystem = new FileSystem(new PrefixFileSystemOperations());
-        fileSystem.GetFile("notes.txt").WriteAllText("notes");
-        fileSystem.GetFile("reports/january.txt").WriteAllText("january");
-        Assert.Null(fileSystem.GetFile("notes.txt").Parent);
-
-        Assert.Equal("summary.txt", fileSystem.GetFile("notes.txt").Rename("summary.txt").FullName);
-        Assert.Equal("archive", fileSystem.GetDirectory("reports").Rename("archive").FullName);
-
-        Assert.Equal("notes", fileSystem.GetFile("summary.txt").ReadAllText());
-        Assert.Equal("january", fileSystem.GetFile("archive/january.txt").ReadAllText());
-    }
-
-    [Fact]
-    [Trait("Category", nameof(FileSystemExtensions.Rename))]
-    public void Rename_Directory_MovesContent()
-    {
-        var source = GetExistedDirectory();
-        source.GetFile("inner.txt").WriteAllText("content");
-
-        var result = (DirectoryLink)source.Rename("renamed");
-
-        Assert.False(source.Exists);
-        Assert.Equal("content", result.GetFile("inner.txt").ReadAllText());
-    }
-
-    [Fact]
-    [Trait("Category", nameof(FileSystemExtensions.Rename))]
-    public void Rename_RootLevelFile_ResolvesNewNameAgainstFileSystemRoot()
-    {
-        var fileSystem = MemoryFileSystem.CreateMemory();
-        var source = fileSystem.GetFile("draft.txt");
-        source.WriteAllText("content");
-        Assert.Equal(fileSystem.Root, source.Parent);
-
-        var result = source.Rename("final.txt");
-
-        Assert.Equal("/final.txt", result.FullName);
-        Assert.Equal("content", ((FileLink)result).ReadAllText());
-    }
-
-    [Fact]
-    [Trait("Category", nameof(FileSystemExtensions.Rename))]
-    public void Rename_RootLevelDirectory_ResolvesNewNameAgainstFileSystemRoot()
-    {
-        var fileSystem = MemoryFileSystem.CreateMemory();
-        var source = fileSystem.GetDirectory("drafts");
-        source.Create();
-        Assert.Equal(fileSystem.Root, source.Parent);
-
-        var result = source.Rename("final");
-
-        Assert.Equal("/final", result.FullName);
-        Assert.True(result.Exists);
-    }
-
-    [Theory]
-    [InlineData("archive\\notes.txt", false)]
-    [InlineData("archive\\notes.txt", true)]
-    [InlineData("archive/notes.txt", false)]
-    [InlineData("archive/notes.txt", true)]
-    [InlineData("..", false)]
-    [InlineData("..", true)]
-    [InlineData(".", false)]
-    [InlineData(".", true)]
-    [Trait("Category", nameof(FileSystemExtensions.Rename))]
-    public async Task Rename_NameIsNotASingleSegment_ThrowsArgumentExceptionAsync(string newName, bool async)
-    {
-        var directory = MemoryFileSystem.CreateMemory().GetDirectory("/reports");
-        directory.GetFile("2026/notes.txt").WriteAllText("notes");
-
-        foreach (var source in new FileSystemStructureLink[] { directory.GetFile("2026/notes.txt"), directory.GetDirectory("2026") })
-            await Assert.ThrowsAsync<ArgumentException>(() => async ? source.RenameAsync(newName) : Task.Run(() => source.Rename(newName)));
-
-        Assert.Equal("notes", directory.GetFile("2026/notes.txt").ReadAllText());
-    }
-
-    [Theory]
-    [InlineData("report:2026.txt", false)]
-    [InlineData("report:2026.txt", true)]
-    [InlineData("a*b?c<d>|\".txt", false)]
-    [InlineData("a*b?c<d>|\".txt", true)]
-    [Trait("Category", nameof(FileSystemExtensions.Rename))]
-    public async Task Rename_NameTheHostRejects_MovesTheContentAsync(string newName, bool async)
-    {
-        var source = MemoryFileSystem.CreateMemory().GetFile("/reports/notes.txt");
-        source.WriteAllText("notes");
-
-        var result = async ? await source.RenameAsync(newName) : source.Rename(newName);
-
-        Assert.Equal("/reports/" + newName, result.FullName);
-        Assert.Equal("notes", ((FileLink)result).ReadAllText());
-        Assert.False(source.Exists);
     }
 
     #endregion
@@ -1933,59 +1978,6 @@ public class FileSystemExtensionsTests : UnitTestBase
 
         Assert.False(source.Exists);
         Assert.Equal("content", destinationFileSystem.GetFile("/archive.txt").ReadAllText());
-    }
-
-    #endregion
-
-    #region ConflictResolveMode with generated names
-
-    [Fact]
-    [Trait("Category", nameof(FileSystemConflictResolveMode))]
-    public void Copy_DirectoryConflictResolveModeChangeSourceName_KeepsDestinationAndCreatesSibling()
-    {
-        var source = GetExistedDirectory();
-        source.GetFile("report.txt").WriteAllText("new");
-        var destination = GetExistedDirectory(1);
-        destination.GetFile("report.txt").WriteAllText("old");
-
-        source.Copy(destination, FileSystemConflictResolveMode.ChangeSourceName);
-
-        Assert.Equal("old", destination.GetFile("report.txt").ReadAllText());
-        var siblings = destination.Parent!.GetDirectories();
-        Assert.Contains(siblings, x => x.FullName != destination.FullName && x.GetFile("report.txt").Exists);
-    }
-
-    [Fact]
-    [Trait("Category", nameof(FileSystemConflictResolveMode))]
-    public void Copy_RootLevelFileConflictResolveModeChangeSourceName_CreatesSiblingInTheRoot()
-    {
-        var fileSystem = MemoryFileSystem.CreateMemory();
-        var source = fileSystem.GetFile("source.txt");
-        source.WriteAllText("new");
-        var destination = fileSystem.GetFile("report.txt");
-        destination.WriteAllText("old");
-        Assert.Equal(fileSystem.Root, destination.Parent);
-
-        source.Copy(destination, FileSystemConflictResolveMode.ChangeSourceName);
-
-        Assert.Equal("old", destination.ReadAllText());
-        Assert.Equal("new", fileSystem.GetFile("report 2.txt").ReadAllText());
-    }
-
-    [Fact]
-    [Trait("Category", nameof(FileSystemConflictResolveMode))]
-    public void Copy_RootLevelDirectoryConflictResolveModeChangeSourceName_CreatesSiblingInTheRoot()
-    {
-        var fileSystem = MemoryFileSystem.CreateMemory();
-        var source = fileSystem.GetDirectory("source");
-        source.GetFile("report.txt").WriteAllText("new");
-        var destination = fileSystem.GetDirectory("archive");
-        destination.Create();
-        Assert.Equal(fileSystem.Root, destination.Parent);
-
-        source.Copy(destination, FileSystemConflictResolveMode.ChangeSourceName);
-
-        Assert.Equal("new", fileSystem.GetFile("archive 2/report.txt").ReadAllText());
     }
 
     #endregion

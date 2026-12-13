@@ -192,6 +192,11 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     public void RefreshInfo() => _info = GetInfo();
     /// <inheritdoc />
     public async Task RefreshInfoAsync() => _info = await GetInfoAsync().ConfigureAwait(false);
+    /// <summary>
+    /// Refreshes information (like Exists, ModifyTime, etc.) about file/directory.
+    /// </summary>
+    [Obsolete("Please use " + nameof(RefreshInfo) + "instead.", true), EditorBrowsable(EditorBrowsableState.Never)]
+    public void Refresh() => RefreshInfo();
 
     internal void NeedRefresh() => _info = null;
     internal void Update(IFileSystemStructureLinkInfo info)
@@ -289,10 +294,4 @@ public abstract class FileSystemStructureLink : IFileSystemLink
     /// <param name="right">The second <see cref="FileSystemStructureLink"/> object to compare.</param>
     /// <returns><see langword="true" /> if the <see cref="FileSystemStructureLink"/> objects are considered different; otherwise, <see langword="false" />.</returns>
     public static bool operator !=(FileSystemStructureLink? left, FileSystemStructureLink? right) => !Equals(left, right);
-
-    /// <summary>
-    /// Refreshes information (like Exists, ModifyTime, etc.) about file/directory.
-    /// </summary>
-    [Obsolete("Please use " + nameof(RefreshInfo) + "instead.", true), EditorBrowsable(EditorBrowsableState.Never)]
-    public void Refresh() => RefreshInfo();
 }

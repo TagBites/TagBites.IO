@@ -4,40 +4,6 @@ using TagBites.IO.Systems;
 
 namespace TagBites.IO;
 
-internal enum FileSystemLinkTransferMode
-{
-    Copy,
-    Move,
-    Sync,
-    FullSync
-}
-
-/// <summary>
-/// Specifies the file system conflict resolve mode.
-/// </summary>
-public enum FileSystemConflictResolveMode
-{
-    /// <summary>
-    /// Skip.
-    /// </summary>
-    Skip,
-    /// <summary>
-    /// Overwrite.
-    /// </summary>
-    Overwrite,
-    /// <summary>
-    /// Merge directories.
-    /// </summary>
-    MergeDirectories,
-    /// <summary>
-    /// Change source name.
-    /// </summary>
-    ChangeSourceName,
-    /// <summary>
-    /// Error.
-    /// </summary>
-    Error
-}
 /// <summary>
 /// Represents the method that file system resolves conflict.
 /// </summary>
@@ -46,25 +12,6 @@ public enum FileSystemConflictResolveMode
 /// <returns>A <see cref="FileSystemConflictResolveMode"/> value represents the file system conflict resolve mode.</returns>
 public delegate FileSystemConflictResolveMode FileSystemConflictResolveDelegate(IFileSystemLink source, IFileSystemLink destination);
 
-/// <summary>
-/// Specifies the file system exception resolve mode.
-/// </summary>
-[PublicAPI]
-public enum FileSystemExceptionResolveMode
-{
-    /// <summary>
-    /// Leaves the failed item unprocessed and continues with the next one.
-    /// </summary>
-    Skip,
-    /// <summary>
-    /// Attempts the failed operation again.
-    /// </summary>
-    Retry,
-    /// <summary>
-    /// Stops the operation and rethrows the exception to the caller.
-    /// </summary>
-    Error
-}
 /// <summary>
 /// Represents the method that file system resolves exceptions.
 /// </summary>
@@ -94,12 +41,6 @@ public sealed class FileSystem : IDisposable
     /// </summary>
     /// <returns>A <see cref="FileSystem"/> object representing the local file system.</returns>
     public static FileSystem Local { get; } = new(new LocalFileSystemOperations());
-
-    internal char DirectorySeparator { get; }
-    internal string DirectorySeparatorString { get; }
-    internal bool IgnoresLetterCase { get; }
-    internal char[] InvalidPathCharacters { get; }
-    internal char[] InvalidNameCharacters { get; }
 
     /// <summary>
     /// Occurs when a file/directory is creating.
@@ -148,6 +89,12 @@ public sealed class FileSystem : IDisposable
     internal IFileSystemPermissionsOperations? PermissionsOperations { get; }
     internal IFileSystemCustomPathOperations? CustomPathOperation { get; }
     internal IFileSystemHostPathOperations? HostPathOperations { get; }
+
+    internal char DirectorySeparator { get; }
+    internal string DirectorySeparatorString { get; }
+    internal bool IgnoresLetterCase { get; }
+    internal char[] InvalidPathCharacters { get; }
+    internal char[] InvalidNameCharacters { get; }
 
     /// <summary>
     /// Gets whether file system supports permissions.
@@ -599,7 +546,6 @@ public sealed class FileSystem : IDisposable
                     return ms;
 
                 resultStream = new DelayWriteStream(ms, x => WriteFileInternal(fileLink, x, overwrite));
-
             }
             // Use file
             else
@@ -830,9 +776,6 @@ public sealed class FileSystem : IDisposable
         }
         Deleted?.Invoke(this, e);
     }
-
-    internal bool TryLockFileInternal(FileLink fileLink, bool lockReadAccess, bool takeOver) => throw new NotSupportedException();
-    internal void UnlockFileInternal() => throw new NotSupportedException();
 
     internal IFileSystemStructureLinkInfo GetDirectoryInfoInternal(string fullName)
     {
@@ -1450,7 +1393,6 @@ public sealed class FileSystem : IDisposable
                 bByte = second.ReadByte();
                 if (aByte.CompareTo(bByte) != 0)
                     return false;
-
             } while (aByte != -1 && bByte != -1);
         }
 
@@ -1541,13 +1483,6 @@ public sealed class FileSystem : IDisposable
     internal void OnDeleting(FileSystem sender, FileSystemLinkChangeEventArgs e) => Deleting?.Invoke(sender, e);
     internal void OnDeleted(FileSystem sender, FileSystemLinkChangeEventArgs e) => Deleted?.Invoke(sender, e);
 
-    /// <inheritdoc />
-    public void Dispose()
-    {
-        // ReSharper disable once SuspiciousTypeConversion.Global
-        (Operations as IDisposable)?.Dispose();
-    }
-
     internal IFileSystemLinkWatcher CreateFileWatcherInternal(FileLink fileLink)
     {
         return WatchOperations != null
@@ -1561,6 +1496,13 @@ public sealed class FileSystem : IDisposable
             : new LocalWatcher(directoryLink, recursive);
     }
 
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        // ReSharper disable once SuspiciousTypeConversion.Global
+        (Operations as IDisposable)?.Dispose();
+    }
+
     #region Command Classes
 
     /// <summary>
@@ -1572,7 +1514,7 @@ public sealed class FileSystem : IDisposable
         /// Gets a value indicating whether the options have defined search pattern.
         /// </summary>
         /// <returns><see langword="true" /> if the options define a search pattern; otherwise, <see langword="false" />.</returns>
-        public bool HasSearchPattern => !string.IsNullOrEmpty(SearchPattern) && SearchPattern != ".";
+        public bool HasSearchPattern => !string.IsNullOrEmpty(SearchPattern) && SearchPattern != PathUtils.CurrentSegment;
         /// <summary>
         /// Gets the search pattern.
         /// </summary>
@@ -1648,6 +1590,7 @@ public sealed class FileSystem : IDisposable
         /// </summary>
         public ICollection<string>? IgnoredPaths { get; internal set; }
         internal ICollection<string>? IgnoredDestinationPaths { get; set; }
+
         internal HashSet<string> SharedNames { get; } = new(StringComparer.OrdinalIgnoreCase);
         internal HashSet<string> MergedNames { get; } = new(StringComparer.OrdinalIgnoreCase);
         internal List<FileSystemStructureLink> SourceLinks { get; } = [];

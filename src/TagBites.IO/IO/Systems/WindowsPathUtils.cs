@@ -59,7 +59,7 @@ internal static class WindowsPathUtils
         if (newPath.Length == 0 || newPath == path)
             return null;
 
-        if (newPath.StartsWith(UncPrefix, StringComparison.Ordinal) && newPath.IndexOf('\\', UncPrefix.Length) is var s && (s < 0 || s == newPath.Length - 1))
+        if (newPath.StartsWith(UncPrefix, StringComparison.Ordinal) && newPath.IndexOf(PathUtils.WindowsSeparator, UncPrefix.Length) is var s && (s < 0 || s == newPath.Length - 1))
             return null;
 
         return newPath;
@@ -97,13 +97,13 @@ internal static class WindowsPathUtils
             return false;
 
         var hasDrive = fullName.Length > 1 && fullName[1] == VolumeSeparator;
-        var names = (hasDrive ? fullName.Substring(2) : fullName).Split('/', '\\');
+        var names = PathUtils.GetSegments(hasDrive ? fullName.Substring(2) : fullName);
         var rootLength = IsUncPath(fullName) ? UncRootSegmentCount : 0;
         return names.Where((x, i) => i >= rootLength && IsTrimmedName(x, i == names.Length - 1)).Any();
     }
     private static bool IsTrimmedName(string name, bool isLast)
     {
-        if (name is "" or PathUtils.CurrentSegment or PathUtils.ParentSegment)
+        if (name.Length == 0 || PathUtils.IsRelativeSegment(name))
             return false;
 
         return isLast || s_trimsMiddleNames
