@@ -4,6 +4,55 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-21
+
+### Added
+- `FileSystemFeatures.RootedPaths` and `FileSystemOperationsFeatures.RootedPaths`, which a provider declares when every path resolves against the root, so `x` and `/x` give the same link with a `FullName` that starts with `/`.
+
+### Changed
+- `MemoryFileSystem` and the file system of a `VirtualDirectory` declare `RootedPaths`, so every `FullName` starts with `/` and the parent of a top-level link is `Root`. Previously `GetDirectory("x")` returned `x` with no parent.
+- A `.` or `..` segment of a path in a file system that declares `RootedPaths` is resolved and stays below the root, so a path can no longer leave the directory mounted in a `VirtualDirectory` and `/reports/..` is the same link as `Root`.
+- `GetFile` throws `ArgumentException` for a path that ends with a `.` or `..` segment.
+- `Copy`, `Move` and `SyncWith` of a missing directory throw `DirectoryNotFoundException` in a file system with real directories, e.g. the local one. Previously the operation could empty the destination and report success.
+- `Delete` called directly on a file system without real directories throws the exception of a failed directory listing, previously it returned without an error and deleted nothing.
+- A transfer of a directory into its own subdirectory, or one that would replace or remove a part of the source, throws `IOException`. Previously it did not end or deleted the source.
+- On Windows, `SyncWith` to a local directory, and a `Copy` or `Move` that overwrites files there, throw `IOException` when two source names differ only in letter case. Previously one file could overwrite the other.
+- `SyncWith` throws `IOException` when the source holds a file and a directory with the same name, previously only one of them was kept.
+- `SyncWith` throws `IOException` when a source file would replace a directory that holds an ignored path, previously the directory was deleted.
+
+### Fixed
+- In the file system of a `VirtualDirectory`, a name without a leading `/` resolves to the right entry. Previously its first character was dropped.
+- `Move` and `Copy` with `overwrite` onto the same file or directory of one `FileSystem` keep the content, also when the path is relative, has a `..` segment, leads through another mount, or differs only in letter case in a storage that ignores it. Previously `Move` deleted the file or directory, and `Copy` deleted the content of the directory.
+- `Move` of a file with `overwrite` within one `FileSystem` and one storage replaces the destination, previously the destination was deleted before the move and a failed move lost it. `MoveFile` of a provider has to replace the destination when `overwrite` is `true`, which `TagBites.IO.OneDrive` 2.0.0 does not do.
+- `Copy`, `Move` and `SyncWith` of a directory that was created after its link was read no longer delete the content of the destination without copying anything.
+- `Move` leaves in the source every item that a conflict or exception resolver skips, previously a file skipped after a failed write was deleted.
+- `Move` of a directory to another file system asks the conflict resolver once, previously it asked again after the move and could delete the moved content.
+- `FileSystemConflictResolveMode.ChangeSourceName` skips a taken name also when it differs only in letter case or when the destination has no `Parent`, previously it could overwrite the existing file or directory.
+- `CopyTo` and `MoveTo` return the link of the new file or directory when its name is changed by the conflict resolver, previously they returned the link of the existing one.
+- `CopyTo` and `MoveTo` of a directory whose path ends with a `.` or `..` segment use the name of the directory, or throw `IOException` in a file system that does not resolve the segment. Previously the target was the destination itself or its parent, and `overwrite` deleted the content there.
+- `CopyTo` and `MoveTo` of `Root` with `overwrite` replace only the entries with the same name, previously they deleted all other content of the destination.
+- `Move` and `MoveTo` of the `Root` of a `MemoryFileSystem` leave an empty `Root`, previously they threw `IndexOutOfRangeException` after the content was moved.
+- `CopyAsync`, `MoveAsync` and `SyncWithAsync` of a directory no longer block the caller while a file is copied.
+- `CopyAsync` and `MoveAsync` of a directory respect a file written earlier in the same operation, previously two names that differ only in letter case could overwrite each other.
+- On Windows, a change of a local file or directory through a device name, e.g. `NUL`, or a name that ends with a dot or a space, throws `IOException`. Previously the content was lost or another file or directory was changed.
+- `Move` with `overwrite` in the file system of a `VirtualDirectory` replaces the destination, previously the destination was deleted and the move failed.
+- A `FileLink` or `DirectoryLink` in the file system of a `VirtualDirectory` creates the file or directory again after `Delete` or `Move`, previously the first attempt threw `InvalidOperationException`.
+- `Delete` of a `FileLink` that names a directory, or of a `DirectoryLink` that names a file, throws `IOException` in the file system of a `VirtualDirectory`, previously it threw `InvalidOperationException`.
+- `Copy` between two files of one storage that allows a single open stream, e.g. one Zip archive, no longer blocks.
+- `SyncWith` copies to a storage that cannot store the last write time, previously it threw `NotSupportedException` after the first file.
+- `SyncWithAsync` with `OneWayWithRemoveNotExisting` copies a file whose name differs only in letter case at the destination, previously the file was deleted there.
+- `SyncWith` of a missing file keeps a destination directory with the same name, previously the directory was deleted.
+- `SyncWith` creates a missing file whatever a custom comparer returns, and keeps the last write time of a file whose write was skipped.
+- `SyncWith` keeps an ignored path that lies inside a removed directory or has the same name as a source entry, and matches ignored paths against both directories. An ignored local path can be relative, and on Windows its letter case does not matter.
+- A recursive listing in the file system of a `VirtualDirectory` returns the full path of each entry, previously it left out the directories between the listed directory and the entry.
+- On Windows, only the local file system checks a name against the rules of the operating system, e.g. `report:1.txt`. Previously every file system did, and listing a directory with a colon in a name threw an exception.
+- On Windows, a name that ends with a dot or a space does not lead to the local file without it through a `VirtualDirectory`, previously it did.
+- `Rename` throws `ArgumentException` for a name with `\` in every file system, previously outside Windows the `\` was read as a separator.
+- A link to a relative local path keeps its name after a write, a move or a change of attributes, previously the operation finished and then threw an exception.
+- A listing of a missing directory in the file system of a `VirtualDirectory` returns no entries, previously it threw `InvalidOperationException`.
+- A listing of a local directory given by a relative path returns its entries, previously it threw `InvalidOperationException`.
+- `GetRelativeNameTo` returns `null` for a link outside the given directory, previously it returned a part of the name or threw an exception.
+
 ## [2.0.0] - 2026-08-23
 
 ### Added
@@ -164,6 +213,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - First tagged release. Unified `FileSystem` API over the local disk with copy, move, synchronization and file history, metadata support flags, asynchronous operation wrappers, a link bag with preferred storage, ignored paths for synchronization, Win32 wildcards and a disposable `FileSystem`.
 
+[2.1.0]: https://github.com/TagBites/TagBites.IO/compare/2.0.0...2.1.0
 [2.0.0]: https://github.com/TagBites/TagBites.IO/compare/1.3.13...2.0.0
 [1.3.13]: https://github.com/TagBites/TagBites.IO/compare/1.3.12...1.3.13
 [1.3.12]: https://github.com/TagBites/TagBites.IO/compare/1.3.11...1.3.12
