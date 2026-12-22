@@ -591,6 +591,25 @@ public class FileSystemTests
 
     #endregion
 
+    #region Dispose
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Dispose_AsyncOnlyOperations_DisposesThem(bool proxied)
+    {
+        var operations = new FakeAsyncOperations();
+        var fileSystem = new FileSystem(operations);
+        if (proxied)
+            fileSystem = new FileSystem(new RecordingProxyOperations(fileSystem));
+
+        fileSystem.Dispose();
+
+        Assert.True(operations.IsDisposed);
+    }
+
+    #endregion
+
     #region Unsupported metadata
 
     [Theory]

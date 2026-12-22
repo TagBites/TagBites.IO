@@ -2,7 +2,7 @@ using TagBites.IO.Operations;
 
 namespace TagBites.IO.Tests.FileSystems;
 
-internal sealed class FakeAsyncOperations : IFileSystemAsyncWriteOperations, IFileSystemAsyncDirectReadWriteOperations, IFileSystemAsyncHistoryOperations, IFileSystemFeatureSupport
+internal sealed class FakeAsyncOperations : IFileSystemAsyncWriteOperations, IFileSystemAsyncDirectReadWriteOperations, IFileSystemAsyncHistoryOperations, IFileSystemFeatureSupport, IDisposable
 {
     public List<string> Items { get; } = [];
 
@@ -14,6 +14,7 @@ internal sealed class FakeAsyncOperations : IFileSystemAsyncWriteOperations, IFi
     public FileAccess SupportedDirectAccess { get; set; } = FileAccess.ReadWrite;
     public bool ReadAccess { get; set; } = true;
     public bool WriteAccess { get; set; } = true;
+    public bool IsDisposed { get; private set; }
 
 
     public Task<IFileSystemStructureLinkInfo?> GetLinkInfoAsync(string fullName) => Record<IFileSystemStructureLinkInfo?>(nameof(GetLinkInfoAsync), new FileSystem.NotFoundFileSystemLinkInfo(fullName));
@@ -50,6 +51,8 @@ internal sealed class FakeAsyncOperations : IFileSystemAsyncWriteOperations, IFi
     public Task<Stream> ReadFileVersionAsync(FileVersionLink file) => Record<Stream>(nameof(ReadFileVersionAsync), new MemoryStream());
     public Task DeleteFileVersionAsync(FileVersionLink file) => Record(nameof(DeleteFileVersionAsync));
     public Task<IList<IFileVersionLinkInfo>> GetFileVersionsAsync(FileLink file) => Record<IList<IFileVersionLinkInfo>>(nameof(GetFileVersionsAsync), []);
+
+    public void Dispose() => IsDisposed = true;
 
     private Task Record(string name)
     {

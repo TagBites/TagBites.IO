@@ -1500,7 +1500,7 @@ public sealed class FileSystem : IDisposable
     public void Dispose()
     {
         // ReSharper disable once SuspiciousTypeConversion.Global
-        (Operations as IDisposable)?.Dispose();
+        (SourceOperations as IDisposable)?.Dispose();
     }
 
     #region Command Classes
