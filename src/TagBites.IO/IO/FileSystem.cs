@@ -159,7 +159,7 @@ public sealed class FileSystem : IDisposable
     /// </summary>
     internal bool SupportsConcurrentWriteOperations => (OperationsFeatures & FileSystemOperationsFeatures.ConcurrentWriteOperations) != 0;
 
-    internal bool IsBrowserEnvironment { get; }
+    internal bool IsBrowserEnvironment { get; set; }
     internal bool HasHierarchicalDirectories => (OperationsFeatures & FileSystemOperationsFeatures.HierarchicalDirectories) != 0;
     internal bool HasRootedPaths { get; }
 
@@ -541,6 +541,7 @@ public sealed class FileSystem : IDisposable
             {
                 var ms = new MemoryStream();
                 fileLink.Read(ms);
+                ms.Position = 0;
 
                 if (access == FileAccess.Read)
                     return ms;
@@ -636,6 +637,7 @@ public sealed class FileSystem : IDisposable
             {
                 var ms = new MemoryStream();
                 await fileLink.ReadAsync(ms).ConfigureAwait(false);
+                ms.Position = 0;
 
                 if (access == FileAccess.Read)
                     return ms;

@@ -591,6 +591,24 @@ public class FileSystemTests
 
     #endregion
 
+    #region Browser
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OpenRead_BrowserEnvironment_ReturnsTheContentAsync(bool async)
+    {
+        var fileSystem = new FileSystem(new PrefixFileSystemOperations());
+        fileSystem.GetFile("/notes.txt").WriteAllText("notes");
+        fileSystem.IsBrowserEnvironment = true;
+
+        var file = fileSystem.GetFile("/notes.txt");
+
+        Assert.Equal("notes", async ? await file.ReadAllTextAsync() : file.ReadAllText());
+    }
+
+    #endregion
+
     #region Dispose
 
     [Theory]
