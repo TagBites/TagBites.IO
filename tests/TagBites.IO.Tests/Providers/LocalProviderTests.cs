@@ -751,6 +751,53 @@ public class LocalFileSystemStructureLinkTests : FileSystemStructureLinkTests
 }
 
 [Trait("Provider", "Local")]
+[Trait("Category", nameof(FileSystemLinkSynchronizer))]
+public class LocalFileSystemLinkSynchronizerTests() : UnitTestBase(FileSystem.Local)
+{
+    [Fact]
+    public async Task Enabled_FileSource_PropagatesEachChangeAsync()
+    {
+        var source = GetExistedDirectory().GetFile("prices.txt");
+        source.WriteAllText("1");
+        var destination = GetExistedDirectory(1);
+        using var synchronizer = new FileSystemLinkSynchronizer();
+        synchronizer.Add(source, destination, FileSystemSynchronizeMode.OneWay);
+        synchronizer.Enabled = true;
+        await WaitForContentAsync(destination.GetFile("prices.txt"), "1");
+
+        for (var i = 2; i < 5; i++)
+        {
+            await Task.Delay(500);
+            File.WriteAllText(source.FullName, $"{i}");
+            await WaitForContentAsync(destination.GetFile("prices.txt"), $"{i}");
+        }
+    }
+
+    private static async Task WaitForContentAsync(FileLink file, string content)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (DateTime.UtcNow < deadline && TryRead(file.FullName) != content)
+            await Task.Delay(50);
+
+        Assert.Equal(content, TryRead(file.FullName));
+    }
+    private static string? TryRead(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
+        }
+        catch (IOException)
+        {
+            // The synchronizer opens the file without sharing while it writes.
+            return null;
+        }
+    }
+}
+
+[Trait("Provider", "Local")]
 [Trait("Category", nameof(FileSystemExtensions))]
 public class LocalTransferTests() : TransferTestBase(FileSystem.Local)
 {

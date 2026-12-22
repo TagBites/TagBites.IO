@@ -401,6 +401,7 @@ public class FileSystemLinkSynchronizer : IDisposable
         {
             if (pair.Mode == FileSystemSynchronizeMode.OneWay || pair.Mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting)
             {
+                source.RefreshInfo();
                 source.SyncWith(destination, pair.Mode);
             }
         }
