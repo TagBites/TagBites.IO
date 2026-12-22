@@ -755,6 +755,23 @@ public class LocalFileSystemStructureLinkTests : FileSystemStructureLinkTests
 public class LocalFileSystemLinkSynchronizerTests() : UnitTestBase(FileSystem.Local)
 {
     [Fact]
+    public async Task Enabled_ChangeInSubdirectory_PropagatesToDestinationAsync()
+    {
+        var source = GetExistedDirectory();
+        source.GetFile("2026/january.txt").WriteAllText("january");
+        var destination = GetExistedDirectory(1);
+        using var synchronizer = new FileSystemLinkSynchronizer();
+        synchronizer.Add(source, destination, FileSystemSynchronizeMode.OneWay);
+        synchronizer.Enabled = true;
+        await WaitForContentAsync(destination.GetFile("2026/january.txt"), "january");
+
+        await Task.Delay(1000);
+        File.WriteAllText(source.GetFile("2026/january.txt").FullName, "january, corrected");
+
+        await WaitForContentAsync(destination.GetFile("2026/january.txt"), "january, corrected");
+    }
+
+    [Fact]
     public async Task Enabled_FileSource_PropagatesEachChangeAsync()
     {
         var source = GetExistedDirectory().GetFile("prices.txt");

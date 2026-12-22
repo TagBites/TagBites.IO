@@ -201,7 +201,9 @@ public class FileSystemLinkSynchronizer : IDisposable
             IFileSystemLinkWatcher? watcher = null;
             try
             {
-                watcher = source.CreateWatcher();
+                watcher = source is DirectoryLink directory
+                    ? directory.CreateWatcher(true)
+                    : source.CreateWatcher();
                 watcher.Changed += Watcher_Changed;
                 watcher.Created += Watcher_Changed;
                 watcher.Deleted += Watcher_Changed;
