@@ -34,6 +34,13 @@ public class FileSystemExtensionsTests : UnitTestBase
         Assert.Equal(content, readContent);
     }
 
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.ReadAllBytes))]
+    public void ReadAllBytes_MissingFile_ThrowsFileNotFoundException()
+    {
+        Assert.Throws<FileNotFoundException>(() => GetDirectory().GetFile("missing.txt").ReadAllBytes());
+    }
+
     #endregion
 
     #region ReadAllBytesAsync
@@ -50,6 +57,13 @@ public class FileSystemExtensionsTests : UnitTestBase
         var readContent = await file.ReadAllBytesAsync();
 
         Assert.Equal(content, readContent);
+    }
+
+    [Fact]
+    [Trait("Category", nameof(FileSystemExtensions.ReadAllBytesAsync))]
+    public async Task ReadAllBytesAsync_MissingFile_ThrowsFileNotFoundExceptionAsync()
+    {
+        await Assert.ThrowsAsync<FileNotFoundException>(() => GetDirectory().GetFile("missing.txt").ReadAllBytesAsync());
     }
 
     #endregion
