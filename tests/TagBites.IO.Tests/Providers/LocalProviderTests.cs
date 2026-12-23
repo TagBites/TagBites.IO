@@ -841,6 +841,18 @@ public class LocalTransferTests() : TransferTestBase(FileSystem.Local)
     }
 
     [Theory]
+    [MemberData(nameof(Operations))]
+    public async Task SourceEndsBeforeItsLength_KeepsTheSourceAsync(string operation, bool async)
+    {
+        var directory = CreateDirectory("/incoming", ("summary.txt", "summary"));
+        var source = new FileSystem(new DeclaredLengthOperations(directory.FileSystem) { ReadableLength = 2, DeclaredLength = 7 }).GetFile("/incoming/summary.txt");
+
+        await Assert.ThrowsAsync<IOException>(() => TransferAsync(operation, async, source, GetExistedDirectory().GetFile("summary.txt")));
+
+        Assert.Equal(["summary.txt=summary"], GetContent(directory));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task CopyTo_SourceEndsWithParentSegment_UsesTheDirectoryNameAsync(bool async)

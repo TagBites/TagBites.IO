@@ -1223,7 +1223,7 @@ public sealed class FileSystem : IDisposable
         fileVersionLink.DemandReadAccess();
         fileVersionLink.Source.DemandWriteAccess();
 
-        using var dc = fileVersionLink.Read();
+        using var dc = FileSystemTransfer.OpenSourceStream(fileVersionLink);
         fileVersionLink.Source.Write(dc);
     }
     internal async Task RestoreFileVersionAsyncInternal(FileVersionLink fileVersionLink)
@@ -1232,7 +1232,7 @@ public sealed class FileSystem : IDisposable
         fileVersionLink.DemandReadAccess();
         fileVersionLink.Source.DemandWriteAccess();
 
-        using var dc = await fileVersionLink.ReadAsync().ConfigureAwait(false);
+        using var dc = await FileSystemTransfer.OpenSourceStreamAsync(fileVersionLink).ConfigureAwait(false);
         await fileVersionLink.Source.WriteAsync(dc).ConfigureAwait(false);
     }
     internal IList<FileVersionLink> GetFileVersionsInternal(FileLink fileLink)

@@ -327,6 +327,21 @@ public class FileVersionLinkTests : UnitTestBase
         Assert.Equal("first", file.ReadAllText());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Restore_VersionEndsBeforeItsLength_KeepsTheFileAsync(bool async)
+    {
+        var file = CreateFile("first", out var operations);
+        file.WriteAllText("second");
+        var version = file.GetHistoryVersions()[0];
+        operations.ReadableVersionLength = 3;
+
+        await Assert.ThrowsAsync<IOException>(() => async ? version.RestoreAsync() : Task.Run(version.Restore));
+
+        Assert.Equal("second", file.ReadAllText());
+    }
+
     [Fact]
     public void Restore_StoresOverwrittenContentAsNewVersion()
     {

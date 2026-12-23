@@ -658,6 +658,88 @@ public class TransferTests() : TransferTestBase(MemoryFileSystem.CreateMemory())
     }
 
     [Theory]
+    [MemberData(nameof(Operations))]
+    public async Task SourceEndsBeforeItsLength_KeepsBothFilesAsync(string operation, bool async)
+    {
+        var directory = CreateDirectory("/incoming", ("summary.txt", "summary"));
+        var destination = CreateDirectory("/reports", ("summary.txt", "draft"));
+
+        foreach (var supportsPosition in new[] { true, false })
+        {
+            var operations = new DeclaredLengthOperations(directory.FileSystem) { ReadableLength = 2, DeclaredLength = 7, SupportsPosition = supportsPosition };
+            var source = new FileSystem(operations).GetFile("/incoming/summary.txt");
+
+            await Assert.ThrowsAsync<IOException>(() => TransferAsync(operation, async, source, destination.GetFile("summary.txt")));
+
+            Assert.Equal(["summary.txt=summary"], GetContent(directory));
+            Assert.Equal(["summary.txt=draft"], GetContent(destination));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Operations))]
+    public async Task SourceEndsBeforeItsLength_StorageWithoutConcurrentWrite_KeepsBothFilesAsync(string operation, bool async)
+    {
+        var fileSystem = FailingFileSystemOperations.CreateFileSystem(out var operations, supportsConcurrentWrite: false);
+        operations.SupportsDirectAccess = true;
+        var directory = fileSystem.GetDirectory("/reports");
+        directory.GetFile("summary.txt").WriteAllText("summary");
+        directory.GetFile("copy.txt").WriteAllText("draft");
+        var source = new FileSystem(new DeclaredLengthOperations(fileSystem) { ReadableLength = 2, DeclaredLength = 7 }).GetFile("/reports/summary.txt");
+
+        await Assert.ThrowsAsync<IOException>(() => TransferAsync(operation, async, source, directory.GetFile("copy.txt")));
+
+        Assert.Equal(["copy.txt=draft", "summary.txt=summary"], GetContent(directory));
+    }
+
+    [Theory]
+    [MemberData(nameof(Operations))]
+    public async Task SourceEndsBetweenLinkLengthAndItsLength_KeepsBothFilesAsync(string operation, bool async)
+    {
+        var directory = CreateDirectory("/incoming", ("summary.txt", "summary"));
+        var destination = CreateDirectory("/reports", ("summary.txt", "draft"));
+        var operations = new DeclaredLengthOperations(directory.FileSystem) { ReadableLength = 5, DeclaredLength = 7, LinkLength = 3 };
+        var source = new FileSystem(operations).GetFile("/incoming/summary.txt");
+
+        await Assert.ThrowsAsync<IOException>(() => TransferAsync(operation, async, source, destination.GetFile("summary.txt")));
+
+        Assert.Equal(["summary.txt=summary"], GetContent(directory));
+        Assert.Equal(["summary.txt=draft"], GetContent(destination));
+    }
+
+    [Theory]
+    [MemberData(nameof(Operations))]
+    public async Task SourceWithInexactLength_IsTransferredAsync(string operation, bool async)
+    {
+        foreach (var declaredLength in new long?[] { null, -1, 0, 5, 7, 43 })
+        {
+            var directory = CreateDirectory("/incoming", ("summary.txt", "summary"));
+            var destination = CreateDirectory("/reports", ("summary.txt", "draft"));
+            var source = new FileSystem(new DeclaredLengthOperations(directory.FileSystem) { DeclaredLength = declaredLength }).GetFile("/incoming/summary.txt");
+
+            await TransferAsync(operation, async, source, destination.GetFile("summary.txt"));
+
+            Assert.Equal(["summary.txt=summary"], GetContent(destination));
+        }
+    }
+
+    [Theory]
+    [InlineData(nameof(FileSystemExtensions.Copy), false)]
+    [InlineData(nameof(FileSystemExtensions.Copy), true)]
+    [InlineData(nameof(FileSystemExtensions.Move), false)]
+    [InlineData(nameof(FileSystemExtensions.Move), true)]
+    public async Task SourceWithoutLinkLength_IsTransferredAsync(string operation, bool async)
+    {
+        var directory = CreateDirectory("/incoming", ("summary.txt", "summary"));
+        var destination = CreateDirectory("/reports", ("summary.txt", "draft"));
+        var source = new FileSystem(new DeclaredLengthOperations(directory.FileSystem) { SupportsLinkLength = false }).GetFile("/incoming/summary.txt");
+
+        await TransferAsync(operation, async, source, destination.GetFile("summary.txt"));
+
+        Assert.Equal(["summary.txt=summary"], GetContent(destination));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Move_OverwriteFails_KeepsTheDestinationAsync(bool async)

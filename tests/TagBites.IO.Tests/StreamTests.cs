@@ -1,5 +1,6 @@
 using System.Text;
 using TagBites.IO.Streams;
+using TagBites.IO.Tests.Core;
 using Xunit;
 
 namespace TagBites.IO.Tests;
@@ -256,6 +257,81 @@ public class StreamTests
 
     #endregion
 
+    #region LengthCheckStream
+
+    [Fact]
+    public async Task LengthCheckStream_ShorterContent_EveryReadThrowsIOExceptionAsync()
+    {
+        Assert.Throws<IOException>(() => CreateShorter().CopyTo(Stream.Null));
+        Assert.Throws<IOException>(() => CreateShorter().ReadByte());
+        Assert.Throws<IOException>(() => CreateShorter().Read(new byte[1].AsSpan()));
+        Assert.Throws<IOException>(() => EndRead(CreateShorter()));
+        await Assert.ThrowsAsync<IOException>(() => CreateShorter().CopyToAsync(Stream.Null));
+        await Assert.ThrowsAsync<IOException>(() => CreateShorter().ReadAsync(new byte[1].AsMemory()).AsTask());
+
+        static Stream CreateShorter() => LengthCheckStream.Wrap(new DeclaredLengthStream([], 7), 0);
+        static int EndRead(Stream stream) => stream.EndRead(stream.BeginRead(new byte[1], 0, 1, null, null));
+    }
+
+    [Fact]
+    public void LengthCheckStream_EmptyBuffer_ReadsNothing()
+    {
+        using var stream = LengthCheckStream.Wrap(ToStream("content"), 0);
+
+        Assert.Equal(0, stream.Read([], 0, 0));
+        Assert.Equal("content", ReadAllText(stream));
+    }
+
+    [Fact]
+    public void LengthCheckStream_StartsInTheMiddle_ReadsTheRest()
+    {
+        var inner = ToStream("content");
+        inner.Position = 3;
+        using var stream = LengthCheckStream.Wrap(inner, 0);
+
+        Assert.Equal("tent", ReadAllText(stream));
+
+        stream.Position = 0;
+        Assert.Equal("content", ReadAllText(stream));
+
+        stream.Seek(-2, SeekOrigin.End);
+        Assert.Equal("nt", ReadAllText(stream));
+    }
+
+    [Fact]
+    public void LengthCheckStream_Close_ClosesInnerStream()
+    {
+        var inner = ToStream("content");
+        var stream = LengthCheckStream.Wrap(inner, 0);
+
+        stream.Close();
+
+        Assert.False(inner.CanRead);
+    }
+
+    [Fact]
+    public void LengthCheckStream_FailingLength_ClosesInnerStream()
+    {
+        var inner = new FailingLengthStream(new IOException("The connection was lost."));
+
+        Assert.Throws<IOException>(() => LengthCheckStream.Wrap(inner, 0));
+
+        Assert.False(inner.CanRead);
+    }
+
+    [Theory]
+    [InlineData(typeof(NotSupportedException))]
+    [InlineData(typeof(NotImplementedException))]
+    [InlineData(typeof(InvalidOperationException))]
+    public void LengthCheckStream_UnavailableLength_ReturnsInnerStream(Type exceptionType)
+    {
+        using var inner = new FailingLengthStream((Exception)Activator.CreateInstance(exceptionType)!);
+
+        Assert.Same(inner, LengthCheckStream.Wrap(inner, 7));
+    }
+
+    #endregion
+
     #region DelayWriteStream
 
     [Fact]
@@ -417,5 +493,10 @@ public class StreamTests
     {
         using var reader = new StreamReader(stream, Encoding.UTF8, false, 1024, true);
         return reader.ReadToEnd();
+    }
+
+    private sealed class FailingLengthStream(Exception exception) : MemoryStream
+    {
+        public override long Length => throw exception;
     }
 }

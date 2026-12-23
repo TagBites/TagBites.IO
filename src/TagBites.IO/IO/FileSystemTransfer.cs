@@ -782,20 +782,32 @@ internal static class FileSystemTransfer
         return IsWriteBlockedByRead(source, destination)
             ? DelayWriteStream.CreateUsingTempFile(x =>
             {
-                using var stream = source.Read();
+                using var stream = OpenSourceStream(source);
                 stream.CopyTo(x);
             })
-            : source.Read();
+            : OpenSourceStream(source);
     }
     private static async Task<Stream> OpenTransferStreamAsync(IFileResourceLink source, FileLink destination)
     {
         return IsWriteBlockedByRead(source, destination)
             ? await DelayWriteStream.CreateUsingTempFileAsync(async x =>
             {
-                using var stream = await source.ReadAsync().ConfigureAwait(false);
+                using var stream = await OpenSourceStreamAsync(source).ConfigureAwait(false);
                 await stream.CopyToAsync(x).ConfigureAwait(false);
             }).ConfigureAwait(false)
-            : await source.ReadAsync().ConfigureAwait(false);
+            : await OpenSourceStreamAsync(source).ConfigureAwait(false);
+    }
+    public static Stream OpenSourceStream(IFileResourceLink source)
+    {
+        var length = LengthCheckStream.GetSupportedValue(() => source.Length) ?? 0;
+        return LengthCheckStream.Wrap(source.Read(), length);
+    }
+    public static async Task<Stream> OpenSourceStreamAsync(IFileResourceLink source)
+    {
+        await source.LoadInfoAsync().ConfigureAwait(false);
+
+        var length = LengthCheckStream.GetSupportedValue(() => source.Length) ?? 0;
+        return LengthCheckStream.Wrap(await source.ReadAsync().ConfigureAwait(false), length);
     }
     private static bool IsWriteBlockedByRead(IFileResourceLink source, FileLink destination)
     {

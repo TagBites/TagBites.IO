@@ -1,4 +1,5 @@
 using TagBites.IO.Operations;
+using TagBites.IO.Tests.Core;
 
 namespace TagBites.IO.Tests.FileSystems;
 
@@ -20,6 +21,7 @@ internal sealed class VersioningFileSystemOperations : IFileSystemWriteOperation
     public bool ReadAccess { get; set; } = true;
     public bool WriteAccess { get; set; } = true;
     public bool HistoryFails { get; set; }
+    public int ReadableVersionLength { get; set; } = int.MaxValue;
 
     public int ReadFileVersionCount { get; private set; }
 
@@ -57,7 +59,9 @@ internal sealed class VersioningFileSystemOperations : IFileSystemWriteOperation
         ThrowIfHistoryFails();
 
         var version = Find(file) ?? throw new FileNotFoundException(file.FullName);
-        return new MemoryStream(version.Content, false);
+        return ReadableVersionLength < version.Content.Length
+            ? new DeclaredLengthStream(version.Content.Take(ReadableVersionLength).ToArray(), version.Content.Length)
+            : new MemoryStream(version.Content, false);
     }
     public void DeleteFileVersion(FileVersionLink file)
     {
