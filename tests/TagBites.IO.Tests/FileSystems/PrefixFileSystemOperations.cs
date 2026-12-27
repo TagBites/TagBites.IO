@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using TagBites.IO.Operations;
 using TagBites.Utils;
@@ -6,7 +7,7 @@ namespace TagBites.IO.Tests.FileSystems;
 
 internal sealed class PrefixFileSystemOperations(StringComparison comparison = StringComparison.Ordinal) : IFileSystemWriteOperations, IFileSystemFeatureSupport
 {
-    private readonly Dictionary<string, byte[]> _objects = new(StringComparer.FromComparison(comparison));
+    private readonly ConcurrentDictionary<string, byte[]> _objects = new(StringComparer.FromComparison(comparison));
 
     public List<string> Items { get; } = [];
     public List<string> ListedDirectories { get; } = [];
@@ -107,7 +108,7 @@ internal sealed class PrefixFileSystemOperations(StringComparison comparison = S
         Items.Add(nameof(MoveFile));
 
         if (overwrite)
-            _objects.Remove(ToKey(destination.FullName));
+            _objects.TryRemove(ToKey(destination.FullName), out _);
 
         MoveObject(ToKey(source.FullName), ToKey(destination.FullName));
 
@@ -116,7 +117,7 @@ internal sealed class PrefixFileSystemOperations(StringComparison comparison = S
     public void DeleteFile(FileLink file)
     {
         Items.Add(nameof(DeleteFile));
-        _objects.Remove(ToKey(file.FullName));
+        _objects.TryRemove(ToKey(file.FullName), out _);
     }
 
     public IFileSystemStructureLinkInfo CreateDirectory(DirectoryLink directory)
@@ -140,7 +141,7 @@ internal sealed class PrefixFileSystemOperations(StringComparison comparison = S
 
         var prefix = DirectoryPrefix(ToKey(directory.FullName));
         foreach (var key in _objects.Keys.Where(x => x.StartsWith(prefix, comparison)).ToList())
-            _objects.Remove(key);
+            _objects.TryRemove(key, out _);
     }
 
     public IFileSystemStructureLinkInfo UpdateMetadata(FileSystemStructureLink link, IFileSystemLinkMetadata metadata)
@@ -153,9 +154,8 @@ internal sealed class PrefixFileSystemOperations(StringComparison comparison = S
 
     private void MoveObject(string source, string destination)
     {
-        var content = _objects[source];
-        _objects.Remove(source);
-        _objects.Add(destination, content);
+        _objects.TryRemove(source, out var content);
+        _objects[destination] = content!;
     }
     private LinkInfo ToFileInfo(string fullName)
     {
