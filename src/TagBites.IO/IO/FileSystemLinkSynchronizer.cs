@@ -97,10 +97,11 @@ public class FileSystemLinkSynchronizer : IDisposable
                 var locker = _runningSync.FirstOrDefault(x => x.Item.Source == source && x.Item.Destination == destination)?.Item.Locker;
                 item = new Item(source, destination, mode, locker ?? new object());
             }
-            _items.Add(item);
 
             if (Enabled)
                 StartPair(item);
+
+            _items.Add(item);
         }
 
         if (Enabled)

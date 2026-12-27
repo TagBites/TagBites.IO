@@ -935,6 +935,20 @@ public class FileSystemLinkSynchronizerTests() : UnitTestBase(MemoryFileSystem.C
     }
 
     [Fact]
+    public void Add_SourceCannotBeWatched_LeavesThePairUnregistered()
+    {
+        var fileSystem = WatchFailingFileSystemOperations.CreateFileSystem(out var operations);
+        var source = fileSystem.GetDirectory("/reports");
+        source.Create();
+        operations.WatchDenied.Add(source.FullName);
+        using var synchronizer = new FileSystemLinkSynchronizer { Enabled = true };
+
+        Assert.Throws<IOException>(() => synchronizer.Add(source, fileSystem.GetDirectory("/backup"), FileSystemSynchronizeMode.OneWay));
+
+        Assert.False(synchronizer.Remove(source, fileSystem.GetDirectory("/backup")));
+    }
+
+    [Fact]
     public void Dispose_AfterFailedStart_ReleasesTheWatchersLeftBehind()
     {
         var fileSystem = WatchFailingFileSystemOperations.CreateFileSystem(out var operations);
