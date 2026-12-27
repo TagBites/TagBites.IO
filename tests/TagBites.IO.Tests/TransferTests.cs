@@ -1254,6 +1254,211 @@ public class TransferTests() : TransferTestBase(MemoryFileSystem.CreateMemory())
     }
 
     [Theory]
+    [MemberData(nameof(CopyAndMove))]
+    public async Task Transfer_OneStorageInTwoFileSystems_KeepsTheContentAsync(string operation, bool async)
+    {
+        foreach (var isFlat in new[] { false, true })
+        {
+            var (source, destination, storage) = OpenTwice(isFlat, "/reports", ("summary.txt", "summary"), ("2026/january.txt", "january"));
+            var mounted = Mount(("current", source), ("backup", destination));
+
+            foreach (var (from, to) in new[] { (source, destination), (mounted.GetDirectory("current"), mounted.GetDirectory("backup")) })
+            {
+                await TransferAsync(operation, async, from.GetFile("summary.txt"), to.GetFile("summary.txt"));
+                await TransferAsync(operation, async, from.GetDirectory("2026"), to.GetDirectory("2026"));
+                await TransferAsync(operation, async, from, to);
+                await MergeAsync(operation, async, from, to);
+
+                Assert.Equal(["2026/january.txt=january", "summary.txt=summary"], GetContent(storage));
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(CopyAndMove))]
+    public async Task Transfer_OneStorageInTwoFileSystems_OtherNames_AreTransferredAsync(string operation, bool async)
+    {
+        var (source, destination, storage) = OpenTwice(false, "/reports", ("summary.txt", "summary"), ("notes.txt", "outdated"), ("2026/january.txt", "january"));
+
+        await TransferAsync(operation, async, source.GetFile("summary.txt"), destination.GetFile("notes.txt"));
+        await TransferAsync(operation, async, source.GetDirectory("2026"), destination.GetDirectory("2025"));
+
+        Assert.Equal("summary", storage.GetFile("notes.txt").ReadAllText());
+        Assert.Equal("january", storage.GetFile("2025/january.txt").ReadAllText());
+        Assert.Equal(operation == nameof(FileSystemExtensions.Copy), storage.GetFile("summary.txt").Exists);
+        Assert.Equal(operation == nameof(FileSystemExtensions.Copy), storage.GetDirectory("2026").Exists);
+    }
+
+    [Theory]
+    [MemberData(nameof(CopyAndMove))]
+    public async Task Transfer_OneStorageInTwoFileSystems_FailedRequest_KeepsTheContentAsync(string operation, bool async)
+    {
+        await CheckEachCallAsync((source, destination) => TransferAsync(operation, async, source, destination));
+        await CheckEachCallAsync((source, destination) => TransferAsync(operation, async, source.GetDirectory("2026"), destination.GetDirectory("2026")));
+
+        // A copy of a file onto itself is not atomic
+        if (operation == nameof(FileSystemExtensions.Move))
+        {
+            await CheckEachCallAsync((source, destination) => TransferAsync(operation, async, source.GetFile("summary.txt"), destination.GetFile("summary.txt")));
+            await CheckEachCallAsync((source, destination) => MergeAsync(operation, async, source, destination));
+        }
+
+        static async Task CheckEachCallAsync(Func<DirectoryLink, DirectoryLink, Task> transfer)
+        {
+            var hasFailed = true;
+            for (var failedCall = 1; hasFailed; failedCall++)
+            {
+                hasFailed = false;
+                var callCount = 0;
+                var storage = CreateDirectory("/reports", ("summary.txt", "summary"), ("2026/january.txt", "january"));
+
+                try { await transfer(Open(storage.FileSystem, Fail).GetDirectory("/reports"), Open(storage.FileSystem, Fail).GetDirectory("/reports")); }
+                catch (IOException) { /* ignored */ }
+
+                Assert.Equal(["2026/january.txt=january", "summary.txt=summary"], GetContent(storage).Where(x => x.EndsWith("january") || x.EndsWith("summary")));
+
+                void Fail(string request, string fullName)
+                {
+                    if (++callCount != failedCall)
+                        return;
+
+                    hasFailed = true;
+                    throw new IOException($"{request} failed.");
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Move_OneStorageInTwoFileSystems_OverwriteInsideMergedDirectory_KeepsTheContentAsync(bool async)
+    {
+        var (source, destination, storage) = OpenTwice(false, "/reports", ("2026/january.txt", "january"));
+
+        if (async)
+            await source.MoveAsync(destination, Resolve);
+        else
+            source.Move(destination, Resolve);
+
+        Assert.Equal(["2026/january.txt=january"], GetContent(storage));
+
+        static FileSystemConflictResolveMode Resolve(IFileSystemLink from, IFileSystemLink to)
+        {
+            return from.Name == "reports"
+                ? FileSystemConflictResolveMode.MergeDirectories
+                : FileSystemConflictResolveMode.Overwrite;
+        }
+    }
+
+    [Theory]
+    [InlineData("WriteFile", true, false)]
+    [InlineData("WriteFile", true, true)]
+    [InlineData("DeleteFile", false, false)]
+    [InlineData("DeleteFile", false, true)]
+    public async Task Move_OneStorageInTwoFileSystems_FailedRequest_IsReportedToTheResolverAsync(string failedRequest, bool isReported, bool async)
+    {
+        var storage = CreateDirectory("/reports", ("summary.txt", "summary"));
+        var source = Open(storage.FileSystem).GetFile("/reports/summary.txt");
+        var destination = Open(storage.FileSystem, (request, _) => { if (request == failedRequest) throw new IOException("The connection was lost."); }).GetFile("/reports/summary.txt");
+        var messages = new List<string>();
+
+        if (async)
+            await source.MoveAsync(destination, FileSystemConflictResolveMode.Overwrite, Resolve);
+        else
+            source.Move(destination, FileSystemConflictResolveMode.Overwrite, Resolve);
+
+        Assert.Equal(isReported ? ["The connection was lost."] : [], messages);
+        Assert.Equal("summary", storage.GetFile("summary.txt").ReadAllText());
+
+        FileSystemExceptionResolveMode Resolve(IFileSystemLink from, IFileSystemLink to, Exception exception, int attempt)
+        {
+            messages.Add(exception.Message);
+            return FileSystemExceptionResolveMode.Skip;
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Move_OneStorageInTwoFileSystems_OtherLetterCase_KeepsTheContentAsync(bool async)
+    {
+        foreach (var comparison in new[] { StringComparison.Ordinal, StringComparison.OrdinalIgnoreCase })
+        {
+            var storage = new FileSystem(new PrefixFileSystemOperations(comparison));
+            storage.GetFile("/reports/Summary.txt").WriteAllText("draft");
+            storage.GetFile("/reports/summary.txt").WriteAllText("final");
+
+            await TransferAsync(nameof(FileSystemExtensions.Move), async, Open(storage).GetFile("/reports/summary.txt"), Open(storage).GetFile("/reports/Summary.txt"));
+
+            Assert.Equal("final", Assert.Single(storage.GetDirectory("/reports").GetFiles()).ReadAllText());
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(CopyAndMove))]
+    public async Task Transfer_AnotherStorageWithEqualFiles_ReplacesThemAsync(string operation, bool async)
+    {
+        var source = CreateDirectory("/reports", ("summary.txt", "final"), ("2026/january.txt", "january"));
+        var destination = CreateDirectory("/reports", ("summary.txt", "draft"), ("2026/january.txt", "JANUARY"), ("2026/stale.txt", "stale"), ("notes.txt", "notes"));
+        SetModifyTime([.. source.GetFiles("*", true), .. destination.GetFiles("*", true)]);
+
+        await TransferAsync(operation, async, source.GetFile("summary.txt"), destination.GetFile("summary.txt"));
+        await TransferAsync(operation, async, source.GetDirectory("2026"), destination.GetDirectory("2026"));
+
+        Assert.Equal(["2026/january.txt=january", "notes.txt=notes", "summary.txt=final"], GetContent(destination));
+        Assert.Equal(operation == nameof(FileSystemExtensions.Copy) ? ["2026/january.txt=january", "summary.txt=final"] : [], GetContent(source));
+    }
+
+    [Theory]
+    [MemberData(nameof(CopyAndMove))]
+    public async Task Transfer_AnotherStorageWithOtherFiles_WritesOnlyTheirNamesAsync(string operation, bool async)
+    {
+        var source = CreateDirectory("/reports", ("summary.txt", "final"), ("2026/january.txt", "january"));
+        var storage = CreateDirectory("/reports", ("summary.txt", "outdated"), ("2026/january.txt", "JANUARY"));
+        SetModifyTime([.. source.GetFiles("*", true), storage.GetFile("summary.txt")]);
+        var writtenNames = new HashSet<string>();
+        var destination = Open(storage.FileSystem, (request, fullName) => { if (request == "WriteFile") writtenNames.Add(fullName); }).GetDirectory("/reports");
+
+        await TransferAsync(operation, async, source.GetFile("summary.txt"), destination.GetFile("summary.txt"));
+        await TransferAsync(operation, async, source.GetDirectory("2026"), destination.GetDirectory("2026"));
+
+        Assert.Equal(["/reports/2026/january.txt", "/reports/summary.txt"], writtenNames.Order());
+        Assert.Equal(["2026/january.txt=january", "summary.txt=final"], GetContent(storage));
+    }
+
+    [Theory]
+    [MemberData(nameof(CopyAndMove))]
+    public async Task Transfer_NoWriteAccess_WritesNothingAsync(string operation, bool async)
+    {
+        var source = CreateDirectory("/reports", ("summary.txt", "final"));
+        var storage = PermissionFileSystemOperations.CreateFileSystem(out var operations).GetDirectory("/reports");
+        storage.GetFile("summary.txt").WriteAllText("draft");
+        SetModifyTime([source.GetFile("summary.txt"), storage.GetFile("summary.txt")]);
+        operations.WriteDenied.UnionWith(["/", "/reports"]);
+        var destination = Open(storage.FileSystem, (request, _) => Assert.NotEqual("WriteFile", request)).GetDirectory("/reports");
+
+        await Assert.ThrowsAsync<IOException>(() => TransferAsync(operation, async, source.GetFile("summary.txt"), destination.GetFile("summary.txt")));
+        await Assert.ThrowsAsync<IOException>(() => TransferAsync(operation, async, source, destination));
+
+        Assert.Equal(["summary.txt=draft"], GetContent(storage));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Copy_SourceThatReportsEveryName_ReplacesTheDirectoryAsync(bool async)
+    {
+        var storage = CreateDirectory("/reports", ("summary.txt", "final"));
+        var destination = CreateDirectory("/reports", ("summary.txt", "draft"));
+        SetModifyTime([storage.GetFile("summary.txt"), destination.GetFile("summary.txt")]);
+
+        await TransferAsync(nameof(FileSystemExtensions.Copy), async, new FileSystem(new UnknownKindOperations(storage.FileSystem)).GetDirectory("/reports"), destination);
+
+        Assert.Equal(["summary.txt=final"], GetContent(destination));
+    }
+
+    [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(true, false)]
@@ -1538,6 +1743,11 @@ public class TransferTests() : TransferTestBase(MemoryFileSystem.CreateMemory())
 
         return (source, destination);
     }
+    private static void SetModifyTime(FileLink[] files)
+    {
+        foreach (var file in files)
+            file.UpdateMetadata(new FileSystemLinkMetadata { LastWriteTime = new DateTime(2026, 3, 14, 9, 30, 0) });
+    }
     private static FileSystem CreateFileSystem(bool rooted) => rooted ? MemoryFileSystem.CreateMemory() : new FileSystem(new PrefixFileSystemOperations());
     private static DirectoryLink MountBelow(string name, DirectoryLink virtualDirectory) => new VirtualDirectory { Entries = { new VirtualDirectoryEntry(virtualDirectory, name) } }.ToDirectory();
 
@@ -1552,6 +1762,12 @@ public class TransferTests() : TransferTestBase(MemoryFileSystem.CreateMemory())
             base.ReadFile(file, stream);
         }
         public override Task ReadFileAsync(FileLink file, Stream stream) => file.FullName == fullName ? throw new IOException($"'{file.FullName}' is locked.") : base.ReadFileAsync(file, stream);
+    }
+
+    private sealed class UnknownKindOperations(FileSystem inner) : ProxyFileSystemOperations(inner)
+    {
+        public override IFileSystemStructureLinkInfo GetLinkInfo(string fullName) => base.GetLinkInfo(fullName) ?? new FakeLinkInfo(fullName, null);
+        public override Task<IFileSystemStructureLinkInfo?> GetLinkInfoAsync(string fullName) => Task.FromResult<IFileSystemStructureLinkInfo?>(GetLinkInfo(fullName));
     }
 
     private sealed class InterruptedMoveOperations(FileSystem inner) : ProxyFileSystemOperations(inner)

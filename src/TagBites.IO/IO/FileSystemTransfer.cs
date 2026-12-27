@@ -182,6 +182,13 @@ internal static class FileSystemTransfer
                     sd.DemandReadAccess();
                 }
 
+                if (IsSameDirectory(sd, dd))
+                {
+                    hasSkipped = true;
+                    currentLink = null;
+                    continue;
+                }
+
                 dd.Delete(true);
             }
 
@@ -393,6 +400,13 @@ internal static class FileSystemTransfer
                     sd.DemandReadAccess();
                 }
 
+                if (await IsSameDirectoryAsync(sd, dd).ConfigureAwait(false))
+                {
+                    hasSkipped = true;
+                    currentLink = null;
+                    continue;
+                }
+
                 await dd.DeleteAsync(true).ConfigureAwait(false);
             }
 
@@ -531,6 +545,9 @@ internal static class FileSystemTransfer
                 destination.DemandWriteAccess();
                 destination.Parent?.DemandWriteAccess();
 
+                if (IsSameFile(sf, destination))
+                    return null;
+
                 var e = new FileSystemLinkMoveEventArgs(sf, destination);
                 source.FileSystem.OnMoving(source.FileSystem, e);
 
@@ -666,6 +683,9 @@ internal static class FileSystemTransfer
                     parent.DemandWriteAccess();
                 }
 
+                if (await IsSameFileAsync(sf, destination).ConfigureAwait(false))
+                    return null;
+
                 var e = new FileSystemLinkMoveEventArgs(sf, destination);
                 source.FileSystem.OnMoving(source.FileSystem, e);
 
@@ -735,6 +755,9 @@ internal static class FileSystemTransfer
         {
             try
             {
+                if (options.Mode == FileSystemLinkTransferMode.Move && source is FileLink file && IsSameFile(file, destination))
+                    return false;
+
                 using var stream = OpenTransferStream(source, destination);
                 destination.Write(stream);
                 return true;
@@ -759,6 +782,9 @@ internal static class FileSystemTransfer
         {
             try
             {
+                if (options.Mode == FileSystemLinkTransferMode.Move && source is FileLink file && await IsSameFileAsync(file, destination).ConfigureAwait(false))
+                    return false;
+
                 using var stream = await OpenTransferStreamAsync(source, destination).ConfigureAwait(false);
                 await destination.WriteAsync(stream).ConfigureAwait(false);
                 return true;
@@ -822,6 +848,107 @@ internal static class FileSystemTransfer
 
         return fileSystem;
     }
+
+    private static bool IsSameFile(FileLink source, FileLink destination)
+    {
+        var (sourceLink, destinationLink) = (LinkIdentity.ToStorageLink(source), LinkIdentity.ToStorageLink(destination));
+        if (sourceLink.FileSystem == destinationLink.FileSystem || !destination.Exists || !string.Equals(sourceLink.Name, destinationLink.Name, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        sourceLink.RefreshInfo();
+        destinationLink.RefreshInfo();
+
+        return sourceLink.Exists
+            && destinationLink.Exists
+            && GetState(sourceLink) == GetState(destinationLink)
+            && IsNewFileShared(sourceLink, destinationLink)
+            && (sourceLink.Name == destinationLink.Name || LinkIdentity.IsSameResource(sourceLink, GetFileInDirectory(sourceLink, destinationLink.Name)));
+    }
+    private static async Task<bool> IsSameFileAsync(FileLink source, FileLink destination)
+    {
+        await destination.LoadInfoAsync().ConfigureAwait(false);
+
+        var (sourceLink, destinationLink) = (LinkIdentity.ToStorageLink(source), LinkIdentity.ToStorageLink(destination));
+        if (sourceLink.FileSystem == destinationLink.FileSystem || !destination.Exists || !string.Equals(sourceLink.Name, destinationLink.Name, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        await sourceLink.RefreshInfoAsync().ConfigureAwait(false);
+        await destinationLink.RefreshInfoAsync().ConfigureAwait(false);
+
+        return sourceLink.Exists
+            && destinationLink.Exists
+            && GetState(sourceLink) == GetState(destinationLink)
+            && await IsNewFileSharedAsync(sourceLink, destinationLink).ConfigureAwait(false)
+            && (sourceLink.Name == destinationLink.Name || await LinkIdentity.IsSameResourceAsync(sourceLink, GetFileInDirectory(sourceLink, destinationLink.Name)).ConfigureAwait(false));
+    }
+    private static bool IsSameDirectory(DirectoryLink source, DirectoryLink destination)
+    {
+        var (sourceLink, destinationLink) = ((DirectoryLink)LinkIdentity.ToStorageLink(source), (DirectoryLink)LinkIdentity.ToStorageLink(destination));
+        return sourceLink.FileSystem != destinationLink.FileSystem
+            && HasSameEntry(sourceLink.GetLinks(), destinationLink.GetLinks())
+            && IsNewFileShared(sourceLink, destinationLink);
+    }
+    private static async Task<bool> IsSameDirectoryAsync(DirectoryLink source, DirectoryLink destination)
+    {
+        var (sourceLink, destinationLink) = ((DirectoryLink)LinkIdentity.ToStorageLink(source), (DirectoryLink)LinkIdentity.ToStorageLink(destination));
+        return sourceLink.FileSystem != destinationLink.FileSystem
+            && HasSameEntry(await sourceLink.GetLinksAsync().ConfigureAwait(false), await destinationLink.GetLinksAsync().ConfigureAwait(false))
+            && await IsNewFileSharedAsync(sourceLink, destinationLink).ConfigureAwait(false);
+    }
+    private static bool HasSameEntry(IEnumerable<FileSystemStructureLink> links, IEnumerable<FileSystemStructureLink> otherLinks)
+    {
+        return links.Select(x => (x.Name, GetState(x))).Intersect(otherLinks.Select(x => (x.Name, GetState(x)))).Any();
+    }
+    private static (long? Length, DateTime? ModifyTime) GetState(FileSystemStructureLink link)
+    {
+        return (link is FileLink file ? LengthCheckStream.GetSupportedValue(() => file.Length) : null, link.ModifyTime);
+    }
+
+    // Two file systems can open one directory, and only a file that appears in both of them proves it.
+    private static bool IsNewFileShared(FileSystemStructureLink source, FileSystemStructureLink destination)
+    {
+        destination.FileSystem.CheckWriteSupport();
+        if (destination.FileSystem.HasHierarchicalDirectories)
+            destination.Parent?.DemandWriteAccess();
+
+        var file = GetFileInDirectory(destination, $"{Guid.NewGuid():N}");
+        file.Update(new FileSystem.NotFoundFileLinkInfo(file.FullName));
+        try
+        {
+            using var content = new MemoryStream([0]);
+            file.Update(destination.FileSystem.WriteOperations!.WriteFile(file, content, true));
+            return source.FileSystem.ReadOperations.GetLinkInfo(GetFileInDirectory(source, file.Name).FullName) is { Exists: true, IsDirectory: false };
+        }
+        finally
+        {
+            try { destination.FileSystem.WriteOperations!.DeleteFile(file); }
+            catch { /* ignored */ }
+        }
+    }
+    private static async Task<bool> IsNewFileSharedAsync(FileSystemStructureLink source, FileSystemStructureLink destination)
+    {
+        destination.FileSystem.CheckWriteSupport();
+        if (destination.FileSystem.HasHierarchicalDirectories && destination.Parent is { } parent)
+        {
+            await parent.LoadInfoAsync().ConfigureAwait(false);
+            parent.DemandWriteAccess();
+        }
+
+        var file = GetFileInDirectory(destination, $"{Guid.NewGuid():N}");
+        file.Update(new FileSystem.NotFoundFileLinkInfo(file.FullName));
+        try
+        {
+            using var content = new MemoryStream([0]);
+            file.Update(await destination.FileSystem.WriteOperationsAsync!.WriteFileAsync(file, content, true).ConfigureAwait(false));
+            return await source.FileSystem.ReadOperationsAsync.GetLinkInfoAsync(GetFileInDirectory(source, file.Name).FullName).ConfigureAwait(false) is { Exists: true, IsDirectory: false };
+        }
+        finally
+        {
+            try { await destination.FileSystem.WriteOperationsAsync!.DeleteFileAsync(file).ConfigureAwait(false); }
+            catch { /* ignored */ }
+        }
+    }
+    private static FileLink GetFileInDirectory(FileSystemStructureLink link, string name) => (link as DirectoryLink ?? link.Parent)?.GetFile(name) ?? link.FileSystem.GetFile(name);
 
     private static void ThrowIfMissing(DirectoryLink source, FileSystemStructureLink storageLink)
     {
