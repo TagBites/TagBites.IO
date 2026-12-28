@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using TagBites.IO.Operations;
 using TagBites.IO.Tests.Core;
@@ -167,6 +168,30 @@ public class FileSystemLinkSynchronizerTests() : UnitTestBase(MemoryFileSystem.C
         }
     }
 
+    [Fact]
+    public async Task SyncFailed_SlowHandler_StartsNoRetryBeforeItReturnsAsync()
+    {
+        var writes = 0;
+        var writesBeforeTheReturn = 0;
+        var operations = new SlowWriteOperations(MemoryFileSystem.CreateMemory()) { IsWriteDenied = true, WriteStarting = () => Interlocked.Increment(ref writes) };
+        using var synchronizer = new FileSystemLinkSynchronizer();
+        AddPair(synchronizer, operations);
+        synchronizer.SyncFailed += (_, e) =>
+        {
+            if (e.Attempt > 1)
+                return;
+
+            Thread.Sleep(1300);
+            writesBeforeTheReturn = writes;
+        };
+
+        await synchronizer.ForceSyncAsync();
+        await WaitUntil(() => writes > 1);
+
+        Assert.Equal(1, writesBeforeTheReturn);
+        Assert.True(writes > 1);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -188,6 +213,41 @@ public class FileSystemLinkSynchronizerTests() : UnitTestBase(MemoryFileSystem.C
         synchronizer.WaitForSync(5000);
 
         Assert.True(destination.GetFile("a.txt").Exists);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WaitForSync_PairRemovedDuringTheCopyAfterAFailure_WaitsForTheCopyAsync(bool disposes)
+    {
+        using var release = new ManualResetEventSlim();
+        var isWriting = false;
+        DirectoryLink? destination = null;
+        var memory = MemoryFileSystem.CreateMemory();
+        var operations = new SlowWriteOperations(memory) { IsWriteDenied = true };
+        using var synchronizer = new FileSystemLinkSynchronizer();
+        var source = AddPair(synchronizer, operations);
+        synchronizer.SyncFailed += (_, e) => destination = (DirectoryLink)e.Destination;
+        await synchronizer.ForceSyncAsync();
+        operations.IsWriteDenied = false;
+        operations.WriteStarting = () =>
+        {
+            isWriting = true;
+            release.Wait(5000);
+        };
+        var waiting = Task.Run(synchronizer.WaitForSync);
+        await Task.Delay(100);
+        _ = synchronizer.ForceSyncAsync();
+        await WaitUntil(() => isWriting);
+
+        if (disposes)
+            synchronizer.Dispose();
+        else
+            synchronizer.Remove(source, destination!);
+        _ = Task.Delay(100).ContinueWith(_ => release.Set());
+        await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(memory.GetFile("/destination/a.txt").Exists);
     }
 
     [Fact]
@@ -369,8 +429,156 @@ public class FileSystemLinkSynchronizerTests() : UnitTestBase(MemoryFileSystem.C
         Assert.Equal(changesDuringTheCopy ? "final summary" : "summary", fileSystem.GetFile("/archive/summary.txt").ReadAllText());
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(nameof(FileSystemLinkSynchronizer.Remove))]
+    [InlineData(nameof(FileSystemLinkSynchronizer.Dispose))]
+    [InlineData(nameof(FileSystemLinkSynchronizer.ForceSyncAsync))]
+    public async Task WaitForSync_FirstPairOfAChainFailed_KeepsTheOrderOfChainedPairsAsync(string? methodDuringThePause)
+    {
+        var writes = 0;
+        var operations = new SlowWriteOperations(MemoryFileSystem.CreateMemory());
+        var fileSystem = new FileSystem(operations);
+        var drafts = fileSystem.GetDirectory("/drafts");
+        var reports = fileSystem.GetDirectory("/reports");
+        drafts.GetFile("summary.txt").WriteAllText("final summary");
+        reports.GetFile("summary.txt").WriteAllText("outdated");
+        operations.WriteStarting = () =>
+        {
+            if (Interlocked.Increment(ref writes) == 1)
+                throw new IOException("The write is denied.");
+        };
+        using var synchronizer = new FileSystemLinkSynchronizer();
+        synchronizer.Add(drafts, reports, FileSystemSynchronizeMode.OneWay);
+        synchronizer.Add(reports, fileSystem.GetDirectory("/archive"), FileSystemSynchronizeMode.OneWay);
+        await synchronizer.ForceSyncAsync();
+
+        var waiting = Task.Run(synchronizer.WaitForSync);
+        await Task.Delay(100);
+        if (methodDuringThePause == nameof(synchronizer.Remove))
+            synchronizer.Remove(drafts, reports);
+        else if (methodDuringThePause == nameof(synchronizer.Dispose))
+            synchronizer.Dispose();
+        else if (methodDuringThePause == nameof(synchronizer.ForceSyncAsync))
+            _ = synchronizer.ForceSyncAsync();
+        await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var isCanceled = methodDuringThePause is nameof(synchronizer.Remove) or nameof(synchronizer.Dispose);
+        Assert.Equal(isCanceled ? "outdated" : "final summary", fileSystem.GetFile("/archive/summary.txt").ReadAllText());
+    }
+
     [Fact]
-    public void WaitForSync_FailedPairRepaired_CancelsTheRetryAndKeepsOtherPairs()
+    public async Task WaitForSync_DuringAFailingRetryOfAChain_KeepsTheOrderOfChainedPairsAsync()
+    {
+        using var release = new ManualResetEventSlim();
+        var isRetrying = false;
+        var writes = 0;
+        var operations = new SlowWriteOperations(MemoryFileSystem.CreateMemory());
+        var fileSystem = new FileSystem(operations);
+        fileSystem.GetFile("/drafts/summary.txt").WriteAllText("final summary");
+        fileSystem.GetFile("/reports/summary.txt").WriteAllText("outdated");
+        operations.WriteStarting = () =>
+        {
+            var write = Interlocked.Increment(ref writes);
+            if (write == 3)
+            {
+                isRetrying = true;
+                release.Wait(5000);
+            }
+            if (write is 1 or 3)
+                throw new IOException("The write is denied.");
+        };
+        using var synchronizer = new FileSystemLinkSynchronizer();
+        synchronizer.Add(fileSystem.GetDirectory("/drafts"), fileSystem.GetDirectory("/reports"), FileSystemSynchronizeMode.OneWay);
+        synchronizer.Add(fileSystem.GetDirectory("/reports"), fileSystem.GetDirectory("/archive"), FileSystemSynchronizeMode.OneWay);
+        await synchronizer.ForceSyncAsync();
+        await WaitUntil(() => isRetrying);
+
+        var waiting = Task.Run(synchronizer.WaitForSync);
+        await Task.Delay(100);
+        release.Set();
+        await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal("final summary", fileSystem.GetFile("/archive/summary.txt").ReadAllText());
+    }
+
+    [Fact]
+    public async Task WaitForSync_FirstPairOfABranchedChainFailed_KeepsTheOrderOfRegistrationAsync()
+    {
+        var writes = 0;
+        var operations = new SlowWriteOperations(MemoryFileSystem.CreateMemory());
+        var fileSystem = new FileSystem(operations);
+        fileSystem.GetFile("/drafts/summary.txt").WriteAllText("final summary");
+        foreach (var directory in new[] { "/reports/new", "/review", "/reports/approved" })
+            fileSystem.GetFile(directory + "/summary.txt").WriteAllText("outdated");
+        operations.WriteStarting = () =>
+        {
+            if (Interlocked.Increment(ref writes) == 1)
+                throw new IOException("The write is denied.");
+        };
+        using var synchronizer = new FileSystemLinkSynchronizer();
+        foreach (var (source, destination) in new[] { ("/drafts", "/reports/new"), ("/reports/new", "/review"), ("/review", "/reports/approved"), ("/reports", "/archive") })
+            synchronizer.Add(fileSystem.GetDirectory(source), fileSystem.GetDirectory(destination), FileSystemSynchronizeMode.OneWay);
+        await synchronizer.ForceSyncAsync();
+
+        synchronizer.WaitForSync(10000);
+
+        Assert.Equal("final summary", fileSystem.GetFile("/archive/approved/summary.txt").ReadAllText());
+    }
+
+    [Fact]
+    public async Task WaitForSync_ChainedPairsFail_CountsTheAttemptsOfEachPairAsync()
+    {
+        var attempts = new ConcurrentQueue<(string Destination, int Number)>();
+        var operations = new SlowWriteOperations(MemoryFileSystem.CreateMemory());
+        var fileSystem = new FileSystem(operations);
+        fileSystem.GetFile("/drafts/summary.txt").WriteAllText("final summary");
+        fileSystem.GetFile("/reports/summary.txt").WriteAllText("outdated");
+        operations.IsWriteDenied = true;
+        // The retry of the second pair has to start during the pass of the first one.
+        operations.WriteStarting = () => Thread.Sleep(attempts.Count < 2 ? 0 : 400);
+        using var synchronizer = new FileSystemLinkSynchronizer();
+        synchronizer.SyncFailed += (_, e) => attempts.Enqueue((e.Destination.FullName, e.Attempt));
+        synchronizer.Add(fileSystem.GetDirectory("/drafts"), fileSystem.GetDirectory("/reports"), FileSystemSynchronizeMode.OneWay);
+        synchronizer.Add(fileSystem.GetDirectory("/reports"), fileSystem.GetDirectory("/archive"), FileSystemSynchronizeMode.OneWay);
+        await synchronizer.ForceSyncAsync();
+
+        for (var i = 0; i < 3; i++)
+            synchronizer.WaitForSync(5000);
+
+        foreach (var pair in attempts.GroupBy(x => x.Destination))
+            Assert.Equal(Enumerable.Range(1, pair.Count()), pair.Select(x => x.Number));
+        Assert.Equal(2, attempts.Count(x => x.Number == 3));
+    }
+
+    [Fact]
+    public async Task WaitForSync_ChangeDuringTheCopyAfterAFailure_WaitsForTheNewContentAsync()
+    {
+        using var release = new ManualResetEventSlim();
+        var isWriting = false;
+        var memory = MemoryFileSystem.CreateMemory();
+        var operations = new SlowWriteOperations(memory) { IsWriteDenied = true };
+        using var synchronizer = new FileSystemLinkSynchronizer();
+        var source = AddPair(synchronizer, operations);
+        await synchronizer.ForceSyncAsync();
+        operations.IsWriteDenied = false;
+        operations.WriteStarting = () =>
+        {
+            isWriting = true;
+            release.Wait(5000);
+        };
+        _ = synchronizer.ForceSyncAsync();
+        await WaitUntil(() => isWriting);
+
+        source.GetFile("a.txt").WriteAllText("b");
+        _ = Task.Delay(100).ContinueWith(_ => release.Set());
+        synchronizer.WaitForSync(5000);
+
+        Assert.Equal("b", memory.GetFile("/destination/a.txt").ReadAllText());
+    }
+
+    [Fact]
+    public void WaitForSync_FailedPairRepaired_WaitsForTheRetryAndKeepsOtherPairs()
     {
         var writes = 0;
         var failures = 0;
@@ -381,7 +589,7 @@ public class FileSystemLinkSynchronizerTests() : UnitTestBase(MemoryFileSystem.C
         AddPair(synchronizer, brokenOperations);
         AddPair(synchronizer, operations);
         synchronizer.Enabled = true;
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < 2; i++)
             synchronizer.WaitForSync(5000);
         var failuresBeforeTheRepair = failures;
 
@@ -558,6 +766,26 @@ public class FileSystemLinkSynchronizerTests() : UnitTestBase(MemoryFileSystem.C
         Assert.False(synchronizer.Enabled);
         Assert.Equal(failuresBeforeTheRetry, failures);
         Assert.False(fileSystem.GetFile("/destination/a.txt").Exists);
+    }
+
+    [Fact]
+    public async Task ForceSyncAsync_WaitForSyncDuringAFailingPass_StartsWithoutThePauseAsync()
+    {
+        using var release = new ManualResetEventSlim();
+        var attempts = new ConcurrentQueue<int>();
+        var operations = new SlowWriteOperations(MemoryFileSystem.CreateMemory()) { IsWriteDenied = true, WriteStarting = () => release.Wait(5000) };
+        using var synchronizer = new FileSystemLinkSynchronizer();
+        AddPair(synchronizer, operations);
+        synchronizer.SyncFailed += (_, e) => attempts.Enqueue(e.Attempt);
+        var firstPass = synchronizer.ForceSyncAsync();
+        await WaitUntil(() => operations.MaxParallelWrites > 0);
+
+        synchronizer.WaitForSync(0);
+        var secondPass = synchronizer.ForceSyncAsync();
+        release.Set();
+        await Task.WhenAll(firstPass, secondPass);
+
+        Assert.Equal([1, 1], attempts.Take(2));
     }
 
     [Fact]
@@ -1015,6 +1243,107 @@ public class FileSystemLinkSynchronizerTests() : UnitTestBase(MemoryFileSystem.C
         synchronizer.WaitForSync(5000);
 
         Assert.True(fileSystem.GetFile("/destination/a.txt").Exists);
+    }
+
+    [Fact]
+    public async Task WaitForSync_DisabledAfterAFailure_SynchronizesThePairAsync()
+    {
+        var memory = MemoryFileSystem.CreateMemory();
+        var operations = new SlowWriteOperations(memory) { IsWriteDenied = true };
+        using var synchronizer = new FileSystemLinkSynchronizer();
+        AddPair(synchronizer, operations);
+        var failed = new TaskCompletionSource();
+        synchronizer.SyncFailed += (_, _) => failed.TrySetResult();
+        synchronizer.Enabled = true;
+        await failed.Task;
+        synchronizer.Enabled = false;
+        operations.IsWriteDenied = false;
+
+        synchronizer.WaitForSync(5000);
+
+        Assert.True(memory.GetFile("/destination/a.txt").Exists);
+    }
+
+    [Fact]
+    public async Task WaitForSync_CalledDuringAFailingPass_WaitsForTheRetryAsync()
+    {
+        using var release = new ManualResetEventSlim();
+        var memory = MemoryFileSystem.CreateMemory();
+        var operations = new SlowWriteOperations(memory) { IsWriteDenied = true, WriteStarting = () => release.Wait(5000) };
+        using var synchronizer = new FileSystemLinkSynchronizer();
+        AddPair(synchronizer, operations);
+        synchronizer.SyncFailed += (_, _) => operations.IsWriteDenied = false;
+        _ = synchronizer.ForceSyncAsync();
+        await WaitUntil(() => operations.MaxParallelWrites > 0);
+
+        var waiting = Task.Run(synchronizer.WaitForSync);
+        await Task.Delay(100);
+        release.Set();
+        await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(memory.GetFile("/destination/a.txt").Exists);
+    }
+
+    [Theory]
+    [InlineData(true, 5000)]
+    [InlineData(false, 5000)]
+    [InlineData(false, 20)]
+    public void WaitForSync_FailingPair_KeepsThePauseBetweenAttempts(bool enabled, int timeout)
+    {
+        var operations = new SlowWriteOperations(MemoryFileSystem.CreateMemory()) { IsWriteDenied = true, WriteStarting = () => Thread.Sleep(100) };
+        using var synchronizer = new FileSystemLinkSynchronizer();
+        AddPair(synchronizer, operations);
+        var attempts = new ConcurrentQueue<(int Number, TimeSpan Time)>();
+        var stopwatch = Stopwatch.StartNew();
+        synchronizer.SyncFailed += (_, e) => attempts.Enqueue((e.Attempt, stopwatch.Elapsed));
+        synchronizer.Enabled = enabled;
+
+        while (attempts.Count < 2 && stopwatch.ElapsedMilliseconds < 5000)
+            synchronizer.WaitForSync(timeout);
+
+        Assert.Equal([1, 2], attempts.Select(x => x.Number));
+        Assert.InRange((attempts.Last().Time - attempts.First().Time).TotalMilliseconds, 900, 5000);
+    }
+
+    [Theory]
+    [InlineData(nameof(FileSystemLinkSynchronizer.Remove), false)]
+    [InlineData(nameof(FileSystemLinkSynchronizer.Dispose), false)]
+    [InlineData(nameof(FileSystemLinkSynchronizer.ForceSyncAsync), false)]
+    [InlineData(nameof(FileSystemLinkSynchronizer.ForceSyncAsync), true)]
+    public async Task WaitForSync_RetryCanceled_ReturnsBeforeThePauseEndsAsync(string method, bool isRepaired)
+    {
+        var shortestWait = double.MaxValue;
+
+        // A busy machine can delay a round, but a wait for the retry itself never ends sooner.
+        for (var i = 0; i < 5 && shortestWait > 900; i++)
+        {
+            var operations = new SlowWriteOperations(MemoryFileSystem.CreateMemory()) { IsWriteDenied = true };
+            using var synchronizer = new FileSystemLinkSynchronizer();
+            var source = AddPair(synchronizer, operations);
+            var stopwatch = new Stopwatch();
+            DirectoryLink? destination = null;
+            synchronizer.SyncFailed += (_, e) =>
+            {
+                destination = (DirectoryLink)e.Destination;
+                stopwatch.Start();
+            };
+            await synchronizer.ForceSyncAsync();
+            operations.IsWriteDenied = !isRepaired;
+
+            var waiting = Task.Run(synchronizer.WaitForSync);
+            await Task.Delay(100);
+            if (method == nameof(synchronizer.Remove))
+                synchronizer.Remove(source, destination!);
+            else if (method == nameof(synchronizer.Dispose))
+                synchronizer.Dispose();
+            else
+                _ = synchronizer.ForceSyncAsync();
+            await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+
+            shortestWait = Math.Min(shortestWait, stopwatch.Elapsed.TotalMilliseconds);
+        }
+
+        Assert.InRange(shortestWait, 0, 900);
     }
 
     [Fact]

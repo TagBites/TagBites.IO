@@ -29,8 +29,7 @@ public class FileSystemLinkSynchronizer : IDisposable
     /// A failed pair is retried up to ten times before it is abandoned, and the event is raised for every attempt.
     /// Handlers run on the background synchronization thread, and an exception thrown by a handler is ignored so
     /// that it cannot stop the synchronizer.
-    /// A synchronization that a handler starts with <see cref="ForceSyncAsync"/> or <see cref="WaitForSync()"/>
-    /// counts its attempts from the beginning.
+    /// A synchronization that a handler starts with <see cref="ForceSyncAsync"/> counts its attempts from the beginning.
     /// A handler must not start or wait for a new synchronization after every failure, because each failed attempt raises the event again.
     /// </remarks>
     public event EventHandler<FileSystemLinkSyncFailedEventArgs>? SyncFailed;
@@ -325,7 +324,12 @@ public class FileSystemLinkSynchronizer : IDisposable
     /// <summary>
     /// Waits for synchronization.
     /// </summary>
-    /// <remarks>A handler of a file system event must not call this method, because the synchronization that raised the event cannot end before the handler returns.</remarks>
+    /// <remarks>
+    /// The method waits for the next automatic attempt of every failed pair, which follows a pause of one to five seconds.
+    /// Call <see cref="ForceSyncAsync"/> to start the synchronization without the pause.
+    /// A handler of a file system event must not call this method,
+    /// because the synchronization that raised the event cannot end before the handler returns.
+    /// </remarks>
     public void WaitForSync() => WaitForSync(-1);
     /// <summary>
     /// Waits for the synchronization to finish, up to the specified timeout.
@@ -363,13 +367,13 @@ public class FileSystemLinkSynchronizer : IDisposable
         lock (_syncLocker)
         {
             var active = _pendingSync.Concat(_runningSync).Where(x => !x.HasFailed && (x.Item.IsRemoved || !IsCanceled(x) && (Enabled || !x.HasStarted))).ToList();
-            var idle = _items.Where(x => !(Enabled && x.IsSynchronized) && active.All(y => y.Item != x)).Select(x => new PendingSync(x) { OnlyWhenEnabled = Enabled }).ToList();
+            var idle = _items.Where(x => !(Enabled && x.IsSynchronized) && active.All(y => y.Item != x)).ToList();
             var tasks = active.SelectMany(x => x.Completions).Select(x => (Task)x.Task).ToList();
 
             includesStartedSync = active.Any(x => x.HasStarted);
 
             if (idle.Count > 0)
-                tasks.Add(Pending(idle));
+                tasks.Add(Pending(idle.Select(x => new PendingSync(x) { OnlyWhenEnabled = Enabled, WaitsForRetry = true })));
 
             return [.. tasks];
         }
@@ -476,22 +480,24 @@ public class FileSystemLinkSynchronizer : IDisposable
         var pair = item.Item;
         var source = pair.Source;
         var destination = pair.Destination;
+        Exception exception;
+        PendingSync? retry;
 
-        try
+        lock (pair.Locker)
         {
-            lock (pair.Locker)
+            lock (_syncLocker)
             {
-                lock (_syncLocker)
+                pair.IsQueued = IsPending(pair);
+                item.HasStarted = true;
+                if (IsCanceled(item) || JoinRetry(item))
                 {
-                    pair.IsQueued = IsPending(pair);
-                    item.HasStarted = true;
-                    if (IsCanceled(item))
-                    {
-                        ReleaseSync(item);
-                        return;
-                    }
+                    ReleaseSync(item);
+                    return;
                 }
+            }
 
+            try
+            {
                 if (pair.Mode == FileSystemSynchronizeMode.OneWay || pair.Mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting)
                 {
                     source.RefreshInfo();
@@ -504,43 +510,34 @@ public class FileSystemLinkSynchronizer : IDisposable
                     ClearRetry(pair);
                     ReleaseSync(item);
                 }
+
+                return;
             }
-        }
-        catch (Exception exception)
-        {
-            item.Attempt++;
-
-            bool willRetry;
-
-            lock (_syncLocker)
+            catch (Exception ex)
             {
-                item.HasFailed = true;
-                if (pair.Retry is { OnlyWhenEnabled: false })
-                    item.OnlyWhenEnabled = false;
+                exception = ex;
 
-                ClearRetry(pair);
-                willRetry = item.Attempt <= MaxAttempts && !IsCanceled(item);
-                if (willRetry)
+                // The next pass of the pair starts when the lock ends, and it has to find the retry.
+                lock (_syncLocker)
                 {
-                    pair.Retry = item;
-                    _waitingRetryCount++;
+                    retry = CreateRetry(item);
+
+                    // The handler can take long or wait for a pair that waits for this one.
+                    ResumeBlockedThreads();
+                    if (_pendingSync.Count > 0)
+                        _ = Task.Run(SyncThread);
                 }
-
-                // The handler can take long or wait for a pair that waits for this one.
-                ResumeBlockedThreads();
-                if (_pendingSync.Count > 0)
-                    _ = Task.Run(SyncThread);
             }
-
-            if (SyncFailed is { } handler)
-            {
-                try { handler(this, new FileSystemLinkSyncFailedEventArgs(source, destination, exception, item.Attempt, willRetry)); }
-                catch { /* ignored */ }
-            }
-
-            if (willRetry)
-                _ = RetryAsync(item);
         }
+
+        if (SyncFailed is { } handler)
+        {
+            try { handler(this, new FileSystemLinkSyncFailedEventArgs(source, destination, exception, item.Attempt, retry != null)); }
+            catch { /* ignored */ }
+        }
+
+        if (retry != null)
+            StartRetry(retry);
     }
     private void CompleteSync(PendingSync item)
     {
@@ -565,26 +562,99 @@ public class FileSystemLinkSynchronizer : IDisposable
         for (; _blockedThreadCount > 0; _blockedThreadCount--)
             _ = Task.Run(SyncThread);
     }
-    private async Task RetryAsync(PendingSync item)
+    private PendingSync? CreateRetry(PendingSync item)
     {
-        await Task.Delay(Math.Max(1000, item.Attempt * 500)).ConfigureAwait(false);
+        var pair = item.Item;
+
+        if (pair.Retry is { OnlyWhenEnabled: false })
+            item.OnlyWhenEnabled = false;
+
+        ClearRetry(pair);
+        item.Attempt++;
+        item.HasFailed = true;
+
+        if (item.Attempt > MaxAttempts || IsCanceled(item))
+            return null;
+
+        pair.Retry = new PendingSync(pair) { OnlyWhenEnabled = item.OnlyWhenEnabled, Attempt = item.Attempt };
+        _waitingRetryCount++;
+
+        return pair.Retry;
+    }
+    private bool JoinRetry(PendingSync item)
+    {
+        if (!item.WaitsForRetry || item.Item.Retry is not { } retry)
+            return false;
+
+        retry.OnlyWhenEnabled &= item.OnlyWhenEnabled;
+        retry.Completions.AddRange(item.Completions);
+        item.Completions.Clear();
+        MoveDependentPairs(retry);
+        StartRetry(retry);
+
+        return true;
+    }
+    private void MoveDependentPairs(PendingSync retry)
+    {
+        // A chained pair would copy the old content if it ran before the retry.
+        var pairs = new List<Item> { retry.Item };
+
+        foreach (var item in _pendingSync.Where(x => x.WaitsForRetry).ToList())
+        {
+            if (!pairs.Any(x => x != item.Item && IsSourceOf(x.Destination, item.Item)))
+                continue;
+
+            pairs.Add(item.Item);
+            _pendingSync.Remove(item);
+            item.Item.IsQueued = IsPending(item.Item);
+
+            if (retry.Followers.FirstOrDefault(x => x.Item == item.Item) is { } follower)
+                follower.Merge(item);
+            else
+                retry.Followers.Add(item);
+        }
+    }
+    private void StartRetry(PendingSync retry)
+    {
+        lock (_syncLocker)
+        {
+            if (retry.IsScheduled)
+                return;
+
+            retry.IsScheduled = true;
+            _ = RetryAsync(retry);
+        }
+    }
+    private async Task RetryAsync(PendingSync retry)
+    {
+        await Task.Delay(Math.Max(1000, retry.Attempt * 500)).ConfigureAwait(false);
 
         lock (_syncLocker)
         {
-            if (item.Item.Retry != item)
+            if (retry.Item.Retry != retry)
                 return;
 
-            _ = Pending([new PendingSync(item.Item) { OnlyWhenEnabled = item.OnlyWhenEnabled, Attempt = item.Attempt }]);
-            ClearRetry(item.Item);
+            _ = Pending([retry, .. retry.Followers]);
+            retry.Item.Retry = null;
+            _waitingRetryCount--;
         }
     }
     private void ClearRetry(Item pair)
     {
-        if (pair.Retry == null)
+        if (pair.Retry is not { } retry)
             return;
 
         pair.Retry = null;
         _waitingRetryCount--;
+
+        // A caller can wait for the retry without a timeout, and it must not return while a pass of the pair still writes.
+        if (_runningSync.FirstOrDefault(x => x.Item == pair && x.HasStarted && !x.HasFailed) is { } running)
+            running.Completions.AddRange(retry.Completions);
+        else
+            CompleteSync(retry);
+
+        if (retry.Followers.Count > 0)
+            _ = Pending(retry.Followers);
     }
 
     private bool IsCanceled(PendingSync item) => item.Item.IsRemoved || item.OnlyWhenEnabled && !Enabled;
@@ -663,6 +733,12 @@ public class FileSystemLinkSynchronizer : IDisposable
             foreach (var item in _items)
                 item.IsRemoved = true;
 
+            lock (_syncLocker)
+            {
+                foreach (var item in _items)
+                    ClearRetry(item);
+            }
+
             _items.Clear();
             _watchers.Clear();
         }
@@ -714,8 +790,11 @@ public class FileSystemLinkSynchronizer : IDisposable
         public Item Item { get; }
         public bool OnlyWhenEnabled { get; set; }
         public int Attempt { get; set; }
+        public bool WaitsForRetry { get; set; }
+        public bool IsScheduled { get; set; }
         public bool HasStarted { get; set; }
         public bool HasFailed { get; set; }
+        public List<PendingSync> Followers { get; } = [];
         public List<TaskCompletionSource<bool>> Completions { get; } = [new(TaskCreationOptions.RunContinuationsAsynchronously)];
 
         public PendingSync(Item item)
@@ -726,8 +805,14 @@ public class FileSystemLinkSynchronizer : IDisposable
 
         public void Merge(PendingSync other)
         {
+            // A pass that waits for a retry does not start the count again.
+            if (WaitsForRetry)
+                Attempt = other.Attempt;
+            else if (!other.WaitsForRetry)
+                Attempt = Math.Min(Attempt, other.Attempt);
+
             OnlyWhenEnabled &= other.OnlyWhenEnabled;
-            Attempt = Math.Min(Attempt, other.Attempt);
+            WaitsForRetry &= other.WaitsForRetry;
             Completions.AddRange(other.Completions);
         }
     }
