@@ -17,7 +17,7 @@ public class FileSystemLinkSynchronizer : IDisposable
     private readonly List<LinkWatcher> _watchers = [];
     private bool _enabled;
     private bool _synchronized;
-    private int _waitingRetryCount;
+    private readonly List<Item> _failedItems = [];
     private readonly LinkedList<PendingSync> _pendingSync = [];
     private readonly List<PendingSync> _runningSync = [];
     private int _blockedThreadCount;
@@ -63,8 +63,12 @@ public class FileSystemLinkSynchronizer : IDisposable
     /// <summary>
     /// Gets a value indicating whether the files and directories are synchronized.
     /// </summary>
+    /// <remarks>
+    /// The value stays <see langword="false" /> after the last attempt of a pair fails,
+    /// until the pair is synchronized or removed.
+    /// </remarks>
     /// <returns><see langword="true" /> if the files and directories are synchronized; otherwise, <see langword="false" />. If no value is set, returns a null reference.</returns>
-    public bool? Synchronized => Enabled ? _synchronized && _waitingRetryCount == 0 : null;
+    public bool? Synchronized => Enabled ? _synchronized && _failedItems.Count == 0 : null;
 
     /// <summary>
     /// Finalizes the instance. Managed state is released only by an explicit call to <see cref="Dispose()"/>.
@@ -128,7 +132,7 @@ public class FileSystemLinkSynchronizer : IDisposable
             item.IsRemoved = true;
 
             lock (_syncLocker)
-                ClearRetry(item);
+                ClearFailure(item);
 
             if (Enabled)
                 StopPair(item);
@@ -327,6 +331,7 @@ public class FileSystemLinkSynchronizer : IDisposable
     /// <remarks>
     /// The method waits for the next automatic attempt of every failed pair, which follows a pause of one to five seconds.
     /// Call <see cref="ForceSyncAsync"/> to start the synchronization without the pause.
+    /// An abandoned pair starts a new series of attempts at once, and the method waits for the first one.
     /// A handler of a file system event must not call this method,
     /// because the synchronization that raised the event cannot end before the handler returns.
     /// </remarks>
@@ -507,7 +512,7 @@ public class FileSystemLinkSynchronizer : IDisposable
                 lock (_syncLocker)
                 {
                     pair.IsSynchronized = !pair.IsQueued;
-                    ClearRetry(pair);
+                    ClearFailure(pair);
                     ReleaseSync(item);
                 }
 
@@ -569,15 +574,17 @@ public class FileSystemLinkSynchronizer : IDisposable
         if (pair.Retry is { OnlyWhenEnabled: false })
             item.OnlyWhenEnabled = false;
 
-        ClearRetry(pair);
+        ClearFailure(pair);
         item.Attempt++;
         item.HasFailed = true;
+
+        if (!pair.IsRemoved)
+            _failedItems.Add(pair);
 
         if (item.Attempt > MaxAttempts || IsCanceled(item))
             return null;
 
         pair.Retry = new PendingSync(pair) { OnlyWhenEnabled = item.OnlyWhenEnabled, Attempt = item.Attempt };
-        _waitingRetryCount++;
 
         return pair.Retry;
     }
@@ -627,7 +634,7 @@ public class FileSystemLinkSynchronizer : IDisposable
     }
     private async Task RetryAsync(PendingSync retry)
     {
-        await Task.Delay(Math.Max(1000, retry.Attempt * 500)).ConfigureAwait(false);
+        await Task.Delay(GetRetryDelay(retry.Attempt)).ConfigureAwait(false);
 
         lock (_syncLocker)
         {
@@ -636,16 +643,17 @@ public class FileSystemLinkSynchronizer : IDisposable
 
             _ = Pending([retry, .. retry.Followers]);
             retry.Item.Retry = null;
-            _waitingRetryCount--;
         }
     }
-    private void ClearRetry(Item pair)
+    internal virtual int GetRetryDelay(int attempt) => Math.Max(1000, attempt * 500);
+    private void ClearFailure(Item pair)
     {
+        _failedItems.Remove(pair);
+
         if (pair.Retry is not { } retry)
             return;
 
         pair.Retry = null;
-        _waitingRetryCount--;
 
         // A caller can wait for the retry without a timeout, and it must not return while a pass of the pair still writes.
         if (_runningSync.FirstOrDefault(x => x.Item == pair && x.HasStarted && !x.HasFailed) is { } running)
@@ -736,7 +744,7 @@ public class FileSystemLinkSynchronizer : IDisposable
             lock (_syncLocker)
             {
                 foreach (var item in _items)
-                    ClearRetry(item);
+                    ClearFailure(item);
             }
 
             _items.Clear();

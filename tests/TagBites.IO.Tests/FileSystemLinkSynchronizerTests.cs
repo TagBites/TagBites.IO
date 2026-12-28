@@ -658,6 +658,72 @@ public class FileSystemLinkSynchronizerTests() : UnitTestBase(MemoryFileSystem.C
     }
 
     [Fact]
+    public async Task SyncFailed_EveryAttempt_PausesGrowFromOneToFiveSecondsAsync()
+    {
+        var operations = new SlowWriteOperations(MemoryFileSystem.CreateMemory()) { IsWriteDenied = true };
+        using var synchronizer = new FastRetrySynchronizer();
+        AddPair(synchronizer, operations);
+
+        await EnableUntilAbandonedAsync(synchronizer);
+
+        Assert.Equal([1000, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000], synchronizer.SkippedPauses);
+    }
+
+    [Fact]
+    public async Task Remove_AbandonedPair_SynchronizedIsTrueAsync()
+    {
+        var operations = new SlowWriteOperations(MemoryFileSystem.CreateMemory()) { IsWriteDenied = true };
+        using var synchronizer = new FastRetrySynchronizer();
+        var source = AddPair(synchronizer, operations);
+        var failure = await EnableUntilAbandonedAsync(synchronizer);
+        var synchronizedBefore = synchronizer.Synchronized;
+
+        synchronizer.Remove(source, (DirectoryLink)failure.Destination);
+        await WaitUntil(() => synchronizer.Synchronized == true);
+
+        Assert.Equal((false, true), (synchronizedBefore, synchronizer.Synchronized));
+    }
+
+    [Fact]
+    public async Task Remove_DuringACopyThatFails_SynchronizedIsTrueAsync()
+    {
+        var source = MemoryFileSystem.CreateMemory().GetDirectory("/source");
+        source.GetFile("a.txt").WriteAllText("a");
+        var operations = new SlowWriteOperations(MemoryFileSystem.CreateMemory()) { IsWriteDenied = true };
+        var destination = new FileSystem(operations).GetDirectory("/destination");
+        using var synchronizer = new FileSystemLinkSynchronizer();
+        operations.WriteStarting = () => synchronizer.Remove(source, destination);
+        synchronizer.Add(source, destination, FileSystemSynchronizeMode.OneWay);
+
+        synchronizer.Enabled = true;
+        await WaitUntil(() => synchronizer.Synchronized == true);
+
+        Assert.True(synchronizer.Synchronized);
+    }
+
+    [Fact]
+    public async Task Synchronized_AbandonedPair_IsFalseUntilThePairIsRepairedAsync()
+    {
+        var brokenMemory = MemoryFileSystem.CreateMemory();
+        var brokenOperations = new SlowWriteOperations(brokenMemory) { IsWriteDenied = true };
+        var memory = MemoryFileSystem.CreateMemory();
+        using var synchronizer = new FastRetrySynchronizer();
+        AddPair(synchronizer, brokenOperations);
+        var source = AddPair(synchronizer, new SlowWriteOperations(memory));
+        await EnableUntilAbandonedAsync(synchronizer);
+
+        source.GetFile("b.txt").WriteAllText("b");
+        await WaitUntil(() => memory.GetFile("/destination/b.txt").Exists);
+        await Task.Delay(100);
+        var synchronizedBefore = synchronizer.Synchronized;
+        brokenOperations.IsWriteDenied = false;
+        synchronizer.WaitForSync(5000);
+
+        Assert.Equal((false, true), (synchronizedBefore, synchronizer.Synchronized));
+        Assert.True(brokenMemory.GetFile("/destination/a.txt").Exists);
+    }
+
+    [Fact]
     public async Task ForceSyncAsync_ManyRequestsDuringTheCopy_RunOneMorePassAsync()
     {
         var writes = 0;
@@ -1305,6 +1371,21 @@ public class FileSystemLinkSynchronizerTests() : UnitTestBase(MemoryFileSystem.C
         Assert.InRange((attempts.Last().Time - attempts.First().Time).TotalMilliseconds, 900, 5000);
     }
 
+    [Fact]
+    public async Task WaitForSync_AbandonedPair_StartsANewSeriesOfAttemptsAsync()
+    {
+        var operations = new SlowWriteOperations(MemoryFileSystem.CreateMemory()) { IsWriteDenied = true };
+        using var synchronizer = new FastRetrySynchronizer();
+        AddPair(synchronizer, operations);
+        var attempts = new ConcurrentQueue<int>();
+        synchronizer.SyncFailed += (_, e) => attempts.Enqueue(e.Attempt);
+        await EnableUntilAbandonedAsync(synchronizer);
+
+        synchronizer.WaitForSync(5000);
+
+        Assert.Equal([.. Enumerable.Range(1, 11), 1], attempts.Take(12));
+    }
+
     [Theory]
     [InlineData(nameof(FileSystemLinkSynchronizer.Remove), false)]
     [InlineData(nameof(FileSystemLinkSynchronizer.Dispose), false)]
@@ -1390,6 +1471,22 @@ public class FileSystemLinkSynchronizerTests() : UnitTestBase(MemoryFileSystem.C
         synchronizer.Add(source, new FileSystem(operations).GetDirectory("/destination"), FileSystemSynchronizeMode.OneWay);
         return source;
     }
+    private static async Task<FileSystemLinkSyncFailedEventArgs> EnableUntilAbandonedAsync(FileSystemLinkSynchronizer synchronizer)
+    {
+        var abandoned = new TaskCompletionSource<FileSystemLinkSyncFailedEventArgs>();
+        synchronizer.SyncFailed += (_, e) =>
+        {
+            if (!e.WillRetry)
+                abandoned.TrySetResult(e);
+        };
+        synchronizer.Enabled = true;
+        var failure = await abandoned.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // The event is raised before the attempt ends
+        await Task.Delay(100);
+
+        return failure;
+    }
     private static void CountSlowWrite(ref int writes)
     {
         Interlocked.Increment(ref writes);
@@ -1439,6 +1536,17 @@ public class FileSystemLinkSynchronizerTests() : UnitTestBase(MemoryFileSystem.C
             {
                 Interlocked.Decrement(ref _writes);
             }
+        }
+    }
+    private sealed class FastRetrySynchronizer : FileSystemLinkSynchronizer
+    {
+        public ConcurrentQueue<int> SkippedPauses { get; } = [];
+
+
+        internal override int GetRetryDelay(int attempt)
+        {
+            SkippedPauses.Enqueue(base.GetRetryDelay(attempt));
+            return 1;
         }
     }
     private sealed class FinalizerProbe : FileSystemLinkSynchronizer

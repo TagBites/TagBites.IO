@@ -25,7 +25,9 @@ public class FileSystemLinkSyncFailedEventArgs : EventArgs
     /// <summary>
     /// Gets a value indicating whether the pair is queued for another attempt.
     /// </summary>
-    /// <remarks>When <see langword="false"/>, the pair is abandoned until something changes it again.</remarks>
+    /// <remarks>
+    /// When <see langword="false"/>, the pair is abandoned until its source changes or a caller starts a new synchronization.
+    /// </remarks>
     public bool WillRetry { get; }
 
     internal FileSystemLinkSyncFailedEventArgs(FileSystemStructureLink source, FileSystemStructureLink destination, Exception exception, int attempt, bool willRetry)
