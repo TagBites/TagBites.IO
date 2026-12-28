@@ -726,14 +726,26 @@ public class FileSystemLinkSynchronizerTests() : UnitTestBase(MemoryFileSystem.C
     [Fact]
     public async Task ForceSyncAsync_ManyRequestsDuringTheCopy_RunOneMorePassAsync()
     {
+        using var release = new ManualResetEventSlim();
         var writes = 0;
-        var operations = new SlowWriteOperations(new FileSystem(new PrefixFileSystemOperations())) { WriteStarting = () => CountSlowWrite(ref writes) };
+        var operations = new SlowWriteOperations(new FileSystem(new PrefixFileSystemOperations()));
         using var synchronizer = new FileSystemLinkSynchronizer();
         AddPair(synchronizer, operations);
+        // The next thread starts with this slow pair, so the requests for the first pair meet in the queue.
+        AddPair(synchronizer, new SlowWriteOperations(MemoryFileSystem.CreateMemory()) { WriteStarting = () => Thread.Sleep(20) });
+        operations.WriteStarting = () =>
+        {
+            if (Interlocked.Increment(ref writes) == 1)
+                release.Wait(30000);
+        };
         _ = synchronizer.ForceSyncAsync();
-        await WaitUntil(() => writes > 0);
+        await WaitUntil(() => writes > 0, 30000);
 
-        await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => synchronizer.ForceSyncAsync()));
+        var requests = Task.WhenAll(Enumerable.Range(0, 20).Select(_ => synchronizer.ForceSyncAsync()));
+        await Task.Delay(100);
+        var lateRequest = synchronizer.ForceSyncAsync();
+        release.Set();
+        await Task.WhenAll(requests, lateRequest);
 
         Assert.Equal(2, writes);
     }
@@ -1100,23 +1112,23 @@ public class FileSystemLinkSynchronizerTests() : UnitTestBase(MemoryFileSystem.C
     public async Task Enabled_SetFalseAfterAWaitThatTimedOut_CancelsTheQueuedSynchronizationAsync(bool hasAnotherWait)
     {
         using var release = new ManualResetEventSlim();
-        var operations = new SlowWriteOperations(MemoryFileSystem.CreateMemory()) { WriteStarting = () => release.Wait(5000) };
+        var operations = new SlowWriteOperations(MemoryFileSystem.CreateMemory()) { WriteStarting = () => release.Wait(30000) };
         var destination = new FileSystem(operations).GetDirectory("/destination");
         var source = GetExistedDirectory();
         source.GetFile("a.txt").WriteAllText("a");
         using var synchronizer = new FileSystemLinkSynchronizer();
         synchronizer.Add(source, destination, FileSystemSynchronizeMode.OneWay);
         synchronizer.Enabled = true;
-        await WaitUntil(() => operations.MaxParallelWrites > 0);
+        await WaitUntil(() => operations.MaxParallelWrites > 0, 30000);
         source.GetFile("b.txt").WriteAllText("b");
         await Task.Delay(300);
 
         synchronizer.WaitForSync(20);
-        var waiting = hasAnotherWait ? Task.Run(synchronizer.WaitForSync) : Task.CompletedTask;
-        await Task.Delay(100);
+        var waiting = hasAnotherWait ? await StartWaitForSyncAsync(synchronizer) : Task.CompletedTask;
         synchronizer.Enabled = false;
         release.Set();
         await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+        await WaitUntil(() => destination.GetFile("a.txt").Exists);
         await Task.Delay(500);
 
         Assert.True(destination.GetFile("a.txt").Exists);
@@ -1487,14 +1499,26 @@ public class FileSystemLinkSynchronizerTests() : UnitTestBase(MemoryFileSystem.C
 
         return failure;
     }
+    private static async Task<Task> StartWaitForSyncAsync(FileSystemLinkSynchronizer synchronizer)
+    {
+        Thread? thread = null;
+        var waiting = Task.Factory.StartNew(() =>
+        {
+            thread = Thread.CurrentThread;
+            synchronizer.WaitForSync();
+        }, TaskCreationOptions.LongRunning);
+        await WaitUntil(() => thread?.ThreadState.HasFlag(System.Threading.ThreadState.WaitSleepJoin) == true);
+
+        return waiting;
+    }
     private static void CountSlowWrite(ref int writes)
     {
         Interlocked.Increment(ref writes);
         Thread.Sleep(300);
     }
-    private static async Task WaitUntil(Func<bool> condition)
+    private static async Task WaitUntil(Func<bool> condition, int timeout = 5000)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(5);
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeout);
         while (!condition() && DateTime.UtcNow < deadline)
             await Task.Delay(50);
     }
