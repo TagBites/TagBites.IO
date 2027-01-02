@@ -9,18 +9,19 @@ namespace TagBites.IO;
 [PublicAPI]
 public class FileSystemLinkSynchronizer : IDisposable
 {
-    private const int MaxAttempts = 10;
+    private const int MaxRetries = 10;
 
     private readonly object _rootLocker = new();
-    private readonly object _syncLocker = new();
-    private readonly List<Item> _items = [];
+    private readonly List<LinkPair> _pairs = [];
     private readonly List<LinkWatcher> _watchers = [];
     private bool _enabled;
+
+    private readonly object _syncLocker = new();
+    private readonly List<SyncPass> _waitingPasses = [];
+    private readonly List<SyncPass> _runningPasses = [];
+    private readonly List<LinkPair> _failedPairs = [];
     private bool _synchronized;
-    private readonly List<Item> _failedItems = [];
-    private readonly LinkedList<PendingSync> _pendingSync = [];
-    private readonly List<PendingSync> _runningSync = [];
-    private int _blockedThreadCount;
+    private int _blockedWorkerCount;
 
     /// <summary>
     /// Occurs when a synchronization attempt fails.
@@ -49,14 +50,15 @@ public class FileSystemLinkSynchronizer : IDisposable
                     return;
 
                 if (value)
-                    Start();
+                    StartWatching();
                 else
-                    Stop();
+                    StopWatching();
 
-                _enabled = value;
+                lock (_syncLocker)
+                    _enabled = value;
 
-                if (value && _items.Count > 0)
-                    Pending(_items.Select(x => new PendingSync(x) { OnlyWhenEnabled = true }));
+                if (value && _pairs.Count > 0)
+                    Enqueue(_pairs.Select(x => new SyncPass(x) { OnlyWhenEnabled = true }));
             }
         }
     }
@@ -68,7 +70,7 @@ public class FileSystemLinkSynchronizer : IDisposable
     /// until the pair is synchronized or removed.
     /// </remarks>
     /// <returns><see langword="true" /> if the files and directories are synchronized; otherwise, <see langword="false" />. If no value is set, returns a null reference.</returns>
-    public bool? Synchronized => Enabled ? _synchronized && _failedItems.Count == 0 : null;
+    public bool? Synchronized => Enabled ? _synchronized && _failedPairs.Count == 0 : null;
 
     /// <summary>
     /// Finalizes the instance. Managed state is released only by an explicit call to <see cref="Dispose()"/>.
@@ -87,30 +89,19 @@ public class FileSystemLinkSynchronizer : IDisposable
     /// <param name="mode">The file system synchronization mode.</param>
     public void Add(FileSystemStructureLink source, DirectoryLink destination, FileSystemSynchronizeMode mode)
     {
-        Item? item;
-
         lock (_rootLocker)
         {
-            item = _items.FirstOrDefault(x => x.Source == source && x.Destination == destination);
-            if (item != null)
+            if (FindPair(source, destination) != null)
                 throw new ArgumentException("This pair is already registered.", nameof(source));
 
-            lock (_syncLocker)
-            {
-                var locker = _runningSync.FirstOrDefault(x => x.Item.Source == source && x.Item.Destination == destination)?.Item.Locker;
-                item = new Item(source, destination, mode, locker ?? new object());
-            }
+            var pair = new LinkPair(source, destination, mode);
+            if (Enabled)
+                StartWatching(pair);
+
+            _pairs.Add(pair);
 
             if (Enabled)
-                StartPair(item);
-
-            _items.Add(item);
-        }
-
-        if (Enabled)
-        {
-            var sync = new PendingSync(item) { OnlyWhenEnabled = true };
-            Pending([sync]);
+                Enqueue([new SyncPass(pair) { OnlyWhenEnabled = true }]);
         }
     }
     /// <summary>
@@ -123,163 +114,117 @@ public class FileSystemLinkSynchronizer : IDisposable
     {
         lock (_rootLocker)
         {
-            var index = _items.FindIndex(x => x.Source == source && x.Destination == destination);
-            if (index == -1)
+            var pair = FindPair(source, destination);
+            if (pair == null)
                 return false;
 
-            var item = _items[index];
-            _items.RemoveAt(index);
-            item.IsRemoved = true;
+            _pairs.Remove(pair);
 
             lock (_syncLocker)
-                ClearFailure(item);
+            {
+                pair.IsRemoved = true;
+                ClearFailure(pair);
+            }
 
             if (Enabled)
-                StopPair(item);
+                StopWatching(pair);
         }
 
         return true;
     }
 
-    private void Start()
+    private LinkPair? FindPair(FileSystemStructureLink source, DirectoryLink destination) => _pairs.FirstOrDefault(x => x.Source == source && x.Destination == destination);
+
+    private void StartWatching()
     {
-        List<Exception>? exceptions = null;
-
-        for (var i = 0; i < _items.Count; i++)
+        try
         {
-            var item = _items[i];
+            foreach (var pair in _pairs)
+                StartWatching(pair);
+        }
+        catch (Exception ex)
+        {
+            StopWatching();
+            throw new AggregateException(ex);
+        }
+    }
+    private void StopWatching()
+    {
+        foreach (var pair in _pairs)
+            StopWatching(pair);
+    }
+    private void StartWatching(LinkPair pair)
+    {
+        Watch(pair.Source, pair);
 
-            try
-            {
-                StartPair(item);
-            }
-            catch (Exception ex)
-            {
-                exceptions = [ex];
+        if (pair.IsTwoWay)
+            Watch(pair.Destination, pair);
+    }
+    private void StopWatching(LinkPair pair)
+    {
+        Unwatch(pair.Source, pair);
 
-                for (--i; i >= 0; i--)
-                {
-                    try
-                    {
-                        StopPair(_items[i]);
-                    }
-                    catch (Exception ex2)
-                    {
-                        exceptions.Add(ex2);
-                    }
-                }
+        if (pair.IsTwoWay)
+            Unwatch(pair.Destination, pair);
+    }
 
-                break;
-            }
+    private void Watch(FileSystemStructureLink link, LinkPair pair)
+    {
+        var watcher = FindWatcher(link);
+        if (watcher == null)
+        {
+            watcher = new LinkWatcher(CreateWatcher(link));
+            _watchers.Add(watcher);
         }
 
-        if (exceptions != null)
-            throw new AggregateException(exceptions);
+        watcher.Pairs.Add(pair);
     }
-    private void Stop(bool throwExceptions = true)
+    private void Unwatch(FileSystemStructureLink link, LinkPair pair)
     {
-        List<Exception>? exceptions = null;
-
-        foreach (var item in _items)
-            try
-            {
-                StopPair(item);
-            }
-            catch (Exception ex)
-            {
-                if (throwExceptions)
-                {
-                    exceptions ??= [];
-                    exceptions.Add(ex);
-                }
-            }
-
-        if (exceptions != null)
-            throw new AggregateException(exceptions);
-    }
-
-    private void StartPair(Item item)
-    {
-        CreateWatcher(item.Source, item);
-
-        if (item.Mode == FileSystemSynchronizeMode.BothWaysUsingLastWriteTime)
-            CreateWatcher(item.Destination, item);
-    }
-    private void StopPair(Item item)
-    {
-        RemoveWatcher(item.Source, item);
-
-        if (item.Mode == FileSystemSynchronizeMode.BothWaysUsingLastWriteTime)
-            RemoveWatcher(item.Destination, item);
-    }
-
-    private LinkWatcher? GetWatcher(FileSystemStructureLink source, bool create = false)
-    {
-        var item = _watchers.FirstOrDefault(x => (FileSystemStructureLink)x.Watcher.Link == source);
-        if (item == null && create)
-        {
-            IFileSystemLinkWatcher? watcher = null;
-            try
-            {
-                watcher = source is DirectoryLink directory
-                    ? directory.CreateWatcher(true)
-                    : source.CreateWatcher();
-                watcher.Changed += Watcher_Changed;
-                watcher.Created += Watcher_Changed;
-                watcher.Deleted += Watcher_Changed;
-                watcher.Moved += Watcher_Changed;
-            }
-            catch
-            {
-                try { watcher?.Dispose(); }
-                catch { /* Ignored */ }
-
-                throw;
-            }
-
-            item = new LinkWatcher(watcher);
-            _watchers.Add(item);
-        }
-
-        return item;
-    }
-    private void CreateWatcher(FileSystemStructureLink source, Item related)
-    {
-        var watcher = GetWatcher(source, true);
-        watcher!.Related.Add(related);
-    }
-    private void RemoveWatcher(FileSystemStructureLink source, Item related)
-    {
-        var watcher = GetWatcher(source);
+        var watcher = FindWatcher(link);
         if (watcher == null)
             return;
 
-        watcher.Related.Remove(related);
+        watcher.Pairs.Remove(pair);
 
-        if (watcher.Related.Count == 0)
+        if (watcher.Pairs.Count == 0)
         {
-            try
-            {
-                watcher.Watcher.Dispose();
-            }
-            catch
-            {
-                // Ignore
-            }
-
+            DisposeWatcher(watcher.Watcher);
             _watchers.Remove(watcher);
+        }
+    }
+    private LinkWatcher? FindWatcher(FileSystemStructureLink link) => _watchers.FirstOrDefault(x => x.Link == link);
+    private IFileSystemLinkWatcher CreateWatcher(FileSystemStructureLink link)
+    {
+        IFileSystemLinkWatcher? watcher = null;
+        try
+        {
+            watcher = link is DirectoryLink directory
+                ? directory.CreateWatcher(true)
+                : link.CreateWatcher();
+            watcher.Changed += Watcher_Changed;
+            watcher.Created += Watcher_Changed;
+            watcher.Deleted += Watcher_Changed;
+            watcher.Moved += Watcher_Changed;
+
+            return watcher;
+        }
+        catch
+        {
+            DisposeWatcher(watcher);
+            throw;
         }
     }
 
     private void Watcher_Changed(object? sender, FileSystemLinkChangeEventArgs e)
     {
         if (Enabled)
-            Task.Run(() => QueueRelatedAsync(sender, e));
+            Task.Run(() => HandleChangeAsync(sender, e));
     }
-    private async Task QueueRelatedAsync(object? sender, FileSystemLinkChangeEventArgs e)
+    private async Task HandleChangeAsync(object? sender, FileSystemLinkChangeEventArgs e)
     {
-        var links = e is FileSystemLinkMoveEventArgs move ? new[] { e.Link, move.Destination } : [e.Link];
-        List<Item> items;
+        var changedLinks = e is FileSystemLinkMoveEventArgs move ? new[] { e.Link, move.Destination } : [e.Link];
+        List<LinkPair> pairs;
         List<FileSystemStructureLink> destinations;
         Task<IFileSystemStructureLinkInfo?>? workingDirectoryTask;
 
@@ -288,15 +233,15 @@ public class FileSystemLinkSynchronizer : IDisposable
             if (!Enabled || _watchers.FirstOrDefault(x => x.Watcher == sender) is not { } watcher)
                 return;
 
-            items = watcher.Related.ToList();
-            destinations = _items.Select(x => x.Destination).Where(x => x.FileSystem == watcher.Watcher.Link.FileSystem).ToList();
+            pairs = watcher.Pairs.ToList();
+            destinations = _pairs.Select(x => x.Destination).Where(x => x.FileSystem == watcher.Link.FileSystem).ToList();
 
-            // The result of the lookup cannot change these pairs, so they do not wait for it.
-            var knownItems = items.Where(x => links.Any(y => IsKnownInSource(y, x.Source))).ToList();
-            Queue(knownItems);
-            items.RemoveAll(knownItems.Contains);
+            // The working directory cannot change the answer for these pairs, so they do not wait for it.
+            var knownPairs = pairs.Where(x => changedLinks.Any(y => IsKnownInSource(y, x.Source))).ToList();
+            EnqueueChanged(knownPairs);
+            pairs.RemoveAll(knownPairs.Contains);
 
-            workingDirectoryTask = links.Any(x => NeedsWorkingDirectory(x, items, destinations)) ? watcher.GetWorkingDirectoryAsync() : null;
+            workingDirectoryTask = changedLinks.Any(x => NeedsWorkingDirectory(x, pairs, destinations)) ? watcher.GetWorkingDirectoryAsync() : null;
         }
 
         IFileSystemStructureLinkInfo? workingDirectory = null;
@@ -307,20 +252,20 @@ public class FileSystemLinkSynchronizer : IDisposable
         }
         catch { /* The names are compared as they are. */ }
 
-        Queue(items.Where(x => links.Any(y => !IsOnlyInDestination(y, x.Source, destinations, workingDirectory))));
+        EnqueueChanged(pairs.Where(x => changedLinks.Any(y => !IsOnlyInDestination(y, x.Source, destinations, workingDirectory))));
     }
-    private void Queue(IEnumerable<Item> items)
+    private void EnqueueChanged(IEnumerable<LinkPair> pairs)
     {
         lock (_syncLocker)
         {
-            var changedItems = items.ToList();
-            var idleItems = changedItems.Where(x => !x.IsQueued).ToList();
-            if (idleItems.Count > 0)
-                _ = Pending(idleItems.Select(x => new PendingSync(x) { OnlyWhenEnabled = true }));
-            else if (changedItems.Count > 0)
+            var changedPairs = pairs.ToList();
+            var pairsToEnqueue = changedPairs.Where(x => !IsWaiting(x)).ToList();
+            if (pairsToEnqueue.Count > 0)
+                _ = Enqueue(pairsToEnqueue.Select(x => new SyncPass(x) { OnlyWhenEnabled = true }));
+            else if (changedPairs.Count > 0)
             {
-                // The thread that would take the queued pair can be busy with another one.
-                _ = Task.Run(SyncThread);
+                // The worker that would take the waiting pass can be busy with another one.
+                StartWorker();
             }
         }
     }
@@ -358,35 +303,44 @@ public class FileSystemLinkSynchronizer : IDisposable
             return;
 
         var stopwatch = Stopwatch.StartNew();
-        var tasks = JoinSync(out var includesStartedSync);
-        if (!Task.WaitAll(tasks, timeoutInMilliseconds) || !includesStartedSync)
+        var tasks = JoinOrEnqueue(out var includesRunningPass);
+        if (!Task.WaitAll(tasks, timeoutInMilliseconds) || !includesRunningPass)
             return;
 
         // A pass that had already started can miss a change reported before this call, the next pass includes it.
         var remainingTime = timeoutInMilliseconds < 0 ? timeoutInMilliseconds : Math.Max(0, timeoutInMilliseconds - (int)stopwatch.ElapsedMilliseconds);
-        Task.WaitAll(GetActiveSyncTasks(), remainingTime);
+        Task.WaitAll(GetActiveTasks(), remainingTime);
     }
-    private Task[] JoinSync(out bool includesStartedSync)
+    private Task[] JoinOrEnqueue(out bool includesRunningPass)
     {
         lock (_rootLocker)
         lock (_syncLocker)
         {
-            var active = _pendingSync.Concat(_runningSync).Where(x => !x.HasFailed && (x.Item.IsRemoved || !IsCanceled(x) && (Enabled || !x.HasStarted))).ToList();
-            var idle = _items.Where(x => !(Enabled && x.IsSynchronized) && active.All(y => y.Item != x)).ToList();
-            var tasks = active.SelectMany(x => x.Completions).Select(x => (Task)x.Task).ToList();
+            var passesToJoin = _waitingPasses.Concat(_runningPasses).Where(CanJoin).ToList();
+            var pairsToEnqueue = _pairs.Where(x => !(Enabled && x.IsSynchronized) && passesToJoin.All(y => y.Pair != x)).ToList();
+            var tasks = passesToJoin.SelectMany(x => x.Completions).Select(x => (Task)x.Task).ToList();
 
-            includesStartedSync = active.Any(x => x.HasStarted);
+            includesRunningPass = passesToJoin.Any(_runningPasses.Contains);
 
-            if (idle.Count > 0)
-                tasks.Add(Pending(idle.Select(x => new PendingSync(x) { OnlyWhenEnabled = Enabled, WaitsForRetry = true })));
+            if (pairsToEnqueue.Count > 0)
+                tasks.Add(Enqueue(pairsToEnqueue.Select(x => new SyncPass(x) { OnlyWhenEnabled = Enabled, JoinsRetry = true })));
 
             return [.. tasks];
         }
     }
-    private Task[] GetActiveSyncTasks()
+    private bool CanJoin(SyncPass pass)
+    {
+        // A removed pair gets no new pass, so the caller waits for the last one.
+        if (pass.Pair.IsRemoved)
+            return true;
+
+        // A disabled synchronizer does not notice a change made during a running pass, so the caller needs a new one.
+        return !IsCanceled(pass) && (Enabled || !_runningPasses.Contains(pass));
+    }
+    private Task[] GetActiveTasks()
     {
         lock (_syncLocker)
-            return [.. _pendingSync.Concat(_runningSync).Where(x => !x.HasFailed && !IsCanceled(x)).SelectMany(x => x.Completions).Select(x => x.Task)];
+            return [.. _waitingPasses.Concat(_runningPasses).Where(x => !IsCanceled(x)).SelectMany(x => x.Completions).Select(x => x.Task)];
     }
 
     /// <summary>
@@ -396,232 +350,221 @@ public class FileSystemLinkSynchronizer : IDisposable
     /// <returns>The task object representing the asynchronous operation.</returns>
     public Task ForceSyncAsync()
     {
-        List<Item> items;
+        List<LinkPair> pairs;
 
         lock (_rootLocker)
-            items = _items.ToList();
+            pairs = _pairs.ToList();
 
-        return items.Count == 0
+        return pairs.Count == 0
             ? Task.CompletedTask
-            : Pending(items.Select(x => new PendingSync(x)));
+            : Enqueue(pairs.Select(x => new SyncPass(x)));
     }
 
-    private Task Pending(IEnumerable<PendingSync> sync)
+    private Task Enqueue(IEnumerable<SyncPass> passes)
     {
         lock (_syncLocker)
         {
             _synchronized = false;
             var completions = new List<Task>();
-            foreach (var item in sync)
-            {
-                item.Item.IsQueued = true;
-                item.Item.IsSynchronized = false;
-                completions.AddRange(item.Completions.Select(x => x.Task));
 
-                // A queued pass that runs before new content reaches its source cannot replace this one.
-                var waiting = _runningSync.Where(x => !x.HasStarted).Concat(_pendingSync).ToList();
-                var index = waiting.FindLastIndex(x => x.Item == item.Item);
-                if (index != -1 && (waiting.FindIndex(x => x.Item == item.Item) != index || !waiting.Skip(index + 1).Any(x => IsSourceOf(x.Item.Destination, item.Item))))
-                    waiting[index].Merge(item);
+            foreach (var pass in passes)
+            {
+                pass.Pair.IsSynchronized = false;
+                completions.AddRange(pass.Completions.Select(x => x.Task));
+
+                if (FindPassToMerge(pass.Pair) is { } waitingPass)
+                    waitingPass.Merge(pass);
                 else
-                    _pendingSync.AddLast(item);
+                    _waitingPasses.Add(pass);
             }
 
-            _ = Task.Run(SyncThread);
+            StartWorker();
 
             return Task.WhenAll(completions);
         }
     }
-    private void SyncThread()
+    private SyncPass? FindPassToMerge(LinkPair pair)
     {
-        while (true)
+        var index = _waitingPasses.FindLastIndex(x => x.Pair == pair);
+        if (index == -1)
+            return null;
+
+        // New content reaches the source after this pass, so the pair needs one more.
+        var isTooEarly = _waitingPasses.Skip(index + 1).Any(x => x.Pair.WritesToSourceOf(pair));
+        // Two pairs that write to each other would fill the queue without a limit.
+        var hasTwoPasses = _waitingPasses.FindIndex(x => x.Pair == pair) != index;
+
+        return isTooEarly && !hasTwoPasses ? null : _waitingPasses[index];
+    }
+
+    private void StartWorker() => _ = Task.Run(RunWaitingPasses);
+    private void ResumeBlockedWorkers()
+    {
+        for (; _blockedWorkerCount > 0; _blockedWorkerCount--)
+            StartWorker();
+    }
+    private void RunWaitingPasses()
+    {
+        while (TakeNextPass() is { } pass)
         {
-            // Find next task
-            PendingSync item;
-
-            lock (_syncLocker)
-            {
-                if (GetNextSync() is not { } next)
-                {
-                    _blockedThreadCount = Math.Min(_blockedThreadCount + 1, _pendingSync.Count);
-                    return;
-                }
-
-                item = next;
-                _pendingSync.Remove(item);
-                _runningSync.Add(item);
-
-                if (IsCanceled(item))
-                {
-                    item.Item.IsQueued = IsPending(item.Item);
-                    CompleteSync(item);
-                    continue;
-                }
-            }
-
-            // Sync
-            SyncPair(item);
-            CompleteSync(item);
+            RunPass(pass);
+            pass.Complete();
         }
     }
-    private PendingSync? GetNextSync()
+    private SyncPass? TakeNextPass()
+    {
+        lock (_syncLocker)
+        {
+            while (FindNextPass() is { } pass)
+            {
+                _waitingPasses.Remove(pass);
+                _runningPasses.Add(pass);
+
+                if (!IsCanceled(pass) && !TryJoinRetry(pass))
+                    return pass;
+
+                ReleasePass(pass);
+                pass.Complete();
+            }
+
+            _blockedWorkerCount = Math.Min(_blockedWorkerCount + 1, _waitingPasses.Count);
+            return null;
+        }
+    }
+    private SyncPass? FindNextPass()
     {
         // Chained pairs run in the order of the queue, and a pair that waits for one of them does not stop the others.
-        var earlier = _runningSync.Where(x => !x.HasFailed).Select(x => x.Item).ToList();
+        var earlierPairs = _runningPasses.Select(x => x.Pair).ToList();
 
-        foreach (var item in _pendingSync)
+        foreach (var pass in _waitingPasses)
         {
-            if (IsCanceled(item) || !earlier.Any(x => x == item.Item || IsSourceOf(x.Destination, item.Item) || IsSourceOf(item.Item.Destination, x)))
-                return item;
+            if (IsCanceled(pass) || earlierPairs.All(pass.Pair.CanRunWith))
+                return pass;
 
-            earlier.Add(item.Item);
+            earlierPairs.Add(pass.Pair);
         }
 
         return null;
     }
-    private bool IsPending(Item pair) => _pendingSync.Any(x => x.Item == pair);
-    private void SyncPair(PendingSync item)
+    private bool IsCanceled(SyncPass pass) => pass.Pair.IsRemoved || pass.OnlyWhenEnabled && !Enabled;
+    private bool IsWaiting(LinkPair pair) => _waitingPasses.Any(x => x.Pair == pair);
+
+    private void RunPass(SyncPass pass)
     {
-        var pair = item.Item;
-        var source = pair.Source;
-        var destination = pair.Destination;
-        Exception exception;
-        PendingSync? retry;
+        var pair = pass.Pair;
 
-        lock (pair.Locker)
+        try
         {
-            lock (_syncLocker)
+            // A two-way pair only counts as synchronized, because the mode is not implemented.
+            if (pair.Mode == FileSystemSynchronizeMode.OneWay || pair.Mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting)
             {
-                pair.IsQueued = IsPending(pair);
-                item.HasStarted = true;
-                if (IsCanceled(item) || JoinRetry(item))
-                {
-                    ReleaseSync(item);
-                    return;
-                }
+                pair.Source.RefreshInfo();
+                pair.Source.SyncWith(pair.Destination, pair.Mode);
             }
+        }
+        catch (Exception ex)
+        {
+            HandleFailure(pass, ex);
+            return;
+        }
 
-            try
-            {
-                if (pair.Mode == FileSystemSynchronizeMode.OneWay || pair.Mode == FileSystemSynchronizeMode.OneWayWithRemoveNotExisting)
-                {
-                    source.RefreshInfo();
-                    source.SyncWith(destination, pair.Mode);
-                }
+        lock (_syncLocker)
+        {
+            pair.IsSynchronized = !IsWaiting(pair);
+            ClearFailure(pair);
+            ReleasePass(pass);
+        }
+    }
+    private void HandleFailure(SyncPass pass, Exception exception)
+    {
+        var pair = pass.Pair;
+        SyncPass? retry;
 
-                lock (_syncLocker)
-                {
-                    pair.IsSynchronized = !pair.IsQueued;
-                    ClearFailure(pair);
-                    ReleaseSync(item);
-                }
+        lock (_syncLocker)
+        {
+            // The next pass of the pair can start when this lock ends, and it has to find the retry.
+            retry = RegisterFailure(pass);
 
-                return;
-            }
-            catch (Exception ex)
-            {
-                exception = ex;
-
-                // The next pass of the pair starts when the lock ends, and it has to find the retry.
-                lock (_syncLocker)
-                {
-                    retry = CreateRetry(item);
-
-                    // The handler can take long or wait for a pair that waits for this one.
-                    ResumeBlockedThreads();
-                    if (_pendingSync.Count > 0)
-                        _ = Task.Run(SyncThread);
-                }
-            }
+            // The handler can take long or wait for any pair, so the pass is released first and a new worker takes the queue.
+            ReleasePass(pass);
+            if (_waitingPasses.Count > 0)
+                StartWorker();
         }
 
         if (SyncFailed is { } handler)
         {
-            try { handler(this, new FileSystemLinkSyncFailedEventArgs(source, destination, exception, item.Attempt, retry != null)); }
+            try { handler(this, new FileSystemLinkSyncFailedEventArgs(pair.Source, pair.Destination, exception, pass.Attempt, retry != null)); }
             catch { /* ignored */ }
         }
 
         if (retry != null)
-            StartRetry(retry);
+            ScheduleRetry(retry);
     }
-    private void CompleteSync(PendingSync item)
+    private SyncPass? RegisterFailure(SyncPass pass)
     {
-        ReleaseSync(item);
-
-        foreach (var completion in item.Completions)
-            completion.SetResult(true);
-    }
-    private void ReleaseSync(PendingSync item)
-    {
-        lock (_syncLocker)
-        {
-            if (_runningSync.Remove(item))
-                ResumeBlockedThreads();
-
-            if (_runningSync.Count == 0 && _pendingSync.Count == 0)
-                _synchronized = true;
-        }
-    }
-    private void ResumeBlockedThreads()
-    {
-        for (; _blockedThreadCount > 0; _blockedThreadCount--)
-            _ = Task.Run(SyncThread);
-    }
-    private PendingSync? CreateRetry(PendingSync item)
-    {
-        var pair = item.Item;
+        var pair = pass.Pair;
 
         if (pair.Retry is { OnlyWhenEnabled: false })
-            item.OnlyWhenEnabled = false;
+            pass.OnlyWhenEnabled = false;
 
         ClearFailure(pair);
-        item.Attempt++;
-        item.HasFailed = true;
+        pass.Attempt++;
 
         if (!pair.IsRemoved)
-            _failedItems.Add(pair);
+            _failedPairs.Add(pair);
 
-        if (item.Attempt > MaxAttempts || IsCanceled(item))
+        if (pass.Attempt > MaxRetries || IsCanceled(pass))
             return null;
 
-        pair.Retry = new PendingSync(pair) { OnlyWhenEnabled = item.OnlyWhenEnabled, Attempt = item.Attempt };
+        pair.Retry = new SyncPass(pair) { OnlyWhenEnabled = pass.OnlyWhenEnabled, Attempt = pass.Attempt };
 
         return pair.Retry;
     }
-    private bool JoinRetry(PendingSync item)
+    private void ReleasePass(SyncPass pass)
     {
-        if (!item.WaitsForRetry || item.Item.Retry is not { } retry)
+        _runningPasses.Remove(pass);
+        ResumeBlockedWorkers();
+
+        if (_runningPasses.Count == 0 && _waitingPasses.Count == 0)
+            _synchronized = true;
+    }
+
+    private bool TryJoinRetry(SyncPass pass)
+    {
+        if (!pass.JoinsRetry || pass.Pair.Retry is not { } retry)
             return false;
 
-        retry.OnlyWhenEnabled &= item.OnlyWhenEnabled;
-        retry.Completions.AddRange(item.Completions);
-        item.Completions.Clear();
-        MoveDependentPairs(retry);
-        StartRetry(retry);
+        retry.Merge(pass);
+
+        // The pass is completed next, but its callers have to wait for the retry.
+        pass.Completions.Clear();
+        MoveDependentPasses(retry);
+
+        // A handler of SyncFailed can wait for the retry, which is otherwise scheduled only after the handler returns.
+        ScheduleRetry(retry);
 
         return true;
     }
-    private void MoveDependentPairs(PendingSync retry)
+    private void MoveDependentPasses(SyncPass retry)
     {
         // A chained pair would copy the old content if it ran before the retry.
-        var pairs = new List<Item> { retry.Item };
+        var pairs = new List<LinkPair> { retry.Pair };
 
-        foreach (var item in _pendingSync.Where(x => x.WaitsForRetry).ToList())
+        foreach (var pass in _waitingPasses.Where(x => x.JoinsRetry).ToList())
         {
-            if (!pairs.Any(x => x != item.Item && IsSourceOf(x.Destination, item.Item)))
+            if (!pairs.Any(x => x != pass.Pair && x.WritesToSourceOf(pass.Pair)))
                 continue;
 
-            pairs.Add(item.Item);
-            _pendingSync.Remove(item);
-            item.Item.IsQueued = IsPending(item.Item);
+            pairs.Add(pass.Pair);
+            _waitingPasses.Remove(pass);
 
-            if (retry.Followers.FirstOrDefault(x => x.Item == item.Item) is { } follower)
-                follower.Merge(item);
+            if (retry.DependentPasses.FirstOrDefault(x => x.Pair == pass.Pair) is { } dependentPass)
+                dependentPass.Merge(pass);
             else
-                retry.Followers.Add(item);
+                retry.DependentPasses.Add(pass);
         }
     }
-    private void StartRetry(PendingSync retry)
+    private void ScheduleRetry(SyncPass retry)
     {
         lock (_syncLocker)
         {
@@ -632,23 +575,23 @@ public class FileSystemLinkSynchronizer : IDisposable
             _ = RetryAsync(retry);
         }
     }
-    private async Task RetryAsync(PendingSync retry)
+    private async Task RetryAsync(SyncPass retry)
     {
         await Task.Delay(GetRetryDelay(retry.Attempt)).ConfigureAwait(false);
 
         lock (_syncLocker)
         {
-            if (retry.Item.Retry != retry)
+            if (retry.Pair.Retry != retry)
                 return;
 
-            _ = Pending([retry, .. retry.Followers]);
-            retry.Item.Retry = null;
+            _ = Enqueue([retry, .. retry.DependentPasses]);
+            retry.Pair.Retry = null;
         }
     }
     internal virtual int GetRetryDelay(int attempt) => Math.Max(1000, attempt * 500);
-    private void ClearFailure(Item pair)
+    private void ClearFailure(LinkPair pair)
     {
-        _failedItems.Remove(pair);
+        _failedPairs.Remove(pair);
 
         if (pair.Retry is not { } retry)
             return;
@@ -656,30 +599,28 @@ public class FileSystemLinkSynchronizer : IDisposable
         pair.Retry = null;
 
         // A caller can wait for the retry without a timeout, and it must not return while a pass of the pair still writes.
-        if (_runningSync.FirstOrDefault(x => x.Item == pair && x.HasStarted && !x.HasFailed) is { } running)
-            running.Completions.AddRange(retry.Completions);
+        if (_runningPasses.FirstOrDefault(x => x.Pair == pair) is { } runningPass)
+            runningPass.Completions.AddRange(retry.Completions);
         else
-            CompleteSync(retry);
+            retry.Complete();
 
-        if (retry.Followers.Count > 0)
-            _ = Pending(retry.Followers);
+        if (retry.DependentPasses.Count > 0)
+            _ = Enqueue(retry.DependentPasses);
     }
 
-    private bool IsCanceled(PendingSync item) => item.Item.IsRemoved || item.OnlyWhenEnabled && !Enabled;
-    private static bool IsSourceOf(FileSystemStructureLink destination, Item pair)
+    private static void DisposeWatcher(IFileSystemLinkWatcher? watcher)
     {
-        return destination.FileSystem == pair.Source.FileSystem
-            && (LinkIdentity.NeedsWorkingDirectory(destination, pair.Source.FullName)
-                || IsSameOrInside(destination, pair.Source, null)
-                || IsSameOrInside(pair.Source, destination, null));
+        try { watcher?.Dispose(); }
+        catch { /* ignored */ }
     }
-    private static bool NeedsWorkingDirectory(IFileSystemLink changed, List<Item> items, List<FileSystemStructureLink> destinations)
+
+    private static bool NeedsWorkingDirectory(IFileSystemLink changed, List<LinkPair> pairs, List<FileSystemStructureLink> destinations)
     {
-        if (changed is not FileSystemStructureLink link || items.All(x => x.Source.FileSystem != link.FileSystem))
+        if (changed is not FileSystemStructureLink link || pairs.All(x => x.Source.FileSystem != link.FileSystem))
             return false;
 
         return destinations.Any(x => IsSameOrInside(link, x, null))
-            ? items.Any(x => LinkIdentity.NeedsWorkingDirectory(link, x.Source.FullName))
+            ? pairs.Any(x => LinkIdentity.NeedsWorkingDirectory(link, x.Source.FullName))
             : destinations.Any(x => LinkIdentity.NeedsWorkingDirectory(link, x.FullName));
     }
     private static bool IsKnownInSource(IFileSystemLink changed, FileSystemStructureLink source) =>
@@ -722,53 +663,57 @@ public class FileSystemLinkSynchronizer : IDisposable
 
         lock (_rootLocker)
         {
-            if (_enabled)
-                Stop(false);
-
             foreach (var watcher in _watchers)
-            {
-                try
-                {
-                    watcher.Watcher.Dispose();
-                }
-                catch
-                {
-                    // ignored
-                }
-            }
-
-            _enabled = false;
-            foreach (var item in _items)
-                item.IsRemoved = true;
+                DisposeWatcher(watcher.Watcher);
 
             lock (_syncLocker)
             {
-                foreach (var item in _items)
-                    ClearFailure(item);
+                _enabled = false;
+
+                foreach (var pair in _pairs)
+                {
+                    pair.IsRemoved = true;
+                    ClearFailure(pair);
+                }
             }
 
-            _items.Clear();
+            _pairs.Clear();
             _watchers.Clear();
         }
     }
 
-    private class Item
+    private class LinkPair
     {
         public FileSystemStructureLink Source { get; }
         public FileSystemStructureLink Destination { get; }
         public FileSystemSynchronizeMode Mode { get; }
-        public object Locker { get; }
+        public bool IsTwoWay => Mode == FileSystemSynchronizeMode.BothWaysUsingLastWriteTime;
         public bool IsRemoved { get; set; }
-        public bool IsQueued { get; set; }
         public bool IsSynchronized { get; set; }
-        public PendingSync? Retry { get; set; }
+        public SyncPass? Retry { get; set; }
 
-        public Item(FileSystemStructureLink source, FileSystemStructureLink destination, FileSystemSynchronizeMode mode, object locker)
+        public LinkPair(FileSystemStructureLink source, FileSystemStructureLink destination, FileSystemSynchronizeMode mode)
         {
             Source = source;
             Destination = destination;
             Mode = mode;
-            Locker = locker;
+        }
+
+
+        public bool CanRunWith(LinkPair other)
+        {
+            // A pair that is removed and added again during a copy is a new object, so the links are compared.
+            var hasSameLinks = Source == other.Source && Destination == other.Destination;
+
+            return !hasSameLinks && !WritesToSourceOf(other) && !other.WritesToSourceOf(this);
+        }
+        public bool WritesToSourceOf(LinkPair other)
+        {
+            // Names that need the working directory cannot be compared here, so the answer is yes, which only costs time.
+            return Destination.FileSystem == other.Source.FileSystem
+                && (LinkIdentity.NeedsWorkingDirectory(Destination, other.Source.FullName)
+                    || IsSameOrInside(Destination, other.Source, null)
+                    || IsSameOrInside(other.Source, Destination, null));
         }
     }
     private class LinkWatcher
@@ -776,12 +721,10 @@ public class FileSystemLinkSynchronizer : IDisposable
         private Task<IFileSystemStructureLinkInfo?>? _workingDirectory;
 
         public IFileSystemLinkWatcher Watcher { get; }
-        public List<Item> Related { get; } = [];
+        public FileSystemStructureLink Link => (FileSystemStructureLink)Watcher.Link;
+        public List<LinkPair> Pairs { get; } = [];
 
-        public LinkWatcher(IFileSystemLinkWatcher watcher)
-        {
-            Watcher = watcher;
-        }
+        public LinkWatcher(IFileSystemLinkWatcher watcher) => Watcher = watcher;
 
 
         public Task<IFileSystemStructureLinkInfo?> GetWorkingDirectoryAsync()
@@ -790,38 +733,38 @@ public class FileSystemLinkSynchronizer : IDisposable
             if (_workingDirectory is { IsCompleted: true } and not { Status: TaskStatus.RanToCompletion, Result: not null })
                 _workingDirectory = null;
 
-            return _workingDirectory ??= Task.Run(() => Watcher.Link.FileSystem.ReadOperations.GetLinkInfo(PathUtils.CurrentSegment));
+            return _workingDirectory ??= Task.Run(() => Link.FileSystem.ReadOperations.GetLinkInfo(PathUtils.CurrentSegment));
         }
     }
-    private class PendingSync
+    private class SyncPass
     {
-        public Item Item { get; }
+        public LinkPair Pair { get; }
         public bool OnlyWhenEnabled { get; set; }
         public int Attempt { get; set; }
-        public bool WaitsForRetry { get; set; }
+        public bool JoinsRetry { get; set; }
         public bool IsScheduled { get; set; }
-        public bool HasStarted { get; set; }
-        public bool HasFailed { get; set; }
-        public List<PendingSync> Followers { get; } = [];
+        public List<SyncPass> DependentPasses { get; } = [];
         public List<TaskCompletionSource<bool>> Completions { get; } = [new(TaskCreationOptions.RunContinuationsAsynchronously)];
 
-        public PendingSync(Item item)
-        {
-            Item = item;
-        }
+        public SyncPass(LinkPair pair) => Pair = pair;
 
 
-        public void Merge(PendingSync other)
+        public void Merge(SyncPass other)
         {
-            // A pass that waits for a retry does not start the count again.
-            if (WaitsForRetry)
+            // A pass that joins a retry does not start the count again.
+            if (JoinsRetry)
                 Attempt = other.Attempt;
-            else if (!other.WaitsForRetry)
+            else if (!other.JoinsRetry)
                 Attempt = Math.Min(Attempt, other.Attempt);
 
             OnlyWhenEnabled &= other.OnlyWhenEnabled;
-            WaitsForRetry &= other.WaitsForRetry;
+            JoinsRetry &= other.JoinsRetry;
             Completions.AddRange(other.Completions);
+        }
+        public void Complete()
+        {
+            foreach (var completion in Completions)
+                completion.SetResult(true);
         }
     }
 }
